@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog import get_theme_learning_goal, load_styles, load_themes
+from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import Order, OrderStatus
 from app.moderation import moderate_text
@@ -32,6 +32,31 @@ async def count_active_orders(session: AsyncSession, telegram_user_id: int) -> i
     return int(result.scalar_one())
 
 
+def _clip(value: str | None, limit: int) -> str | None:
+    text = (value or "").strip()
+    return text[:limit] if text else None
+
+
+def _register(value: str | None) -> str:
+    register = (value or "life").strip().lower()
+    return register if register in ("life", "wonder") else "life"
+
+
+def _words(value: str | None, limit: int) -> str | None:
+    text = (value or "").strip()
+    return text[:limit] if text else None
+
+
+def _known_or_custom(value: str | None, known: set[str], limit: int) -> str | None:
+    text = _words(value, limit)
+    if text in known:
+        return text
+    if text and len(text) >= 2:
+        moderate_text(text)
+        return text
+    return None
+
+
 async def create_order(
     session: AsyncSession,
     *,
@@ -43,6 +68,11 @@ async def create_order(
     child_name: str,
     child_age: int | None,
     photo_key: str,
+    door_id: str | None = None,
+    story_problem: str | None = None,
+    story_register: str | None = None,
+    story_who: str | None = None,
+    story_scene: str | None = None,
 ) -> Order:
     settings = get_settings()
 
@@ -53,29 +83,39 @@ async def create_order(
     if style_id not in style_ids:
         raise ValueError("invalid_style")
 
-    learning_goal = None
-    if theme_id:
-        learning_goal = get_theme_learning_goal(theme_id)
-        if not learning_goal:
-            raise ValueError("invalid_theme")
-        if custom_theme:
-            raise ValueError("theme_conflict")
-    elif custom_theme:
-        if settings.moderate_custom_themes:
-            moderate_text(custom_theme)
-        learning_goal = custom_theme.strip()
-    else:
-        raise ValueError("theme_required")
+    if custom_theme and custom_theme.strip():
+        raise ValueError("theme_conflict")
+
+    found = get_class(theme_id or "")
+    if not found:
+        raise ValueError("invalid_class")
+    door, story_class = found
+    if door.id != (door_id or "").strip():
+        raise ValueError("invalid_door")
+
+    who_ids = {option.id for option in story_class.who}
+    who = _known_or_custom(story_who, who_ids, 160) if who_ids else None
+    if who_ids and who is None:
+        raise ValueError("invalid_who")
+
+    scene = _known_or_custom(story_scene, {"literal", "image"}, 160) if story_class.ask_scene else None
+    if story_class.ask_scene and scene is None:
+        raise ValueError("invalid_scene")
 
     order = Order(
         id=order_id,
         telegram_user_id=telegram_user_id,
-        theme_id=theme_id,
-        custom_theme=custom_theme.strip() if custom_theme else None,
+        theme_id=story_class.id,
+        custom_theme=None,
+        door_id=door.id,
         style_id=style_id,
         child_name=child_name.strip()[:100],
         child_age=child_age,
         photo_key=photo_key,
+        story_problem=_clip(story_problem, 2000),
+        story_register=_register(story_register),
+        story_who=who,
+        story_scene=scene,
         prompt_version=settings.prompt_version,
         expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
     )

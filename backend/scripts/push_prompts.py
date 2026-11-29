@@ -9,7 +9,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 from app.observability import configure_langfuse  # noqa: E402
-from app.prompts import STORY_PROMPT_NAME, story_fallback_messages  # noqa: E402
+from app.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, text_fallback  # noqa: E402
 
 
 def main() -> None:
@@ -18,16 +18,28 @@ def main() -> None:
 
     from langfuse import get_client
 
-    messages = story_fallback_messages()
-    prompt = get_client().create_prompt(
-        name=STORY_PROMPT_NAME,
-        type="chat",
-        prompt=messages,
-        labels=["production"],
-        tags=["book", "story"],
-        commit_message="Richer read-aloud pages; lesson shown in action, not spoken",
-    )
-    print(f"{prompt.name} v{prompt.version} labels={prompt.labels}")
+    client = get_client()
+    for name in CHAT_PROMPTS:
+        prompt = client.create_prompt(
+            name=name,
+            type="chat",
+            prompt=chat_fallback(name),
+            labels=["production"],
+            tags=["book", name],
+            commit_message="Story passes: situation, spine, prose, full-book review, design",
+        )
+        print(f"{prompt.name} v{prompt.version} labels={prompt.labels}")
+
+    for name in TEXT_PROMPTS:
+        prompt = client.create_prompt(
+            name=name,
+            type="text",
+            prompt=text_fallback(name),
+            labels=["production"],
+            tags=["book", name],
+            commit_message="Picture prompts without rendered story text",
+        )
+        print(f"{prompt.name} v{prompt.version} labels={prompt.labels}")
 
 
 if __name__ == "__main__":

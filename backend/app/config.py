@@ -47,11 +47,11 @@ class Settings(BaseSettings):
     api_public_url: str = "http://localhost:8000"
     photo_ttl_days: int = 30
     max_pages: int = 10
-    mvp_pages: int = 4
+    mvp_pages: int = 10
     rate_limit_active_orders: int = 1
 
     shared_dir: Path = _REPO_ROOT / "shared"
-    prompt_version: str = "v3"
+    prompt_version: str = "v4"
 
 
 @lru_cache

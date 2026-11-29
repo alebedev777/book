@@ -1,4 +1,5 @@
-import type { Style, Theme } from "./api";
+import doors from "../../shared/doors.json";
+import type { Door, Style } from "./api";
 
 export const FALLBACK_STYLES: Style[] = [
   { id: "disney", title_ru: "Дисней" },
@@ -35,38 +36,16 @@ export function styleFace(id: string): { mood: string; line: string } {
   return STYLE_FACE[id] ?? { mood: "Стиль", line: "Иллюстрации в этом характере" };
 }
 
-export const FALLBACK_THEMES: Theme[] = [
-  {
-    id: "responsibility",
-    title_ru: "Ответственность",
-    learning_goal: "",
-    age_range: "4-8",
-  },
-  { id: "empathy", title_ru: "Сочувствие", learning_goal: "", age_range: "4-8" },
-  { id: "patience", title_ru: "Терпение", learning_goal: "", age_range: "4-8" },
-  { id: "honesty", title_ru: "Честность", learning_goal: "", age_range: "4-8" },
-  { id: "courage", title_ru: "Смелость", learning_goal: "", age_range: "4-8" },
-  { id: "friendship", title_ru: "Дружба", learning_goal: "", age_range: "4-8" },
-  {
-    id: "anger_management",
-    title_ru: "Управление гневом",
-    learning_goal: "",
-    age_range: "4-8",
-  },
-  { id: "sharing", title_ru: "Делиться", learning_goal: "", age_range: "4-8" },
-];
+export const LOCAL_DOORS = doors as Door[];
 
-export const THEME_FACE: Record<string, { tint: string; line: string }> = {
-  responsibility: { tint: "#f4e2cc", line: "Довести обещание до конца" },
-  empathy: { tint: "#f8ddd4", line: "Заметить чувство другого" },
-  patience: { tint: "#e4edd6", line: "Выдержать, когда хочется сразу" },
-  honesty: { tint: "#e6e1f3", line: "Сказать правду и остаться собой" },
-  courage: { tint: "#f8dfc8", line: "Идти вперёд вместе со страхом" },
-  friendship: { tint: "#dcece4", line: "Быть рядом и оставаться собой" },
-  anger_management: { tint: "#f8d8d0", line: "Понять злость и не разорвать связь" },
-  sharing: { tint: "#f8e8c8", line: "Поделиться и стать ближе" },
+export const DOOR_FACE: Record<string, { tint: string }> = {
+  home: { tint: "#f4e2cc" },
+  peers: { tint: "#dcece4" },
+  family: { tint: "#f8e8c8" },
+  feeling: { tint: "#f8d8d0" },
+  hard: { tint: "#e6e1f3" },
 };
 
-export function themeFace(id: string): { tint: string; line: string } {
-  return THEME_FACE[id] ?? { tint: "#f3e6d4", line: "История, которую выберете вы" };
+export function doorFace(id: string): { tint: string } {
+  return DOOR_FACE[id] ?? { tint: "#f3e6d4" };
 }

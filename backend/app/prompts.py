@@ -1,4 +1,4 @@
-"""Промпты генерации: Langfuse (label production), локальные файлы — fallback."""
+"""Промпты генерации: Langfuse (label production), локальные файлы — fallback без ключей."""
 from __future__ import annotations
 
 from typing import Any
@@ -6,7 +6,19 @@ from typing import Any
 from app.config import get_settings
 from app.observability import configure_langfuse
 
-STORY_PROMPT_NAME = "story"
+CHAT_PROMPTS: dict[str, tuple[str, str]] = {
+    "situation": ("situation_system.md", "situation_user.md"),
+    "spine": ("spine_system.md", "spine_user.md"),
+    "prose": ("prose_system.md", "prose_user.md"),
+    "review": ("review_system.md", "review_user.md"),
+    "rewrite": ("rewrite_system.md", "rewrite_user.md"),
+    "design": ("design_system.md", "design_user.md"),
+}
+
+TEXT_PROMPTS: dict[str, str] = {
+    "image_page": "image_page.md",
+    "image_cover": "image_cover.md",
+}
 
 
 def _fill(template: str, **kwargs: object) -> str:
@@ -16,36 +28,67 @@ def _fill(template: str, **kwargs: object) -> str:
     return out
 
 
-def story_fallback_messages() -> list[dict[str, str]]:
-    settings = get_settings()
-    prompts = settings.shared_dir / "prompts"
+def _prompt_dir():
+    return get_settings().shared_dir / "prompts"
+
+
+def _read(name: str) -> str:
+    return (_prompt_dir() / name).read_text(encoding="utf-8")
+
+
+def chat_fallback(name: str) -> list[dict[str, str]]:
+    system_file, user_file = CHAT_PROMPTS[name]
     return [
-        {"role": "system", "content": (prompts / "story_system.md").read_text(encoding="utf-8")},
-        {"role": "user", "content": (prompts / "story_user.md").read_text(encoding="utf-8")},
+        {"role": "system", "content": _read(system_file)},
+        {"role": "user", "content": _read(user_file)},
     ]
 
 
-def compile_story_messages(**kwargs: object) -> tuple[list[dict[str, str]], Any | None]:
-    """Сообщения chat-промпта story и клиент Langfuse для привязки к generation."""
-    fallback = story_fallback_messages()
-    if not configure_langfuse():
-        return [_compile_message(m, kwargs) for m in fallback], None
+def text_fallback(name: str) -> str:
+    return _read(TEXT_PROMPTS[name])
 
+
+def _variables(**kwargs: object) -> dict[str, str]:
+    return {key: "" if value is None else str(value) for key, value in kwargs.items()}
+
+
+def _langfuse_prompt(name: str, *, prompt_type: str, fallback: Any) -> Any:
     from langfuse import get_client
 
     prompt = get_client().get_prompt(
-        STORY_PROMPT_NAME,
-        type="chat",
+        name,
+        type=prompt_type,
         label="production",
         fallback=fallback,
     )
+    if getattr(prompt, "is_fallback", False):
+        raise RuntimeError(f"В Langfuse нет production-промпта «{name}»")
+    return prompt
+
+
+def compile_chat(name: str, **kwargs: object) -> tuple[list[dict[str, str]], Any | None]:
+    """Сообщения chat-промпта и объект Langfuse для привязки к generation."""
+    fallback = chat_fallback(name)
+    variables = _variables(**kwargs)
+    if not configure_langfuse():
+        return [_fill_message(message, variables) for message in fallback], None
+
+    prompt = _langfuse_prompt(name, prompt_type="chat", fallback=fallback)
     messages = [
-        {"role": str(m["role"]), "content": str(m["content"])}
-        for m in prompt.compile(**kwargs)
+        {"role": str(message["role"]), "content": str(message["content"])}
+        for message in prompt.compile(**variables)
     ]
-    linked = None if getattr(prompt, "is_fallback", False) else prompt
-    return messages, linked
+    return messages, prompt
 
 
-def _compile_message(message: dict[str, str], kwargs: dict[str, object]) -> dict[str, str]:
-    return {"role": message["role"], "content": _fill(message["content"], **kwargs)}
+def compile_text(name: str, **kwargs: object) -> str:
+    fallback = text_fallback(name)
+    variables = _variables(**kwargs)
+    if not configure_langfuse():
+        return _fill(fallback, **variables)
+    prompt = _langfuse_prompt(name, prompt_type="text", fallback=fallback)
+    return str(prompt.compile(**variables))
+
+
+def _fill_message(message: dict[str, str], variables: dict[str, str]) -> dict[str, str]:
+    return {"role": message["role"], "content": _fill(message["content"], **variables)}

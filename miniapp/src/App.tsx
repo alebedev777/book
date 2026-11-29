@@ -1,50 +1,66 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createOrder,
+  fetchDoors,
   fetchStyles,
-  fetchThemes,
   getOrder,
+  type Door,
   type Order,
   type Style,
-  type Theme,
 } from "./api";
-import { FALLBACK_STYLES, FALLBACK_THEMES, themeFace } from "./catalog";
+import { doorFace, FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { ConsentCheckbox } from "./legal/consent";
 import { stylePreview } from "./previews";
 import { StyleGallery } from "./StyleGallery";
 import { getInitData, ready } from "./telegram";
 import { ThemeGlyph } from "./ThemeGlyph";
 
-type Step = "theme" | "style" | "child" | "photo" | "confirm" | "wait";
+type Step = "door" | "class" | "detail" | "style" | "child" | "photo" | "confirm" | "wait";
+type Register = "life" | "wonder";
+type Scene = "literal" | "image";
 
-const FLOW: Step[] = ["theme", "style", "child", "photo", "confirm"];
+const FLOW: Step[] = ["door", "class", "detail", "style", "child", "photo", "confirm"];
 const AGES = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+const SCENES: { id: Scene; title: string }[] = [
+  { id: "literal", title: "Как в жизни ребёнка" },
+  { id: "image", title: "Через зверя или предмет" },
+];
 
 const STEP_COPY: Record<Exclude<Step, "wait">, { kicker: string; title: string; lede: string }> = {
-  theme: {
-    kicker: "Шаг 1 из 5",
-    title: "О чём сказка?",
-    lede: "Выберите урок, который хотите обсудить с ребёнком. Или опишите свою ситуацию.",
+  door: {
+    kicker: "Шаг 1 из 7",
+    title: "О чём поговорим?",
+    lede: "Выберите, что сейчас важно дома. Книга возьмёт одну историю.",
+  },
+  class: {
+    kicker: "Шаг 2 из 7",
+    title: "Что именно?",
+    lede: "Одна ситуация. Сверху неё книга не добавит другую беду.",
+  },
+  detail: {
+    kicker: "Шаг 3 из 7",
+    title: "Как расскажем?",
+    lede: "Можно ничего не писать. Если напишете, сказка пойдёт от ваших слов.",
   },
   style: {
-    kicker: "Шаг 2 из 5",
+    kicker: "Шаг 4 из 7",
     title: "В каком мире?",
     lede: "Листайте. В центре каждого мира стоит ребёнок — в книге на его месте будет ваш.",
   },
   child: {
-    kicker: "Шаг 3 из 5",
+    kicker: "Шаг 5 из 7",
     title: "Кто герой?",
     lede: "Имя прозвучит в сказке. Возраст помогает подобрать слова.",
   },
   photo: {
-    kicker: "Шаг 4 из 5",
+    kicker: "Шаг 6 из 7",
     title: "Поставьте ребёнка в кадр",
     lede: "Мир уже выбран. Фото нужно, чтобы герой был похож.",
   },
   confirm: {
-    kicker: "Шаг 5 из 5",
+    kicker: "Шаг 7 из 7",
     title: "Вот книга",
-    lede: "Проверьте обложку. Если что-то не то — вернитесь на шаг назад.",
+    lede: "Проверьте, о чём она. Если что-то не то — вернитесь на шаг назад.",
   },
 };
 
@@ -75,11 +91,17 @@ function explain(error: unknown): string {
 }
 
 export function App() {
-  const [step, setStep] = useState<Step>("theme");
-  const [themes, setThemes] = useState<Theme[]>(FALLBACK_THEMES);
+  const [step, setStep] = useState<Step>("door");
+  const [doors, setDoors] = useState<Door[]>(LOCAL_DOORS);
   const [styles, setStyles] = useState<Style[]>(FALLBACK_STYLES);
-  const [themeId, setThemeId] = useState<string | null>(null);
-  const [customTheme, setCustomTheme] = useState("");
+  const [doorId, setDoorId] = useState<string | null>(null);
+  const [classId, setClassId] = useState<string | null>(null);
+  const [whoId, setWhoId] = useState<string | null>(null);
+  const [whoCustom, setWhoCustom] = useState("");
+  const [sceneId, setSceneId] = useState<Scene | null>(null);
+  const [sceneCustom, setSceneCustom] = useState("");
+  const [problem, setProblem] = useState("");
+  const [register, setRegister] = useState<Register>("life");
   const [styleId, setStyleId] = useState<string | null>(FALLBACK_STYLES[0]?.id ?? null);
   const [childName, setChildName] = useState("");
   const [childAge, setChildAge] = useState("");
@@ -95,9 +117,9 @@ export function App() {
 
   useEffect(() => {
     ready();
-    Promise.all([fetchThemes(), fetchStyles()])
-      .then(([nextThemes, nextStyles]) => {
-        if (nextThemes.length) setThemes(nextThemes);
+    Promise.all([fetchDoors(), fetchStyles()])
+      .then(([nextDoors, nextStyles]) => {
+        if (nextDoors.length) setDoors(nextDoors);
         if (nextStyles.length) setStyles(nextStyles);
         setOfflineCatalog(false);
       })
@@ -135,22 +157,50 @@ export function App() {
     return pollOrder(order.id);
   }, [order?.id, order?.status, pollOrder]);
 
-  const themeTitle = themeId
-    ? themes.find((theme) => theme.id === themeId)?.title_ru
-    : customTheme.trim();
+  const door = doors.find((item) => item.id === doorId) ?? null;
+  const storyClass = door?.classes.find((item) => item.id === classId) ?? null;
+  const classTitle = storyClass?.title_ru ?? "";
+  const whoOwn = whoCustom.trim();
+  const sceneOwn = sceneCustom.trim();
+  const whoTitle = whoOwn || storyClass?.who.find((item) => item.id === whoId)?.title_ru;
+  const sceneTitle = sceneOwn || SCENES.find((item) => item.id === sceneId)?.title;
   const styleTitle = styles.find((style) => style.id === styleId)?.title_ru;
   const preview = styleId ? stylePreview(styleId) : undefined;
 
-  const canThemeNext = themeId !== null || customTheme.trim().length >= 3;
+  const canDoorNext = doorId !== null;
+  const canClassNext =
+    storyClass !== null &&
+    (storyClass.who.length === 0 || whoId !== null || whoOwn.length >= 2) &&
+    (!storyClass.ask_scene || sceneId !== null || sceneOwn.length >= 2);
   const canStyleNext = styleId !== null;
+  const registerLabel = register === "wonder" ? "Волшебство" : "Как в жизни";
   const canChildNext = childName.trim().length >= 2;
   const canPhotoNext = photo !== null && consent;
   const canAdvance =
-    (step === "theme" && canThemeNext) ||
+    (step === "door" && canDoorNext) ||
+    (step === "class" && canClassNext) ||
+    step === "detail" ||
     (step === "style" && canStyleNext) ||
     (step === "child" && canChildNext) ||
     (step === "photo" && canPhotoNext) ||
     step === "confirm";
+
+  function chooseDoor(id: string) {
+    setDoorId(id);
+    setClassId(null);
+    setWhoId(null);
+    setWhoCustom("");
+    setSceneId(null);
+    setSceneCustom("");
+  }
+
+  function chooseClass(id: string) {
+    setClassId(id);
+    setWhoId(null);
+    setWhoCustom("");
+    setSceneId(null);
+    setSceneCustom("");
+  }
 
   function choosePhoto(file: File | null) {
     setPhoto(file);
@@ -177,8 +227,12 @@ export function App() {
       form.append("style_id", styleId);
       form.append("child_name", childName.trim());
       if (childAge) form.append("child_age", childAge);
-      if (themeId) form.append("theme_id", themeId);
-      if (customTheme.trim()) form.append("custom_theme", customTheme.trim());
+      if (doorId) form.append("door_id", doorId);
+      if (classId) form.append("theme_id", classId);
+      if (whoOwn || whoId) form.append("story_who", whoOwn || whoId || "");
+      if (sceneOwn || sceneId) form.append("story_scene", sceneOwn || sceneId || "");
+      if (problem.trim()) form.append("story_problem", problem.trim());
+      form.append("story_register", register);
       form.append("consent", consent ? "true" : "false");
       form.append("photo", compressed, "photo.jpg");
 
@@ -205,7 +259,16 @@ export function App() {
     if (index >= 0 && canAdvance) setStep(FLOW[index + 1]);
   }
 
-  const copy = step === "wait" ? null : STEP_COPY[step];
+  const copy =
+    step === "wait"
+      ? null
+      : {
+          ...STEP_COPY[step],
+          lede:
+            step === "detail" && storyClass?.fact_stands
+              ? "Можно ничего не писать. Волшебство в этой истории не отменяет то, что случилось."
+              : STEP_COPY[step].lede,
+        };
 
   return (
     <div className="app">
@@ -246,51 +309,157 @@ export function App() {
       </header>
 
       <main className="stage" key={step}>
-        {step === "theme" && (
-          <div className="themes">
-            {themes.map((theme) => {
-              const face = themeFace(theme.id);
-              const selected = themeId === theme.id;
+        {step === "door" && (
+          <div className="doors">
+            {doors.map((item) => {
+              const selected = doorId === item.id;
               return (
                 <button
                   type="button"
-                  key={theme.id}
-                  className={`theme-card ${selected ? "on" : ""}`}
-                  onClick={() => {
-                    setThemeId(theme.id);
-                    setCustomTheme("");
-                  }}
+                  key={item.id}
+                  className={`door-card ${selected ? "on" : ""}`}
+                  onClick={() => chooseDoor(item.id)}
                 >
-                  <span className="theme-mark" style={{ background: face.tint }}>
-                    <ThemeGlyph id={theme.id} />
+                  <span className="theme-mark" style={{ background: doorFace(item.id).tint }}>
+                    <ThemeGlyph id={item.id} />
                   </span>
                   <span className="theme-text">
-                    <strong>{theme.title_ru}</strong>
-                    <em>{face.line}</em>
+                    <strong>{item.title_ru}</strong>
+                    <em>{item.line}</em>
                   </span>
                 </button>
               );
             })}
-            <div className={`own ${customTheme.trim() && !themeId ? "on" : ""}`}>
-              <div className="own-head">
-                <span className="theme-mark" style={{ background: "#efe4d4" }}>
-                  <ThemeGlyph id="custom" />
-                </span>
-                <span className="theme-text">
-                  <strong>Своя тема</strong>
-                  <em>Ситуация своими словами</em>
-                </span>
-              </div>
-              <textarea
-                placeholder="Например: первый день в садике"
-                value={customTheme}
-                onChange={(e) => {
-                  setCustomTheme(e.target.value);
-                  setThemeId(null);
-                }}
-                rows={3}
-                maxLength={400}
-              />
+          </div>
+        )}
+
+        {step === "class" && door && (
+          <div className="classes">
+            {door.classes.map((item) => {
+              const selected = classId === item.id;
+              const mark = weightMark(item.weight);
+              return (
+                <div className="class-slot" key={item.id}>
+                  <button
+                    type="button"
+                    className={`class-card ${selected ? "on" : ""}`}
+                    onClick={() => chooseClass(item.id)}
+                  >
+                    <span className="theme-text">
+                      <strong>{item.title_ru}</strong>
+                      <em>{item.line}</em>
+                    </span>
+                    {mark && <i className="mark">{mark}</i>}
+                  </button>
+                  {selected && (
+                    <div className="class-note">
+                      <div className="class-note-body">
+                        <div className="class-note-card">
+                          <p>{item.promise}</p>
+                          {item.who.length > 0 && (
+                            <>
+                              <p className="field-label">О ком</p>
+                              <div className="choice-row">
+                                {item.who.map((option) => (
+                                  <button
+                                    type="button"
+                                    key={option.id}
+                                    className={whoId === option.id && !whoOwn ? "on" : ""}
+                                    onClick={() => {
+                                      setWhoId(option.id);
+                                      setWhoCustom("");
+                                    }}
+                                  >
+                                    {option.title_ru}
+                                  </button>
+                                ))}
+                              </div>
+                              <label className={`own-line ${whoOwn ? "on" : ""}`}>
+                                <span>Свой вариант</span>
+                                <input
+                                  value={whoCustom}
+                                  placeholder="Например: крёстная, воспитатель"
+                                  maxLength={160}
+                                  onChange={(event) => {
+                                    setWhoCustom(event.target.value);
+                                    if (event.target.value.trim()) setWhoId(null);
+                                  }}
+                                />
+                              </label>
+                            </>
+                          )}
+                          {item.ask_scene && (
+                            <>
+                              <p className="field-label">Как показать</p>
+                              <div className="choice-row">
+                                {SCENES.map((option) => (
+                                  <button
+                                    type="button"
+                                    key={option.id}
+                                    className={sceneId === option.id && !sceneOwn ? "on" : ""}
+                                    onClick={() => {
+                                      setSceneId(option.id);
+                                      setSceneCustom("");
+                                    }}
+                                  >
+                                    {option.title}
+                                  </button>
+                                ))}
+                              </div>
+                              <label className={`own-line ${sceneOwn ? "on" : ""}`}>
+                                <span>Свой вариант</span>
+                                <input
+                                  value={sceneCustom}
+                                  placeholder="Например: через бумажный кораблик"
+                                  maxLength={160}
+                                  onChange={(event) => {
+                                    setSceneCustom(event.target.value);
+                                    if (event.target.value.trim()) setSceneId(null);
+                                  }}
+                                />
+                              </label>
+                              <p className="quiet">Слово факта останется и в своём варианте.</p>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {step === "detail" && (
+          <div className="detail">
+            <label className="field-label" htmlFor="story-problem">
+              История <span>можно пропустить</span>
+            </label>
+            <textarea
+              id="story-problem"
+              value={problem}
+              placeholder={storyClass?.hint || "Что происходит у вас"}
+              onChange={(e) => setProblem(e.target.value)}
+              rows={5}
+              maxLength={2000}
+            />
+            <p className="field-label">Как устроен мир</p>
+            <div className="register">
+              <button
+                type="button"
+                className={register === "life" ? "on" : ""}
+                onClick={() => setRegister("life")}
+              >
+                Как в жизни
+              </button>
+              <button
+                type="button"
+                className={register === "wonder" ? "on" : ""}
+                onClick={() => setRegister("wonder")}
+              >
+                Волшебство
+              </button>
             </div>
           </div>
         )}
@@ -362,28 +531,49 @@ export function App() {
 
         {step === "confirm" && (
           <div className="confirm">
-            <BookCover
-              image={preview}
-              name={childName.trim()}
-              subtitle={themeTitle || "Своя история"}
-              photo={photoUrl}
-            />
+            <BookCover image={preview} title={classTitle} photo={photoUrl} />
             <ul className="facts">
               <li>
-                <span>Герой</span>
+                <span>Имя</span>
                 <strong>
                   {childName.trim()}
                   {childAge ? `, ${childAge}` : ""}
                 </strong>
               </li>
               <li>
-                <span>Тема</span>
-                <strong>{themeTitle}</strong>
+                <span>Дверь</span>
+                <strong>{door?.title_ru}</strong>
               </li>
+              <li>
+                <span>Ситуация</span>
+                <strong>{classTitle}</strong>
+              </li>
+              {whoTitle && (
+                <li>
+                  <span>О ком</span>
+                  <strong>{whoTitle}</strong>
+                </li>
+              )}
+              {sceneTitle && (
+                <li>
+                  <span>Сцена</span>
+                  <strong>{sceneTitle}</strong>
+                </li>
+              )}
               <li>
                 <span>Стиль</span>
                 <strong>{styleTitle}</strong>
               </li>
+              <li>
+                <span>Мир</span>
+                <strong>{registerLabel}</strong>
+              </li>
+              {problem.trim() && (
+                <li className="story">
+                  <span>История</span>
+                  <strong>{problem.trim()}</strong>
+                </li>
+              )}
             </ul>
             {offlineCatalog && (
               <p className="note">
@@ -397,8 +587,7 @@ export function App() {
           <div className="wait">
             <BookCover
               image={preview}
-              name={childName.trim()}
-              subtitle={styleTitle}
+              title={classTitle}
               photo={photoUrl}
               working={order.status !== "done" && order.status !== "failed"}
             />
@@ -437,7 +626,7 @@ export function App() {
 
       {step !== "wait" && (
         <footer className="dock">
-          {step !== "theme" && (
+          {step !== "door" && (
             <button type="button" className="back" onClick={goBack}>
               Назад
             </button>
@@ -453,14 +642,12 @@ export function App() {
 
 function BookCover({
   image,
-  name,
-  subtitle,
+  title,
   photo,
   working = false,
 }: {
   image?: string;
-  name: string;
-  subtitle?: string;
+  title: string;
   photo: string | null;
   working?: boolean;
 }) {
@@ -475,9 +662,7 @@ function BookCover({
           </div>
         )}
         <div className="cover-copy">
-          <span>сказка про</span>
-          <strong>{name || "героя"}</strong>
-          {subtitle && <em>{subtitle}</em>}
+          <strong>{title}</strong>
         </div>
       </div>
     </div>
@@ -505,6 +690,12 @@ function phaseState(status: Order["status"], id: (typeof PHASES)[number]["id"]):
   if (current > index) return "done";
   if (current === index) return "now";
   return "todo";
+}
+
+function weightMark(weight: "ordinary" | "careful" | "adult"): string | null {
+  if (weight === "careful") return "Бережно";
+  if (weight === "adult") return "Прямо и тихо";
+  return null;
 }
 
 function statusLabel(status: Order["status"]): string {

@@ -26,6 +26,11 @@ async def post_order(
     child_age: int | None = Form(None),
     theme_id: str | None = Form(None),
     custom_theme: str | None = Form(None),
+    door_id: str | None = Form(None),
+    story_problem: str | None = Form(None),
+    story_register: str | None = Form(None),
+    story_who: str | None = Form(None),
+    story_scene: str | None = Form(None),
     consent: str = Form(...),
     photo: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -55,19 +60,28 @@ async def post_order(
             telegram_user_id=telegram_user_id,
             theme_id=theme_id,
             custom_theme=custom_theme,
+            door_id=door_id,
             style_id=style_id,
             child_name=child_name,
             child_age=child_age,
             photo_key=photo_key,
+            story_problem=story_problem,
+            story_register=story_register,
+            story_who=story_who,
+            story_scene=story_scene,
         )
     except ValueError as e:
         code = str(e)
         detail_map = {
             "rate_limit": "У вас уже есть книга в процессе создания.",
             "invalid_style": "Неизвестный стиль.",
-            "invalid_theme": "Неизвестная тема.",
-            "theme_conflict": "Укажите либо тему из списка, либо свою.",
-            "theme_required": "Выберите или введите тему.",
+            "invalid_theme": "Выберите ситуацию.",
+            "invalid_class": "Выберите ситуацию.",
+            "invalid_door": "Эта ситуация не из выбранной двери.",
+            "invalid_who": "Укажите, о ком история.",
+            "invalid_scene": "Выберите, как показать сцену.",
+            "theme_conflict": "Своя тема больше не заменяет выбор двери.",
+            "theme_required": "Выберите дверь и ситуацию.",
             "theme_rejected": "Тема не прошла проверку безопасности.",
         }
         raise HTTPException(

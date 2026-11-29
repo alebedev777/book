@@ -2,12 +2,10 @@ import base64
 
 import httpx
 
-from app.catalog import load_cover_image_prompt, load_page_image_prompt
 from app.config import get_settings
 from app.observability import observe
 from app.openai_client import get_openai_client
-
-_PAGE_TEXT_PROMPT_LIMIT = 480
+from app.prompts import compile_text
 
 
 def _photo_data_url(photo_bytes: bytes, mime: str = "image/jpeg") -> str:
@@ -20,20 +18,6 @@ def _input_references(references: list[bytes]) -> list[dict]:
         {"type": "image_url", "image_url": {"url": _photo_data_url(ref)}}
         for ref in references
     ]
-
-
-def _text_for_image_prompt(text: str, *, limit: int = _PAGE_TEXT_PROMPT_LIMIT) -> str:
-    stripped = (text or "").strip()
-    if len(stripped) <= limit:
-        return stripped
-    return stripped[: limit - 1].rstrip() + "…"
-
-
-def _fill_prompt(template: str, **parts: str) -> str:
-    filled = template
-    for key, value in parts.items():
-        filled = filled.replace("{{" + key + "}}", value)
-    return filled
 
 
 def _decode_image_item(item) -> bytes:
@@ -182,22 +166,20 @@ def generate_hero_reference(
 def generate_cover_image(
     *,
     style_prompt: str,
-    title: str,
-    hero_name: str,
     hero_reference: bytes,
     child_age: int | None = None,
-    theme_title: str = "",
     scene: str = "",
+    palette: str = "",
+    props: str = "",
     size: str = "1024x1024",
 ) -> bytes:
     age = child_age if child_age else 5
-    prompt = _fill_prompt(
-        load_cover_image_prompt(),
+    prompt = compile_text(
+        "image_cover",
         style=style_prompt,
-        title=_text_for_image_prompt(title, limit=120),
-        hero=_text_for_image_prompt(hero_name, limit=80),
         age=str(age),
-        theme=theme_title or "the story theme",
+        props=props or "the objects named in the scene",
+        palette=palette or "a warm harmonious storybook palette",
         scene=(scene or "the hero in the world of the story").strip(),
     )
     return _request_image(
@@ -213,19 +195,23 @@ def generate_page_image(
     *,
     style_prompt: str,
     illustration_scene: str,
-    page_text: str,
     hero_reference: bytes,
     child_age: int | None = None,
-    theme_title: str = "",
+    palette: str = "",
+    light: str = "",
+    prop_state: str = "",
+    props: str = "",
     size: str = "1024x1024",
 ) -> bytes:
     age = child_age if child_age else 5
-    prompt = _fill_prompt(
-        load_page_image_prompt(),
+    prompt = compile_text(
+        "image_page",
         style=style_prompt,
         scene=(illustration_scene or "").strip(),
-        text=_text_for_image_prompt(page_text),
         age=str(age),
-        theme=theme_title or "the story theme",
+        palette=palette or "a warm harmonious storybook palette",
+        light=light or "soft daylight",
+        prop_state=prop_state or "as described in the scene",
+        props=props or "the objects named in the scene",
     )
     return _request_image(prompt, references=[hero_reference], size=size)

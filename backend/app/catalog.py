@@ -1,15 +1,80 @@
 import json
 from functools import lru_cache
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.schemas import StyleOut, ThemeOut
+from app.schemas import DoorOut, StyleOut, ThemeOut
+
+
+class _Who(BaseModel):
+    id: str
+    title_ru: str
+
+
+class _Class(BaseModel):
+    id: str
+    title_ru: str
+    line: str
+    hint: str
+    promise: str
+    age_range: str
+    weight: Literal["ordinary", "careful", "adult"]
+    learning_goal: str
+    floor: str
+    ceiling: str
+    fact_stands: bool = False
+    ask_scene: bool = False
+    who: list[_Who] = Field(default_factory=list)
+    story_beats: list[str] = Field(default_factory=list)
+
+
+class _Door(BaseModel):
+    id: str
+    title_ru: str
+    line: str
+    classes: list[_Class]
 
 
 @lru_cache
-def load_themes() -> list[ThemeOut]:
+def load_doors() -> tuple[_Door, ...]:
     settings = get_settings()
-    raw = json.loads((settings.shared_dir / "themes.json").read_text(encoding="utf-8"))
-    return [ThemeOut.model_validate(x) for x in raw]
+    raw = json.loads((settings.shared_dir / "doors.json").read_text(encoding="utf-8"))
+    return tuple(_Door.model_validate(item) for item in raw)
+
+
+def load_public_doors() -> list[DoorOut]:
+    return [DoorOut.model_validate(door.model_dump()) for door in load_doors()]
+
+
+def get_class(class_id: str) -> tuple[_Door, _Class] | None:
+    for door in load_doors():
+        for item in door.classes:
+            if item.id == class_id:
+                return door, item
+    return None
+
+
+def load_themes() -> list[ThemeOut]:
+    themes: list[ThemeOut] = []
+    for _door, item in _iter_classes():
+        themes.append(
+            ThemeOut(
+                id=item.id,
+                title_ru=item.title_ru,
+                learning_goal=item.learning_goal,
+                age_range=item.age_range,
+                story_beats=item.story_beats,
+            )
+        )
+    return themes
+
+
+def _iter_classes():
+    for door in load_doors():
+        for item in door.classes:
+            yield door, item
 
 
 @lru_cache
@@ -27,31 +92,78 @@ def get_theme_title(theme_id: str | None) -> str:
 
 
 def get_theme_learning_goal(theme_id: str) -> str | None:
-    for t in load_themes():
-        if t.id == theme_id:
-            return t.learning_goal
-    return None
+    found = get_class(theme_id)
+    return found[1].learning_goal if found else None
 
 
 def get_theme_by_id(theme_id: str) -> ThemeOut | None:
-    for t in load_themes():
-        if t.id == theme_id:
-            return t
+    for theme in load_themes():
+        if theme.id == theme_id:
+            return theme
     return None
 
 
-def format_theme_story_brief(theme_id: str) -> str | None:
-    theme = get_theme_by_id(theme_id)
-    if not theme:
+def format_class_brief(
+    class_id: str,
+    *,
+    who: str = "",
+    scene: str = "",
+    child_age: int | None = None,
+) -> str | None:
+    found = get_class(class_id)
+    if not found:
         return None
-    beats = "\n".join(f"  - {b}" for b in theme.story_beats)
-    return (
-        f"Тема: {theme.title_ru}\n"
-        f"Цель (для автора, не произносить в сказке): {theme.learning_goal}\n"
-        f"Опора (не называть вслух): {theme.archetype}\n"
-        f"Скрытый механизм (только структура, не цитата): {theme.jungian_mechanism}\n"
-        f"Биты — позвоночник одной истории, не план «один бит = одна страница»:\n{beats}"
+    door, item = found
+    beats = "\n".join(f"  - {beat}" for beat in item.story_beats)
+    lines = [
+        f"Дверь (не произносить в сказке): {door.title_ru}",
+        f"Класс: {item.title_ru}",
+        f"Цель (для автора, не произносить в сказке): {item.learning_goal}",
+        f"Пол события: {item.floor}",
+        f"Потолок события: {item.ceiling}",
+    ]
+    who_title = next((option.title_ru for option in item.who if option.id == who), "")
+    who_text = who.strip()
+    if who_title:
+        lines.append(f"Кто, и это нельзя подменить: {who_title}")
+    elif who_text and item.who:
+        lines.append(f"Кто, словами клиента, и это нельзя подменить: {who_text}")
+    if item.ask_scene and scene == "image":
+        lines.append(
+            "Сцена через зверя или предмет. Факт называется прямым словом один раз. "
+            "Образ этого слова не заменяет."
+        )
+    elif item.ask_scene and scene not in ("", "literal"):
+        lines.append(
+            f"Сцена так, как описал клиент: {scene.strip()}. "
+            "Факт называется прямым словом один раз. "
+            "Образ этого слова не заменяет и факт не отменяет."
+        )
+    elif item.ask_scene:
+        lines.append(
+            "Сцена буквальная: это происходит в обычном месте ребёнка. "
+            "Факт называется прямым словом."
+        )
+    if item.weight == "adult" and child_age is not None and child_age <= 4:
+        lines.append(
+            "Возраст четыре года или меньше. Короткий шаблон: один факт, "
+            "одно чувство, следующее обычное утро."
+        )
+    if item.fact_stands:
+        lines.append(
+            "Факт класса для сюжета стоит. Чудо может сменить одежду истории и не отменяет факт."
+        )
+    lines.append(
+        "Биты — позвоночник одной истории, не план «один бит = одна страница»:\n" + beats
     )
+    return "\n".join(lines)
+
+
+def class_fact_stands(class_id: str | None) -> bool:
+    if not class_id:
+        return False
+    found = get_class(class_id)
+    return bool(found and found[1].fact_stands)
 
 
 def get_style_prompt(style_id: str) -> str | None:

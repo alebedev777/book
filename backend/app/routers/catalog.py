@@ -1,9 +1,14 @@
 from fastapi import APIRouter
 
-from app.catalog import load_styles, load_themes
-from app.schemas import StyleOut, ThemeOut
+from app.catalog import load_public_doors, load_styles, load_themes
+from app.schemas import DoorOut, StyleOut, ThemeOut
 
 router = APIRouter(prefix="/api", tags=["catalog"])
+
+
+@router.get("/doors", response_model=list[DoorOut])
+async def list_doors() -> list[DoorOut]:
+    return load_public_doors()
 
 
 @router.get("/themes", response_model=list[ThemeOut])

@@ -17,6 +17,31 @@ class ThemeOut(BaseModel):
     story_beats: list[str] = Field(default_factory=list)
 
 
+class WhoOption(BaseModel):
+    id: str
+    title_ru: str
+
+
+class ClassOut(BaseModel):
+    id: str
+    title_ru: str
+    line: str
+    hint: str
+    promise: str
+    age_range: str
+    weight: Literal["ordinary", "careful", "adult"]
+    fact_stands: bool = False
+    ask_scene: bool = False
+    who: list[WhoOption] = Field(default_factory=list)
+
+
+class DoorOut(BaseModel):
+    id: str
+    title_ru: str
+    line: str
+    classes: list[ClassOut]
+
+
 class StyleOut(BaseModel):
     id: str
     title_ru: str
@@ -41,13 +66,19 @@ class OrderOut(BaseModel):
 class StoryPage(BaseModel):
     page: int
     text: str
-    illustration_scene: str
+    illustration_scene: str = ""
+    light: str = ""
+    prop_state: str = ""
 
 
 class StoryBook(BaseModel):
     title: str
     hero_name: str
     pages: list[StoryPage]
+    adult_note: str = ""
+    cover_scene: str = ""
+    palette: str = ""
+    props: str = ""
 
 
 class GenerationProgress(BaseModel):

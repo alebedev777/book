@@ -1,23 +1,22 @@
 {{style}}
 
-Children's picture-book front cover, vertical composition. Magical, inviting, cinematic.
+Children's picture-book front cover illustration, vertical composition. Magical, inviting, cinematic. The picture is the story's turn, not a first-page snapshot and not a studio portrait.
 
 HERO AGE (mandatory): the hero is a child of {{age}} years old. Preschool proportions if under 7: large head, short body, round cheeks, small hands. Not a teenager, not an adult. Match the reference for hair, eyes, skin, and clothes only.
 
-THEME (mandatory): {{theme}}. Draw the story scene below. The title is lettering only — never illustrate a Russian homonym in the title (змей means a paper kite in this book, not a snake or serpent).
+PROPS (mandatory): {{props}}. Draw these objects exactly as named. Do not add any object, animal, or creature that the scene does not mention.
+
+PALETTE: {{palette}}
 
 SCENE:
 {{scene}}
 
-LIKENESS ONLY: match the attached hero reference for face, hair, and outfit. Invent a cover pose — do not copy the reference stance.
+LIKENESS ONLY: match the attached hero reference for face, hair, and outfit. Invent the pose from the scene. Do not copy the reference stance.
 
 STAGING:
-- The hero lives in a rich environment with depth (foreground flowers or objects, midground figure, distant world).
+- The hero lives in a rich environment with depth: foreground, midground figure, distant world.
 - The hero looks at something in the story world, never straight into the camera.
-- Body language is a story beat, not a studio portrait.
+- Body language is the story beat.
+- Fill the frame edge to edge. Do not leave an empty title band. Do not draw letters.
 
-TYPOGRAPHY: large legible Russian lettering designed into the cover, not a sticker.
-Main title (Russian, exact): «{{title}}».
-Subtitle (Russian, exact): «Герой: {{hero}}».
-
-Wholesome, child-safe, no watermark, no extra logos, no snakes unless the scene explicitly says snake.
+No text, no title lettering, no captions, no signs, no numbers, no watermark, no logos. Wholesome, child-safe. No snakes unless the scene explicitly says snake.

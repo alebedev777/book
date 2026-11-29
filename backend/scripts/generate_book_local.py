@@ -15,9 +15,11 @@ sys.path.insert(0, str(BACKEND))
 # --- тестовые данные по умолчанию ---
 DEFAULT_PHOTO = Path("/Users/andrey/Desktop/photo_2026-02-02_14-37-52.jpg")
 DEFAULT_CHILD_NAME = "Андрей"
-DEFAULT_CHILD_AGE = 5
-DEFAULT_THEME_ID = "empathy"  # Сочувствие
+DEFAULT_CHILD_AGE = 10
+DEFAULT_DOOR_ID = "feeling"
+DEFAULT_THEME_ID = "fear"
 DEFAULT_STYLE_ID = "anime"
+MVP_PAGES = 10
 OUTPUT_DIR = REPO / "output"
 
 
@@ -26,15 +28,21 @@ def main() -> None:
     parser.add_argument("photo", nargs="?", type=Path, default=DEFAULT_PHOTO)
     parser.add_argument("--name", default=DEFAULT_CHILD_NAME)
     parser.add_argument("--age", type=int, default=DEFAULT_CHILD_AGE)
-    parser.add_argument("--theme", default=DEFAULT_THEME_ID)
+    parser.add_argument("--door", default=DEFAULT_DOOR_ID)
+    parser.add_argument("--theme", default=DEFAULT_THEME_ID, help="id класса внутри двери")
+    parser.add_argument("--who", default="", help="parent, grandparent, pet или family")
+    parser.add_argument("--scene", choices=["literal", "image"], default="literal")
     parser.add_argument("--style", default=DEFAULT_STYLE_ID)
-    parser.add_argument("--pages", type=int, default=None, help="число страниц (по умолчанию MVP_PAGES из .env)")
+    parser.add_argument("--pages", type=int, default=MVP_PAGES, help="число страниц")
+    parser.add_argument("--problem", default="", help="история от клиента")
+    parser.add_argument("--register", choices=["life", "wonder"], default="life")
     args = parser.parse_args()
 
     if not args.photo.is_file():
         sys.exit(f"Фото не найдено: {args.photo}")
 
-    from app.catalog import get_style_illustration_brief, get_theme_learning_goal, get_theme_title
+    from app.art_director import direct_book
+    from app.catalog import get_class, get_style_illustration_brief, get_theme_learning_goal
     from app.config import get_settings
     from app.image_generator import (
         describe_child_from_photo,
@@ -46,24 +54,46 @@ def main() -> None:
     from app.pdf_builder import build_pdf
     from app.story_generator import generate_story
 
+    def _write_json(path: Path, data: object) -> None:
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
     @observe(name="generate_book")
     def _generate_book_local() -> Path:
-        print("1/6 Текст сказки…", flush=True)
-        book = generate_story(
+        print("1/7 Текст сказки…", flush=True)
+        generated = generate_story(
             child_name=args.name,
             child_age=args.age,
             learning_goal=learning_goal,
             theme_id=args.theme,
             page_count=page_count,
+            problem=args.problem,
+            register=args.register,
+            who=args.who,
+            scene=args.scene,
+            verbose=True,
         )
-        (out / "story.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        book = generated.book
+        _write_json(out / "situation.json", generated.situation)
+        _write_json(out / "spine.json", generated.spine)
+        _write_json(out / "story_review.json", generated.review)
         print(f"   «{book.title}», {len(book.pages)} стр.", flush=True)
 
-        print("2/6 Описание героя по фото…", flush=True)
+        print("2/7 Описание героя по фото…", flush=True)
         character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
         (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
 
-        print("3/6 Референс героя…", flush=True)
+        print("3/7 Макет книги…", flush=True)
+        design = direct_book(
+            book,
+            character_bible=character_bible,
+            style_prompt=style_prompt,
+            child_age=args.age,
+            situation=generated.situation,
+        )
+        _write_json(out / "design.json", design)
+        (out / "story.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
+
+        print("4/7 Референс героя…", flush=True)
         hero_bytes = generate_hero_reference(
             style_prompt=style_prompt,
             character_bible=character_bible,
@@ -72,36 +102,36 @@ def main() -> None:
         )
         (out / "hero_reference.jpg").write_bytes(hero_bytes)
 
-        print("4/6 Обложка…", flush=True)
-        cover_scene = book.pages[0].illustration_scene if book.pages else ""
+        print("5/7 Обложка…", flush=True)
         cover_bytes = generate_cover_image(
             style_prompt=style_prompt,
-            title=book.title,
-            hero_name=book.hero_name,
             hero_reference=hero_bytes,
             child_age=args.age,
-            theme_title=theme_title,
-            scene=cover_scene,
+            scene=book.cover_scene,
+            palette=book.palette,
+            props=book.props,
         )
         (out / "cover.jpg").write_bytes(cover_bytes)
 
-        print("5/6 Страницы…", flush=True)
+        print("6/7 Страницы…", flush=True)
         page_images: list[bytes] = []
         for page in book.pages:
             print(f"   стр. {page.page}/{len(book.pages)}…", flush=True)
             img = generate_page_image(
                 style_prompt=style_prompt,
                 illustration_scene=page.illustration_scene,
-                page_text=page.text,
                 hero_reference=hero_bytes,
                 child_age=args.age,
-                theme_title=theme_title,
+                palette=book.palette,
+                light=page.light,
+                prop_state=page.prop_state,
+                props=book.props,
             )
             path = pages_dir / f"{page.page:02d}.jpg"
             path.write_bytes(img)
             page_images.append(img)
 
-        print("6/6 PDF…", flush=True)
+        print("7/7 PDF…", flush=True)
         pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
         pdf_path = out / "book.pdf"
         pdf_path.write_bytes(pdf_bytes)
@@ -111,9 +141,11 @@ def main() -> None:
     if not settings.openai_api_key:
         sys.exit("Нужен OPENAI_API_KEY в .env")
 
-    page_count = args.pages if args.pages is not None else settings.mvp_pages
-    theme_title = get_theme_title(args.theme)
-    learning_goal = get_theme_learning_goal(args.theme) or theme_title
+    page_count = args.pages
+    found = get_class(args.theme)
+    if not found or found[0].id != args.door:
+        sys.exit(f"Класс «{args.theme}» не входит в дверь «{args.door}»")
+    learning_goal = get_theme_learning_goal(args.theme) or args.theme
     style_prompt = get_style_illustration_brief(args.style) or ""
 
     run_id = uuid.uuid4()
@@ -127,8 +159,13 @@ def main() -> None:
     meta = {
         "child_name": args.name,
         "child_age": args.age,
+        "door_id": args.door,
         "theme_id": args.theme,
+        "who": args.who,
+        "scene": args.scene,
         "style_id": args.style,
+        "problem": args.problem,
+        "register": args.register,
         "photo": str(args.photo),
         "page_count": page_count,
     }

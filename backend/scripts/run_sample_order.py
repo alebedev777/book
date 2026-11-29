@@ -22,7 +22,13 @@ from app.storage import new_order_prefix, public_url, upload_bytes
 from app.worker.tasks import SyncSession, generate_book_task
 
 
-async def create(photo_path: Path, child_name: str, theme_id: str, style_id: str) -> uuid.UUID:
+async def create(
+    photo_path: Path,
+    child_name: str,
+    theme_id: str,
+    style_id: str,
+    door_id: str,
+) -> uuid.UUID:
     order_id = uuid.uuid4()
     upload_bytes(
         photo_path.read_bytes(),
@@ -36,6 +42,7 @@ async def create(photo_path: Path, child_name: str, theme_id: str, style_id: str
             telegram_user_id=900006,
             theme_id=theme_id,
             custom_theme=None,
+            door_id=door_id,
             style_id=style_id,
             child_name=child_name,
             child_age=None,
@@ -51,10 +58,11 @@ def main() -> None:
     if not photo.is_file():
         sys.exit(f"File not found: {photo}")
     child_name = sys.argv[2] if len(sys.argv) > 2 else "Артем"
-    theme_id = sys.argv[3] if len(sys.argv) > 3 else "friendship"
+    theme_id = sys.argv[3] if len(sys.argv) > 3 else "left-out"
     style_id = sys.argv[4] if len(sys.argv) > 4 else "flat_graphic"
+    door_id = sys.argv[5] if len(sys.argv) > 5 else "peers"
 
-    order_id = asyncio.run(create(photo, child_name, theme_id, style_id))
+    order_id = asyncio.run(create(photo, child_name, theme_id, style_id, door_id))
     print(f"order_id={order_id} theme={theme_id} style={style_id} child={child_name}")
 
     generate_book_task.run(str(order_id))

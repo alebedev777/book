@@ -33,9 +33,14 @@ class Order(Base):
 
     theme_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     custom_theme: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    door_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     style_id: Mapped[str] = mapped_column(String(64))
     child_name: Mapped[str] = mapped_column(String(100))
     child_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    story_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    story_register: Mapped[str] = mapped_column(String(16), default="life", server_default="life")
+    story_who: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    story_scene: Mapped[str | None] = mapped_column(String(160), nullable=True)
     locale: Mapped[str] = mapped_column(String(8), default="ru")
 
     photo_key: Mapped[str | None] = mapped_column(String(512), nullable=True)

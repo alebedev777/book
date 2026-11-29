@@ -7,6 +7,28 @@ export type Theme = {
   age_range: string;
 };
 
+export type WhoOption = { id: string; title_ru: string };
+
+export type StoryClass = {
+  id: string;
+  title_ru: string;
+  line: string;
+  hint: string;
+  promise: string;
+  age_range: string;
+  weight: "ordinary" | "careful" | "adult";
+  fact_stands: boolean;
+  ask_scene: boolean;
+  who: WhoOption[];
+};
+
+export type Door = {
+  id: string;
+  title_ru: string;
+  line: string;
+  classes: StoryClass[];
+};
+
 export type Style = { id: string; title_ru: string };
 
 export type OrderStatus =
@@ -27,9 +49,9 @@ export type Order = {
   error_message?: string;
 };
 
-export async function fetchThemes(): Promise<Theme[]> {
-  const r = await fetch(`${API}/api/themes`);
-  if (!r.ok) throw new Error("themes");
+export async function fetchDoors(): Promise<Door[]> {
+  const r = await fetch(`${API}/api/doors`);
+  if (!r.ok) throw new Error("doors");
   return r.json();
 }
 

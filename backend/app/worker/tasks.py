@@ -5,7 +5,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.bot_notify import send_book_to_user_sync
-from app.catalog import get_style_illustration_brief, get_theme_learning_goal, get_theme_title
+from app.art_director import direct_book
+from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
 from app.image_generator import (
     describe_child_from_photo,
@@ -47,7 +48,6 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
     page_count = settings.mvp_pages
     learning_goal = _resolve_learning_goal(order)
     style_prompt = get_style_illustration_brief(order.style_id) or ""
-    theme_title = get_theme_title(order.theme_id)
 
     try:
         _set_progress(session, order, OrderStatus.generating_text, 10)
@@ -57,15 +57,27 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
             book = _demo_story(order.child_name, page_count)
             character_bible = "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
-            book = generate_story(
+            generated = generate_story(
                 child_name=order.child_name,
                 child_age=order.child_age,
                 learning_goal=learning_goal,
                 theme_id=order.theme_id,
                 page_count=page_count,
+                problem=order.story_problem or "",
+                register=order.story_register or "life",
+                who=order.story_who or "",
+                scene=order.story_scene or "",
             )
+            book = generated.book
             photo = download_bytes(order.photo_key)
             character_bible = describe_child_from_photo(photo, child_age=order.child_age)
+            direct_book(
+                book,
+                character_bible=character_bible,
+                style_prompt=style_prompt,
+                child_age=order.child_age,
+                situation=generated.situation,
+            )
 
         order.story_json = book.model_dump()
         order.character_bible = character_bible
@@ -91,12 +103,11 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
 
             cover_bytes = generate_cover_image(
                 style_prompt=style_prompt,
-                title=book.title,
-                hero_name=book.hero_name,
                 hero_reference=hero_bytes,
                 child_age=order.child_age,
-                theme_title=theme_title,
-                scene=book.pages[0].illustration_scene if book.pages else "",
+                scene=book.cover_scene,
+                palette=book.palette,
+                props=book.props,
             )
             upload_bytes(cover_bytes, f"{prefix}/cover.jpg", "image/jpeg")
             order.progress_percent = 48
@@ -109,10 +120,12 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                 img = generate_page_image(
                     style_prompt=style_prompt,
                     illustration_scene=page.illustration_scene,
-                    page_text=page.text,
                     hero_reference=hero_bytes,
                     child_age=order.child_age,
-                    theme_title=theme_title,
+                    palette=book.palette,
+                    light=page.light,
+                    prop_state=page.prop_state,
+                    props=book.props,
                 )
             else:
                 img = _demo_image(page.page)
@@ -211,7 +224,7 @@ def _demo_story(child_name: str, page_count: int) -> StoryBook:
         )
         for i in range(page_count)
     ]
-    return StoryBook(title=f"Приключения {hero}", hero_name=hero, pages=pages)
+    return StoryBook(title="Камешек у двери", hero_name=hero, pages=pages)
 
 
 def _demo_image(page: int) -> bytes:

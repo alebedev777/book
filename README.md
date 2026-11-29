@@ -75,8 +75,8 @@ cloudflared tunnel --url http://127.0.0.1:8000
 ## API
 
 - `GET /health`
-- `GET /api/themes`, `GET /api/styles`
-- `POST /api/orders` (multipart: init_data, theme, style, child_name, photo, consent)
+- `GET /api/doors`, `GET /api/styles`
+- `POST /api/orders` (multipart: init_data, door_id, theme_id как класс, style_id, child_name, photo, consent; для взрослых классов ещё story_who и story_scene)
 - `GET /api/orders/{id}?init_data=...`
 
 Без `OPENAI_API_KEY` worker генерирует демо-книгу (заглушки текста и картинок) для проверки пайплайна.
@@ -92,7 +92,7 @@ cd backend && uv run python scripts/generate_book_local.py
 Другой файл/имя/тема:
 
 ```bash
-uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андрей --age 10 --theme patience --style disney
+uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андрей --age 10 --door feeling --theme fear --style disney
 ```
 
 Результат: `output/<uuid>/` — `book.pdf`, `cover.jpg`, `hero_reference.jpg`, `pages/*.jpg`, `story.json`.

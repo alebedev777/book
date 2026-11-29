@@ -10,6 +10,37 @@ export function ThemeGlyph({ id }: Props) {
 
 function glyph(id: string) {
   switch (id) {
+    case "home":
+      return (
+        <>
+          <path d="M4 11.2 12 4.8l8 6.4" />
+          <path d="M7 10.2V19h10v-8.8" />
+        </>
+      );
+    case "peers":
+      return (
+        <>
+          <circle cx="7" cy="12" r="2" />
+          <circle cx="17" cy="12" r="2" />
+        </>
+      );
+    case "family":
+      return (
+        <>
+          <circle cx="7.5" cy="9.5" r="1.7" />
+          <circle cx="16.5" cy="9.5" r="1.7" />
+          <circle cx="12" cy="15.2" r="1.7" />
+        </>
+      );
+    case "feeling":
+      return <path d="M4 14.5c2.2-4 4-4 5.2 0s3 4 5.2 0 3.2-4 5.4 0" />;
+    case "hard":
+      return (
+        <>
+          <circle cx="12" cy="11" r="4.2" />
+          <path d="M6.5 18.2h11" />
+        </>
+      );
     case "responsibility":
       return (
         <>
