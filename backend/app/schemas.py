@@ -63,10 +63,22 @@ class OrderOut(BaseModel):
     created_at: datetime
 
 
+class CastMember(BaseModel):
+    id: str
+    name: str
+    kind: Literal["child", "adult", "animal"] = "adult"
+    who: str = ""
+    look: str = ""
+    on_stage: bool = True
+    pages: list[int] = Field(default_factory=list)
+
+
 class StoryPage(BaseModel):
     page: int
     text: str
     illustration_scene: str = ""
+    camera: str = ""
+    in_frame: list[str] = Field(default_factory=list)
     light: str = ""
     prop_state: str = ""
 
@@ -75,8 +87,11 @@ class StoryBook(BaseModel):
     title: str
     hero_name: str
     pages: list[StoryPage]
+    cast: list[CastMember] = Field(default_factory=list)
     adult_note: str = ""
     cover_scene: str = ""
+    cover_camera: str = ""
+    cover_in_frame: list[str] = Field(default_factory=list)
     palette: str = ""
     props: str = ""
 

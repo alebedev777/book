@@ -41,14 +41,16 @@ def main() -> None:
     if not args.photo.is_file():
         sys.exit(f"Фото не найдено: {args.photo}")
 
-    from app.art_director import direct_book
+    from app.art_director import collect_cast, direct_book
     from app.catalog import get_class, get_style_illustration_brief, get_theme_learning_goal
     from app.config import get_settings
     from app.image_generator import (
         describe_child_from_photo,
+        generate_cast_reference,
         generate_cover_image,
         generate_hero_reference,
         generate_page_image,
+        select_references,
     )
     from app.observability import flush_langfuse, observe, order_trace
     from app.pdf_builder import build_pdf
@@ -59,7 +61,7 @@ def main() -> None:
 
     @observe(name="generate_book")
     def _generate_book_local() -> Path:
-        print("1/7 Текст сказки…", flush=True)
+        print("1/8 Текст сказки…", flush=True)
         generated = generate_story(
             child_name=args.name,
             child_age=args.age,
@@ -78,11 +80,22 @@ def main() -> None:
         _write_json(out / "story_review.json", generated.review)
         print(f"   «{book.title}», {len(book.pages)} стр.", flush=True)
 
-        print("2/7 Описание героя по фото…", flush=True)
+        print("2/8 Описание героя по фото…", flush=True)
         character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
         (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
 
-        print("3/7 Макет книги…", flush=True)
+        print("3/8 Состав…", flush=True)
+        cast = collect_cast(
+            book,
+            character_bible=character_bible,
+            child_age=args.age,
+            situation=generated.situation,
+        )
+        for member in cast:
+            mark = "в кадре" if member.on_stage else "за кадром"
+            print(f"   {member.name} ({member.id}, {mark})", flush=True)
+
+        print("4/8 Макет книги…", flush=True)
         design = direct_book(
             book,
             character_bible=character_bible,
@@ -93,35 +106,57 @@ def main() -> None:
         _write_json(out / "design.json", design)
         (out / "story.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
 
-        print("4/7 Референс героя…", flush=True)
-        hero_bytes = generate_hero_reference(
-            style_prompt=style_prompt,
-            character_bible=character_bible,
-            photo_reference=photo_bytes,
-            child_age=args.age,
-        )
-        (out / "hero_reference.jpg").write_bytes(hero_bytes)
+        print("5/8 Референсы…", flush=True)
+        sheets: dict[str, bytes] = {}
+        cast_dir = out / "cast"
+        cast_dir.mkdir(exist_ok=True)
+        for member in book.cast:
+            if not member.on_stage:
+                continue
+            print(f"   {member.name}…", flush=True)
+            if member.id == "hero":
+                sheet = generate_hero_reference(
+                    style_prompt=style_prompt,
+                    character_bible=character_bible,
+                    photo_reference=photo_bytes,
+                    child_age=args.age,
+                )
+                (out / "hero_reference.jpg").write_bytes(sheet)
+            else:
+                sheet = generate_cast_reference(
+                    member,
+                    style_prompt=style_prompt,
+                    child_age=args.age,
+                )
+            (cast_dir / f"{member.id}.jpg").write_bytes(sheet)
+            sheets[member.id] = sheet
 
-        print("5/7 Обложка…", flush=True)
+        print("6/8 Обложка…", flush=True)
+        likeness, refs = select_references(book.cast, book.cover_in_frame, sheets)
         cover_bytes = generate_cover_image(
             style_prompt=style_prompt,
-            hero_reference=hero_bytes,
+            references=refs,
             child_age=args.age,
             scene=book.cover_scene,
+            camera=book.cover_camera,
+            likeness=likeness,
             palette=book.palette,
             props=book.props,
         )
         (out / "cover.jpg").write_bytes(cover_bytes)
 
-        print("6/7 Страницы…", flush=True)
+        print("7/8 Страницы…", flush=True)
         page_images: list[bytes] = []
         for page in book.pages:
-            print(f"   стр. {page.page}/{len(book.pages)}…", flush=True)
+            print(f"   стр. {page.page}/{len(book.pages)}: {', '.join(page.in_frame) or 'пусто'}…", flush=True)
+            likeness, refs = select_references(book.cast, page.in_frame, sheets)
             img = generate_page_image(
                 style_prompt=style_prompt,
                 illustration_scene=page.illustration_scene,
-                hero_reference=hero_bytes,
+                references=refs,
                 child_age=args.age,
+                camera=page.camera,
+                likeness=likeness,
                 palette=book.palette,
                 light=page.light,
                 prop_state=page.prop_state,
@@ -131,7 +166,7 @@ def main() -> None:
             path.write_bytes(img)
             page_images.append(img)
 
-        print("7/7 PDF…", flush=True)
+        print("8/8 PDF…", flush=True)
         pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
         pdf_path = out / "book.pdf"
         pdf_path.write_bytes(pdf_bytes)

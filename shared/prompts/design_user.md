@@ -6,6 +6,9 @@
 === Описание героя по фото ===
 {{character_bible}}
 
+=== Состав, id из него и только они ===
+{{cast_json}}
+
 === Карточка вещей ===
 {{situation_json}}
 
@@ -19,10 +22,13 @@
   "palette": ["пять цветов по-английски"],
   "light_by_page": ["свет страницы 1"],
   "cover_scene": "English art direction of the story's turn, 2–4 sentences, no letters",
+  "cover_camera": "where this cover is seen from, and what must be readable",
+  "cover_in_frame": ["hero"],
   "pages": [
     {
       "page": 1,
-      "camera": "one camera for this page",
+      "camera": "the viewpoint this page's event needs",
+      "in_frame": ["hero"],
       "scene": "English art direction of one living moment",
       "prop_state": "state of the locked props in unambiguous English"
     }

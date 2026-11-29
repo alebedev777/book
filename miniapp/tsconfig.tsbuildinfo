@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/telegram-window.d.ts","./src/telegram.ts","./src/vite-env.d.ts","./src/legal/consent.tsx"],"version":"5.6.3"}
+{"root":["./src/app.tsx","./src/stylegallery.tsx","./src/themeglyph.tsx","./src/api.ts","./src/catalog.ts","./src/main.tsx","./src/previews.ts","./src/telegram-window.d.ts","./src/telegram.ts","./src/vite-env.d.ts","./src/legal/consent.tsx","../shared/doors.json"],"version":"5.6.3"}

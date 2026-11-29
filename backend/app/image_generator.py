@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.observability import observe
 from app.openai_client import get_openai_client
 from app.prompts import compile_text
+from app.schemas import CastMember
 
 
 def _photo_data_url(photo_bytes: bytes, mime: str = "image/jpeg") -> str:
@@ -149,26 +150,93 @@ def generate_hero_reference(
     age = child_age if child_age else 5
     prompt = (
         f"{style_prompt}. "
-        "Children's storybook main character reference sheet: three-quarter bust, "
-        "clear face and outfit, soft simple background, no scene action. "
+        "Children's storybook character reference sheet: one child, full length, standing on a simple ground, "
+        "feet included, plain soft background, no room and no story action. "
+        "Not a bust, not a close-up, not a portrait crop. "
         "Gentle off-camera gaze — not a selfie, not looking into the lens. "
         f"MANDATORY AGE: draw a child who is {age} years old. "
         "If under 7: preschool proportions, large head, short body, round cheeks, small hands. "
         "Not a teenager, not an adult. "
         f"Character: {character_bible or 'a friendly child hero'}. "
         "Match hair, eyes, skin tone, and clothes from the reference photo. "
+        "Do not copy the photo's crop, pose, or background. "
         "No text, no watermark, wholesome, child-safe."
     )
     return _request_image(prompt, references=[photo_reference], size=size)
+
+
+def _cast_age_line(member: CastMember, child_age: int) -> str:
+    if member.kind == "animal":
+        return "This is the animal named in the description, not a person and not a human child."
+    if member.kind == "adult":
+        return "This person is an adult, with adult proportions. Not a child."
+    return (
+        f"Draw the age named in the description. If none is named, this child is {child_age} years old. "
+        "If under 7: preschool proportions, large head, short body, round cheeks, small hands."
+    )
+
+
+@observe(name="cast_reference")
+def generate_cast_reference(
+    member: CastMember,
+    *,
+    style_prompt: str,
+    child_age: int | None = None,
+    size: str = "1024x1024",
+) -> bytes:
+    age = child_age if child_age else 5
+    prompt = (
+        f"{style_prompt}. "
+        "Children's storybook character reference sheet: one figure, full length, standing on a simple ground, "
+        "feet included, plain soft background, no room, no story action, no other people. "
+        "Not a bust, not a close-up, not a portrait crop. "
+        "Gentle off-camera gaze. This sheet is likeness only. "
+        f"{_cast_age_line(member, age)} "
+        f"{member.name}, {member.who}. {member.look} "
+        "No text, no watermark, wholesome, child-safe."
+    )
+    return _request_image(prompt, references=[], size=size)
+
+
+def select_references(
+    cast: list[CastMember],
+    in_frame: list[str],
+    sheets: dict[str, bytes],
+) -> tuple[str, list[bytes]]:
+    """Текст и листы только тех, кто стоит в этом кадре, в одном порядке."""
+    by_id = {member.id: member for member in cast}
+    lines: list[str] = []
+    images: list[bytes] = []
+    for member_id in in_frame:
+        member = by_id.get(member_id)
+        if member is None or not member.on_stage:
+            continue
+        sheet = sheets.get(member.id)
+        if sheet is None:
+            lines.append(
+                f"- {member.name} ({member.who}, {member.kind}). No sheet. Draw once from this description: {member.look}"
+            )
+            continue
+        images.append(sheet)
+        lines.append(
+            f"{len(images)}. {member.name} ({member.who}, {member.kind}). "
+            f"Attached image {len(images)} is this person and no one else. "
+            f"Match face, hair, body, and clothes only. {member.look}"
+        )
+    if not lines:
+        return "Only the people the scene names. Do not add anyone else.", []
+    return "\n".join(lines), images
 
 
 @observe(name="cover_image")
 def generate_cover_image(
     *,
     style_prompt: str,
-    hero_reference: bytes,
+    references: list[bytes],
     child_age: int | None = None,
     scene: str = "",
+    camera: str = "",
+    likeness: str = "",
     palette: str = "",
     props: str = "",
     size: str = "1024x1024",
@@ -180,11 +248,13 @@ def generate_cover_image(
         age=str(age),
         props=props or "the objects named in the scene",
         palette=palette or "a warm harmonious storybook palette",
+        camera=camera.strip() or "A viewpoint that shows this story's turn, not a portrait.",
+        likeness=likeness or "Only the people named in the scene.",
         scene=(scene or "the hero in the world of the story").strip(),
     )
     return _request_image(
         prompt,
-        references=[hero_reference],
+        references=references,
         aspect_ratio="3:4",
         size=size,
     )
@@ -195,8 +265,10 @@ def generate_page_image(
     *,
     style_prompt: str,
     illustration_scene: str,
-    hero_reference: bytes,
+    references: list[bytes],
     child_age: int | None = None,
+    camera: str = "",
+    likeness: str = "",
     palette: str = "",
     light: str = "",
     prop_state: str = "",
@@ -209,9 +281,11 @@ def generate_page_image(
         style=style_prompt,
         scene=(illustration_scene or "").strip(),
         age=str(age),
+        camera=camera.strip() or "A viewpoint inside this moment, wide enough to read the action. Not a portrait.",
+        likeness=likeness or "Only the people named in the scene.",
         palette=palette or "a warm harmonious storybook palette",
         light=light or "soft daylight",
         prop_state=prop_state or "as described in the scene",
         props=props or "the objects named in the scene",
     )
-    return _request_image(prompt, references=[hero_reference], size=size)
+    return _request_image(prompt, references=references, size=size)

@@ -13,6 +13,7 @@ CHAT_PROMPTS: dict[str, tuple[str, str]] = {
     "review": ("review_system.md", "review_user.md"),
     "rewrite": ("rewrite_system.md", "rewrite_user.md"),
     "design": ("design_system.md", "design_user.md"),
+    "cast": ("cast_system.md", "cast_user.md"),
 }
 
 TEXT_PROMPTS: dict[str, str] = {

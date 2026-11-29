@@ -4,14 +4,19 @@ Children's picture-book front cover illustration, vertical composition. Magical,
 
 HERO AGE (mandatory): the hero is a child of {{age}} years old. Preschool proportions if under 7: large head, short body, round cheeks, small hands. Not a teenager, not an adult. Match the reference for hair, eyes, skin, and clothes only.
 
+CAMERA (mandatory): {{camera}}
+This viewpoint belongs to this book's turn. Do not replace it with a portrait or with the framing of the reference sheets.
+
+LIKENESS:
+{{likeness}}
+The attached images are full-length likeness sheets in this same order. Match face, hair, body, and clothes only. Invent the pose from the scene. Draw only the people listed.
+
 PROPS (mandatory): {{props}}. Draw these objects exactly as named. Do not add any object, animal, or creature that the scene does not mention.
 
 PALETTE: {{palette}}
 
 SCENE:
 {{scene}}
-
-LIKENESS ONLY: match the attached hero reference for face, hair, and outfit. Invent the pose from the scene. Do not copy the reference stance.
 
 STAGING:
 - The hero lives in a rich environment with depth: foreground, midground figure, distant world.

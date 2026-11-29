@@ -5,14 +5,16 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.bot_notify import send_book_to_user_sync
-from app.art_director import direct_book
+from app.art_director import collect_cast, direct_book
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
 from app.image_generator import (
     describe_child_from_photo,
+    generate_cast_reference,
     generate_cover_image,
     generate_hero_reference,
     generate_page_image,
+    select_references,
 )
 from app.models import Order, OrderStatus
 from app.pdf_builder import build_pdf
@@ -71,6 +73,12 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
             book = generated.book
             photo = download_bytes(order.photo_key)
             character_bible = describe_child_from_photo(photo, child_age=order.child_age)
+            collect_cast(
+                book,
+                character_bible=character_bible,
+                child_age=order.child_age,
+                situation=generated.situation,
+            )
             direct_book(
                 book,
                 character_bible=character_bible,
@@ -88,40 +96,56 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         cover_bytes: bytes | None = None
         prefix = f"orders/{order.id}"
 
+        sheets: dict[str, bytes] = {}
         if settings.openai_api_key:
             if photo is None:
                 raise RuntimeError("photo_required")
-            hero_bytes = generate_hero_reference(
-                style_prompt=style_prompt,
-                character_bible=character_bible,
-                photo_reference=photo,
-                child_age=order.child_age,
-            )
-            upload_bytes(hero_bytes, f"{prefix}/hero_reference.jpg", "image/jpeg")
-            order.progress_percent = 42
-            session.commit()
+            on_stage = [member for member in book.cast if member.on_stage]
+            for index, member in enumerate(on_stage):
+                if member.id == "hero":
+                    sheet = generate_hero_reference(
+                        style_prompt=style_prompt,
+                        character_bible=character_bible,
+                        photo_reference=photo,
+                        child_age=order.child_age,
+                    )
+                    upload_bytes(sheet, f"{prefix}/hero_reference.jpg", "image/jpeg")
+                else:
+                    sheet = generate_cast_reference(
+                        member,
+                        style_prompt=style_prompt,
+                        child_age=order.child_age,
+                    )
+                    upload_bytes(sheet, f"{prefix}/cast/{member.id}.jpg", "image/jpeg")
+                sheets[member.id] = sheet
+                order.progress_percent = 35 + int(7 * (index + 1) / max(len(on_stage), 1))
+                session.commit()
 
+            likeness, refs = select_references(book.cast, book.cover_in_frame, sheets)
             cover_bytes = generate_cover_image(
                 style_prompt=style_prompt,
-                hero_reference=hero_bytes,
+                references=refs,
                 child_age=order.child_age,
                 scene=book.cover_scene,
+                camera=book.cover_camera,
+                likeness=likeness,
                 palette=book.palette,
                 props=book.props,
             )
             upload_bytes(cover_bytes, f"{prefix}/cover.jpg", "image/jpeg")
             order.progress_percent = 48
             session.commit()
-        else:
-            hero_bytes = _demo_image(0)
 
         for i, page in enumerate(book.pages):
             if settings.openai_api_key:
+                likeness, refs = select_references(book.cast, page.in_frame, sheets)
                 img = generate_page_image(
                     style_prompt=style_prompt,
                     illustration_scene=page.illustration_scene,
-                    hero_reference=hero_bytes,
+                    references=refs,
                     child_age=order.child_age,
+                    camera=page.camera,
+                    likeness=likeness,
                     palette=book.palette,
                     light=page.light,
                     prop_state=page.prop_state,

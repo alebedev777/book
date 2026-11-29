@@ -95,7 +95,7 @@ cd backend && uv run python scripts/generate_book_local.py
 uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андрей --age 10 --door feeling --theme fear --style disney
 ```
 
-Результат: `output/<uuid>/` — `book.pdf`, `cover.jpg`, `hero_reference.jpg`, `pages/*.jpg`, `story.json`.
+Результат: `output/<uuid>/` — `book.pdf`, `cover.jpg`, `hero_reference.jpg`, `cast/*.jpg`, `pages/*.jpg`, `story.json`.
 
 ## Langfuse (локально)
 
@@ -104,7 +104,7 @@ uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андр�
    - `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`
    - `LANGFUSE_BASE_URL=http://127.0.0.1:3000` (или `LANGFUSE_HOST` — то же самое)
 3. Перезапусти **worker** и **api** (трассы идут из Celery при генерации книги).
-4. В Langfuse: трасса `generate_book` → вложенные `story_text`, `character_vision`, `hero_reference`, `cover_image`, `page_image`, вызовы chat через OpenAI SDK.
+4. В Langfuse: трасса `generate_book` → вложенные `story_text`, `character_vision`, `cast`, `art_direction`, `hero_reference`, `cast_reference`, `cover_image`, `page_image`, вызовы chat через OpenAI SDK.
 5. Промпт сказки — chat prompt `story` (метка `production`). Файлы `shared/prompts/story_system.md` и `story_user.md` — fallback и исходник для публикации:
 
 ```bash
