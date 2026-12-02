@@ -14,27 +14,24 @@ from app.schemas import StoryBook, StoryPage
 
 def _page_word_range(age: int | None) -> tuple[int, int]:
     if age is None or age <= 6:
-        return 28, 45
+        return 25, 40
     if age <= 8:
-        return 60, 110
-    return 80, 140
+        return 40, 60
+    return 50, 70
 
 
 class _Situation(BaseModel):
     place: str
-    habit: str
     thing: str
     thing_en: str
-    other_name: str
-    other_who: str
+    other_name: str = ""
+    other_who: str = ""
     other_thing_en: str = ""
     want: str
     trouble: str
-    own_try: str
-    cost: str
-    notices: str
-    visible_change: str
-    body: str
+    attempt: str
+    turn: str
+    end: str
 
 
 class _SpinePage(BaseModel):
@@ -198,9 +195,23 @@ _BANNED = (
 )
 
 
+def _world(situation: _Situation, hero_name: str) -> str:
+    lines = [
+        f"Место: {situation.place}",
+        f"Вещь: {situation.thing}",
+        f"Герой: {hero_name}",
+    ]
+    other = situation.other_name.strip()
+    if other:
+        who = situation.other_who.strip()
+        lines.append(f"Второй человек: {other}, {who}" if who else f"Второй человек: {other}")
+    return "\n".join(lines)
+
+
 def _code_notes(
     book: StoryBook,
     situation: _Situation,
+    spine: _Spine,
     *,
     words_lo: int,
     words_hi: int,
@@ -213,10 +224,15 @@ def _code_notes(
         whole.append(title_note)
     if _bare_zmei(book.title):
         whole.append("в названии голое «змей»")
+    page_one_names = spine.pages[0].names_on_page if spine.pages else []
+    other = situation.other_name.strip()
+    other_on_first = bool(other) and any(_name_present(other, name) for name in page_one_names)
     for index, page in enumerate(book.pages):
         notes: list[str] = []
         count = _words(page.text)
-        if count < words_lo or count > words_hi:
+        if count > words_hi:
+            notes.append(f"{count} слов, потолок {words_hi}: сократи")
+        elif count < words_lo:
             notes.append(f"{count} слов, нужно {words_lo}–{words_hi}")
         lowered = page.text.lower()
         for phrase in _BANNED:
@@ -226,8 +242,8 @@ def _code_notes(
             notes.append("голое «змей» вместо «бумажный змей»")
         if "кров" in lowered:
             notes.append("в тексте есть кровь")
-        if index == 0 and situation.other_name and not _name_present(situation.other_name, page.text):
-            notes.append(f"на первой странице нет имени {situation.other_name}")
+        if index == 0 and other_on_first and not _name_present(other, page.text):
+            notes.append(f"на первой странице нет имени {other}")
         per_page.append(notes)
     return per_page, whole
 
@@ -333,6 +349,9 @@ def _say(verbose: bool, message: str) -> None:
 @observe(name="situation")
 def _situation(**variables: object) -> _Situation:
     data = complete_json("situation", temperature=0.4, **variables)
+    for key in ("other_name", "other_who", "other_thing_en"):
+        if data.get(key) is None:
+            data[key] = ""
     return _parse(_Situation, data, "situation")  # type: ignore[return-value]
 
 
@@ -363,6 +382,7 @@ def _rewrite(**variables: object) -> _Prose:
 def _reviewed(
     prose: _Prose,
     situation: _Situation,
+    spine: _Spine,
     *,
     page_count: int,
     age_hint: str,
@@ -386,6 +406,7 @@ def _reviewed(
     code_pages, whole_code = _code_notes(
         book,
         situation,
+        spine,
         words_lo=words_lo,
         words_hi=words_hi,
         child_name=child_name,
@@ -447,7 +468,7 @@ def generate_story(
         "words_lo": words_lo,
         "words_hi": words_hi,
         "spine_json": spine_json,
-        "situation_json": situation_json,
+        "world": _world(situation, spine.hero_name.strip() or child_name),
     }
     _say(verbose, "   текст…")
     prose = _prose(**prose_vars)
@@ -457,6 +478,7 @@ def generate_story(
     draft, book = _reviewed(
         prose,
         situation,
+        spine,
         page_count=page_count,
         age_hint=age_hint,
         words_lo=words_lo,
@@ -481,6 +503,7 @@ def generate_story(
         final, book = _reviewed(
             rewritten,
             situation,
+            spine,
             page_count=page_count,
             age_hint=age_hint,
             words_lo=words_lo,
