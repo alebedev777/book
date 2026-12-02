@@ -78,6 +78,7 @@ def compile_chat(name: str, **kwargs: object) -> tuple[list[dict[str, str]], Any
     messages = [
         {"role": str(message["role"]), "content": str(message["content"])}
         for message in prompt.compile(**variables)
+        if isinstance(message, dict) and message.get("role") and message.get("content") is not None
     ]
     return messages, prompt
 

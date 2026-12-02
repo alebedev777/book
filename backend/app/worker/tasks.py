@@ -63,6 +63,45 @@ def _reusable_hero(session: Session, order: Order) -> tuple[str, str] | None:
     return character.character_bible, look.image_key
 
 
+def _load_order_photo(session: Session, order: Order) -> bytes:
+    if order.photo_key:
+        return download_bytes(order.photo_key)
+    if order.character_id:
+        character = session.get(Character, order.character_id)
+        if character and character.photo_key:
+            return download_bytes(character.photo_key)
+    raise RuntimeError("photo_required")
+
+
+def _resolve_character_bible(
+    session: Session,
+    order: Order,
+    *,
+    photo: bytes | None,
+) -> tuple[str, bytes, tuple[str, str] | None]:
+    """Как generate_book_local: после текста — bible по фото; reuse look / сохранённый bible."""
+    reused = _reusable_hero(session, order)
+    if reused:
+        if photo is None:
+            photo = _load_order_photo(session, order)
+        return reused[0], photo, reused
+
+    character = session.get(Character, order.character_id) if order.character_id else None
+    if character and character.character_bible:
+        if photo is None:
+            photo = _load_order_photo(session, order)
+        return character.character_bible.strip(), photo, None
+
+    if photo is None:
+        photo = _load_order_photo(session, order)
+    bible = describe_child_from_photo(photo, child_age=order.child_age)
+    if character and not character.character_bible:
+        character.character_bible = bible
+    order.character_bible = bible
+    session.flush()
+    return bible, photo, None
+
+
 @observe(name="generate_book")
 def _generate_book_pipeline(self, order: Order, session: Session) -> None:
     page_count = settings.mvp_pages
@@ -74,11 +113,13 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
 
         photo: bytes | None = None
         hero_sheet: bytes | None = None
-        reused = _reusable_hero(session, order)
+        reused: tuple[str, str] | None = None
         if not settings.openai_api_key:
             book = _demo_story(order.child_name, page_count)
+            reused = _reusable_hero(session, order)
             character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
+            # 1/8 текст (generate_book_local)
             generated = generate_story(
                 child_name=order.child_name,
                 child_age=order.child_age,
@@ -91,13 +132,9 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                 scene=order.story_scene or "",
             )
             book = generated.book
-            if reused:
-                character_bible = reused[0]
-            else:
-                if not order.photo_key:
-                    raise RuntimeError("photo_required")
-                photo = download_bytes(order.photo_key)
-                character_bible = describe_child_from_photo(photo, child_age=order.child_age)
+            # 2/8 описание героя по фото
+            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
+            # 3/8–4/8 cast + art direction
             collect_cast(
                 book,
                 character_bible=character_bible,
@@ -130,9 +167,7 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                     hero_sheet = sheet
                 elif member.id == "hero":
                     if photo is None:
-                        if not order.photo_key:
-                            raise RuntimeError("photo_required")
-                        photo = download_bytes(order.photo_key)
+                        photo = _load_order_photo(session, order)
                     sheet = generate_hero_reference(
                         style_prompt=style_prompt,
                         character_bible=character_bible,
@@ -224,13 +259,16 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
             preview_images=page_images[:4],
         )
     except Exception as exc:
+        session.refresh(order)
+        if order.status == OrderStatus.done:
+            raise
         if self.request.retries >= self.max_retries:
             order.status = OrderStatus.failed
             order.error_code = "generation_failed"
             order.error_message = "Не удалось создать книгу. Попробуйте позже."
             order.progress_percent = 0
             session.commit()
-            return
+            raise RuntimeError("generation_failed") from exc
         raise self.retry(exc=exc, countdown=30) from exc
 
 

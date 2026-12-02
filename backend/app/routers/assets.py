@@ -13,9 +13,15 @@ def _content_type(key: str) -> str:
     return guessed or "application/octet-stream"
 
 
+def _asset_key_allowed(key: str) -> bool:
+    if ".." in key:
+        return False
+    return key.startswith("orders/") or key.startswith("characters/")
+
+
 @router.get("/assets/{key:path}")
 async def get_asset(key: str) -> Response:
-    if ".." in key or not key.startswith("orders/"):
+    if not _asset_key_allowed(key):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
     try:
         data = download_bytes(key)

@@ -9,6 +9,46 @@ from app.openai_client import get_openai_client
 from app.prompts import compile_chat
 
 
+def _response_choices(response: object) -> list:
+    if isinstance(response, dict):
+        raw = response.get("choices")
+        return raw if isinstance(raw, list) else []
+    choices = getattr(response, "choices", None)
+    return choices if choices else []
+
+
+def _choice_message_content(choice: object) -> str:
+    if isinstance(choice, dict):
+        message = choice.get("message") or {}
+        if isinstance(message, dict):
+            content = message.get("content")
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                parts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text"]
+                return "".join(parts)
+            return ""
+        return ""
+    message = getattr(choice, "message", None)
+    if message is None:
+        return ""
+    content = getattr(message, "content", None)
+    if isinstance(content, str):
+        return content
+    return ""
+
+
+def chat_message_content(response, *, label: str = "chat") -> str:
+    """Текст ответа chat-completions; router/прокси иногда отдаёт choices=null."""
+    choices = _response_choices(response)
+    if not choices:
+        raise RuntimeError(f"{label}_empty_choices")
+    text = _choice_message_content(choices[0]).strip()
+    if not text:
+        raise RuntimeError(f"{label}_empty_message")
+    return text
+
+
 def complete_json(name: str, *, temperature: float, **variables: object) -> dict[str, Any]:
     settings = get_settings()
     messages, langfuse_prompt = compile_chat(name, **variables)
@@ -22,7 +62,7 @@ def complete_json(name: str, *, temperature: float, **variables: object) -> dict
     if langfuse_prompt is not None:
         request["langfuse_prompt"] = langfuse_prompt
     response = client.chat.completions.create(**request)
-    raw = response.choices[0].message.content or "{}"
+    raw = chat_message_content(response, label=name) or "{}"
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:

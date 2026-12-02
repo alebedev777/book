@@ -336,8 +336,13 @@ def _require_pages(pages: list, page_count: int, name: str) -> None:
 
 def _prepare_spine(data: dict) -> dict:
     for page in data.get("pages") or []:
-        if isinstance(page, dict) and isinstance(page.get("names_on_page"), str):
-            page["names_on_page"] = [part.strip() for part in page["names_on_page"].split(",") if part.strip()]
+        if not isinstance(page, dict):
+            continue
+        names = page.get("names_on_page")
+        if names is None:
+            page["names_on_page"] = []
+        elif isinstance(names, str):
+            page["names_on_page"] = [part.strip() for part in names.split(",") if part.strip()]
     return data
 
 

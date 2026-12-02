@@ -92,6 +92,27 @@ function explain(error: unknown): string {
   return "Ошибка заказа";
 }
 
+/** Обложка: look выбранного стиля → любой готовый портрет ребёнка → живое фото → upload в S3. */
+function coverPortraitUrl(
+  character: Character | null,
+  styleId: string | null,
+  photoUrl: string | null,
+  creating: boolean,
+): string | null {
+  if (creating && photoUrl) return photoUrl;
+  if (!character) return photoUrl;
+
+  const ready = character.looks.filter((look) => look.status === "ready" && look.image_url);
+  if (styleId) {
+    const forStyle = ready.find((look) => look.style_id === styleId);
+    if (forStyle?.image_url) return forStyle.image_url;
+  }
+  const fromPastBook = ready.at(-1)?.image_url ?? null;
+  if (fromPastBook) return fromPastBook;
+
+  return photoUrl ?? character.photo_url ?? null;
+}
+
 export function App() {
   const [step, setStep] = useState<Step>("hero");
   const [me, setMe] = useState<Me | null>(null);
@@ -228,10 +249,7 @@ export function App() {
   const needsPhoto = showCreateForm;
   const FLOW = bookFlow(reusesLook, needsPhoto);
   const selectedCharacter = savedCharacters.find((item) => item.id === characterId) ?? null;
-  const selectedLook =
-    selectedCharacter?.looks.find((look) => look.style_id === pickedStyleId && look.status === "ready") ??
-    null;
-  const portraitUrl = creating ? photoUrl : selectedLook?.image_url || selectedCharacter?.photo_url || photoUrl;
+  const portraitUrl = coverPortraitUrl(selectedCharacter, styleId, photoUrl, creating);
   const readyCards = savedCharacters.flatMap((character) =>
     character.looks
       .filter((look) => look.status === "ready" && look.image_url)
