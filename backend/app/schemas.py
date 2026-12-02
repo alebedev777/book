@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.models import OrderStatus
+from app.models import LookStatus, OrderStatus
 
 
 class ThemeOut(BaseModel):
@@ -45,6 +45,34 @@ class DoorOut(BaseModel):
 class StyleOut(BaseModel):
     id: str
     title_ru: str
+
+
+class LookOut(BaseModel):
+    style_id: str
+    title_ru: str
+    status: LookStatus
+    image_url: str | None = None
+
+
+class CharacterOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    age: int | None = None
+    photo_url: str
+    looks: list[LookOut] = Field(default_factory=list)
+
+
+class UserOut(BaseModel):
+    telegram_user_id: int
+    first_name: str
+    last_name: str | None = None
+    username: str | None = None
+    photo_url: str | None = None
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    characters: list[CharacterOut]
 
 
 class OrderCreateResponse(BaseModel):

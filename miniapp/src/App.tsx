@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  createCharacter,
   createOrder,
   fetchDoors,
+  fetchMe,
   fetchStyles,
   getOrder,
+  type Character,
   type Door,
+  type Me,
   type Order,
   type Style,
 } from "./api";
@@ -12,53 +16,51 @@ import { doorFace, FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { ConsentCheckbox } from "./legal/consent";
 import { stylePreview } from "./previews";
 import { StyleGallery } from "./StyleGallery";
-import { getInitData, ready } from "./telegram";
+import { getInitData, getTelegramUser, ready } from "./telegram";
 import { ThemeGlyph } from "./ThemeGlyph";
 
-type Step = "door" | "class" | "detail" | "style" | "child" | "photo" | "confirm" | "wait";
+type Step = "hero" | "photo" | "door" | "class" | "detail" | "style" | "confirm" | "wait";
 type Register = "life" | "wonder";
 type Scene = "literal" | "image";
 
-const FLOW: Step[] = ["door", "class", "detail", "style", "child", "photo", "confirm"];
+function bookFlow(reusesLook: boolean, needsPhoto: boolean): Step[] {
+  const themes: Step[] = reusesLook
+    ? ["door", "class", "detail", "confirm"]
+    : ["door", "class", "detail", "style", "confirm"];
+  return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
+}
 const AGES = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 const SCENES: { id: Scene; title: string }[] = [
   { id: "literal", title: "Как в жизни ребёнка" },
   { id: "image", title: "Через зверя или предмет" },
 ];
 
-const STEP_COPY: Record<Exclude<Step, "wait">, { kicker: string; title: string; lede: string }> = {
+const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: string }> = {
+  hero: {
+    title: "Кто герой?",
+    lede: "Имя прозвучит в сказке.",
+  },
+  photo: {
+    title: "Фото ребёнка",
+    lede: "Так герой будет похож.",
+  },
   door: {
-    kicker: "Шаг 1 из 7",
     title: "О чём поговорим?",
     lede: "Выберите, что сейчас важно дома. Книга возьмёт одну историю.",
   },
   class: {
-    kicker: "Шаг 2 из 7",
     title: "Что именно?",
     lede: "Одна ситуация. Сверху неё книга не добавит другую беду.",
   },
   detail: {
-    kicker: "Шаг 3 из 7",
     title: "Как расскажем?",
     lede: "Можно ничего не писать. Если напишете, сказка пойдёт от ваших слов.",
   },
   style: {
-    kicker: "Шаг 4 из 7",
     title: "В каком мире?",
     lede: "Листайте. В центре каждого мира стоит ребёнок — в книге на его месте будет ваш.",
   },
-  child: {
-    kicker: "Шаг 5 из 7",
-    title: "Кто герой?",
-    lede: "Имя прозвучит в сказке. Возраст помогает подобрать слова.",
-  },
-  photo: {
-    kicker: "Шаг 6 из 7",
-    title: "Поставьте ребёнка в кадр",
-    lede: "Мир уже выбран. Фото нужно, чтобы герой был похож.",
-  },
   confirm: {
-    kicker: "Шаг 7 из 7",
     title: "Вот книга",
     lede: "Проверьте, о чём она. Если что-то не то — вернитесь на шаг назад.",
   },
@@ -91,7 +93,11 @@ function explain(error: unknown): string {
 }
 
 export function App() {
-  const [step, setStep] = useState<Step>("door");
+  const [step, setStep] = useState<Step>("hero");
+  const [me, setMe] = useState<Me | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [characterId, setCharacterId] = useState<string | null>(null);
+  const [pickedStyleId, setPickedStyleId] = useState<string | null>(null);
   const [doors, setDoors] = useState<Door[]>(LOCAL_DOORS);
   const [styles, setStyles] = useState<Style[]>(FALLBACK_STYLES);
   const [doorId, setDoorId] = useState<string | null>(null);
@@ -114,6 +120,7 @@ export function App() {
   const [order, setOrder] = useState<Order | null>(null);
 
   const initData = useMemo(() => getInitData(), []);
+  const telegramUser = useMemo(() => getTelegramUser(), []);
 
   useEffect(() => {
     ready();
@@ -124,7 +131,11 @@ export function App() {
         setOfflineCatalog(false);
       })
       .catch(() => setOfflineCatalog(true));
-  }, []);
+    if (!initData) return;
+    fetchMe(initData)
+      .then(setMe)
+      .catch(() => setOfflineCatalog(true));
+  }, [initData]);
 
   useEffect(() => {
     if (!photo) {
@@ -157,6 +168,50 @@ export function App() {
     return pollOrder(order.id);
   }, [order?.id, order?.status, pollOrder]);
 
+  useEffect(() => {
+    if (!me || characterId || creating) return;
+    for (const character of me.characters) {
+      const look = character.looks.find((item) => item.status === "ready" && item.image_url);
+      if (!look) continue;
+      setCharacterId(character.id);
+      setPickedStyleId(look.style_id);
+      setStyleId(look.style_id);
+      setChildName(character.name);
+      setChildAge(character.age ? String(character.age) : "");
+      return;
+    }
+  const draft = me.characters.find((character) => character.looks.length === 0);
+  if (draft) {
+    setCharacterId(draft.id);
+    setPickedStyleId(null);
+    setChildName(draft.name);
+    setChildAge(draft.age ? String(draft.age) : "");
+    return;
+  }
+  if (me.characters.length === 0) setCreating(true);
+  }, [me, characterId, creating]);
+
+  const looksPending = me?.characters.some((character) =>
+    character.looks.some((look) => look.status === "pending")
+  );
+
+  useEffect(() => {
+    if (!initData || !looksPending) return;
+    const timer = setInterval(() => {
+      fetchMe(initData)
+        .then(setMe)
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [initData, looksPending]);
+
+  useEffect(() => {
+    if (order?.status !== "done" || !initData) return;
+    fetchMe(initData)
+      .then(setMe)
+      .catch(() => undefined);
+  }, [order?.status, initData]);
+
   const door = doors.find((item) => item.id === doorId) ?? null;
   const storyClass = door?.classes.find((item) => item.id === classId) ?? null;
   const classTitle = storyClass?.title_ru ?? "";
@@ -166,6 +221,28 @@ export function App() {
   const sceneTitle = sceneOwn || SCENES.find((item) => item.id === sceneId)?.title;
   const styleTitle = styles.find((style) => style.id === styleId)?.title_ru;
   const preview = styleId ? stylePreview(styleId) : undefined;
+  const savedCharacters = me?.characters ?? [];
+  const hasSaved = savedCharacters.length > 0;
+  const showCreateForm = creating || !hasSaved;
+  const reusesLook = !creating && pickedStyleId !== null;
+  const needsPhoto = showCreateForm;
+  const FLOW = bookFlow(reusesLook, needsPhoto);
+  const selectedCharacter = savedCharacters.find((item) => item.id === characterId) ?? null;
+  const selectedLook =
+    selectedCharacter?.looks.find((look) => look.style_id === pickedStyleId && look.status === "ready") ??
+    null;
+  const portraitUrl = creating ? photoUrl : selectedLook?.image_url || selectedCharacter?.photo_url || photoUrl;
+  const readyCards = savedCharacters.flatMap((character) =>
+    character.looks
+      .filter((look) => look.status === "ready" && look.image_url)
+      .map((look) => ({ character, look }))
+  );
+  const draftCards = savedCharacters.filter((character) => character.looks.length === 0);
+  const pendingCards = savedCharacters.flatMap((character) =>
+    character.looks
+      .filter((look) => look.status === "pending")
+      .map((look) => ({ character, look }))
+  );
 
   const canDoorNext = doorId !== null;
   const canClassNext =
@@ -174,15 +251,15 @@ export function App() {
     (!storyClass.ask_scene || sceneId !== null || sceneOwn.length >= 2);
   const canStyleNext = styleId !== null;
   const registerLabel = register === "wonder" ? "Волшебство" : "Как в жизни";
-  const canChildNext = childName.trim().length >= 2;
+  const canHeroNext = showCreateForm ? childName.trim().length >= 2 : characterId !== null;
   const canPhotoNext = photo !== null && consent;
   const canAdvance =
+    (step === "hero" && canHeroNext) ||
+    (step === "photo" && canPhotoNext) ||
     (step === "door" && canDoorNext) ||
     (step === "class" && canClassNext) ||
     step === "detail" ||
     (step === "style" && canStyleNext) ||
-    (step === "child" && canChildNext) ||
-    (step === "photo" && canPhotoNext) ||
     step === "confirm";
 
   function chooseDoor(id: string) {
@@ -206,14 +283,53 @@ export function App() {
     setPhoto(file);
   }
 
+  function chooseLook(character: Character, style: string) {
+    setCreating(false);
+    setCharacterId(character.id);
+    setPickedStyleId(style);
+    setStyleId(style);
+    setChildName(character.name);
+    setChildAge(character.age ? String(character.age) : "");
+    setPhoto(null);
+  }
+
+  function chooseDraft(character: Character) {
+    setCreating(false);
+    setCharacterId(character.id);
+    setPickedStyleId(null);
+    setChildName(character.name);
+    setChildAge(character.age ? String(character.age) : "");
+    setPhoto(null);
+  }
+
+  function startCreate() {
+    setCreating(true);
+    setPickedStyleId(null);
+    setChildName("");
+    setChildAge("");
+    setPhoto(null);
+    setConsent(false);
+  }
+
   function goBack() {
+    if (step === "hero" && creating && hasSaved) {
+      setCreating(false);
+      setCharacterId(null);
+      setPickedStyleId(null);
+      setChildName("");
+      setChildAge("");
+      setPhoto(null);
+      setConsent(false);
+      setError(null);
+      return;
+    }
     const index = FLOW.indexOf(step);
     if (index > 0) setStep(FLOW[index - 1]);
     setError(null);
   }
 
-  async function submit() {
-    if (!styleId || !photo || !consent) return;
+  async function submitOrder() {
+    if (!styleId || !characterId) return;
     if (!initData) {
       setError("Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.");
       return;
@@ -221,20 +337,16 @@ export function App() {
     setLoading(true);
     setError(null);
     try {
-      const compressed = await compressImage(photo);
       const form = new FormData();
       form.append("init_data", initData);
+      form.append("character_id", characterId);
       form.append("style_id", styleId);
-      form.append("child_name", childName.trim());
-      if (childAge) form.append("child_age", childAge);
       if (doorId) form.append("door_id", doorId);
       if (classId) form.append("theme_id", classId);
       if (whoOwn || whoId) form.append("story_who", whoOwn || whoId || "");
       if (sceneOwn || sceneId) form.append("story_scene", sceneOwn || sceneId || "");
       if (problem.trim()) form.append("story_problem", problem.trim());
       form.append("story_register", register);
-      form.append("consent", consent ? "true" : "false");
-      form.append("photo", compressed, "photo.jpg");
 
       const created = await createOrder(form);
       setStep("wait");
@@ -250,30 +362,114 @@ export function App() {
     }
   }
 
+  async function saveHero() {
+    if (!initData) {
+      setError("Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.");
+      return;
+    }
+    if (!photo || !consent || childName.trim().length < 2) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const compressed = await compressImage(photo);
+      const form = new FormData();
+      form.append("init_data", initData);
+      form.append("child_name", childName.trim());
+      if (childAge) form.append("child_age", childAge);
+      form.append("consent", "true");
+      form.append("photo", compressed, "photo.jpg");
+      const created = await createCharacter(form);
+      setMe((current) => {
+        const characters = [...(current?.characters ?? []).filter((item) => item.id !== created.id), created];
+        return {
+          user: current?.user ?? {
+            telegram_user_id: telegramUser?.id ?? 0,
+            first_name: telegramUser?.first_name ?? "",
+            last_name: telegramUser?.last_name,
+            username: telegramUser?.username,
+            photo_url: telegramUser?.photo_url,
+          },
+          characters,
+        };
+      });
+      chooseDraft(created);
+      setConsent(false);
+      setStep("door");
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function goNext() {
     if (step === "confirm") {
-      void submit();
+      void submitOrder();
+      return;
+    }
+    if (step === "photo") {
+      void saveHero();
       return;
     }
     const index = FLOW.indexOf(step);
     if (index >= 0 && canAdvance) setStep(FLOW[index + 1]);
   }
 
+  function startAnother() {
+    setOrder(null);
+    setDoorId(null);
+    setClassId(null);
+    setWhoId(null);
+    setWhoCustom("");
+    setSceneId(null);
+    setSceneCustom("");
+    setProblem("");
+    setRegister("life");
+    setCharacterId(null);
+    setPickedStyleId(null);
+    setCreating(false);
+    setPhoto(null);
+    setConsent(false);
+    setStep("hero");
+    setError(null);
+    if (initData) {
+      fetchMe(initData)
+        .then(setMe)
+        .catch(() => undefined);
+    }
+  }
+
+  const picking = step === "hero" && !creating && hasSaved;
   const copy =
     step === "wait"
       ? null
       : {
-          ...STEP_COPY[step],
+          title: picking ? "Кто в книге?" : STEP_COPY[step].title,
           lede:
             step === "detail" && storyClass?.fact_stands
               ? "Можно ничего не писать. Волшебство в этой истории не отменяет то, что случилось."
-              : STEP_COPY[step].lede,
+              : picking
+                ? "Выберите готового героя или добавьте другого ребёнка."
+                : STEP_COPY[step].lede,
+          kicker: `Шаг ${FLOW.indexOf(step) + 1} из ${FLOW.length}`,
         };
+  const clientName = me?.user.first_name || telegramUser?.first_name || "Вы";
+  const clientPhoto = me?.user.photo_url || telegramUser?.photo_url || null;
 
   return (
     <div className="app">
       <header className="top">
-        <p className="brand">Книжка</p>
+        <div className="client-row">
+          <div className="client">
+            {clientPhoto ? (
+              <img src={clientPhoto} alt="" />
+            ) : (
+              <span className="avatar">{clientName.slice(0, 1).toUpperCase()}</span>
+            )}
+            <strong>{clientName}</strong>
+          </div>
+          <p className="brand">Книжка</p>
+        </div>
         {copy && (
           <>
             <p className="step-label">{copy.kicker}</p>
@@ -464,11 +660,7 @@ export function App() {
           </div>
         )}
 
-        {step === "style" && (
-          <StyleGallery styles={styles} styleId={styleId} onSelect={setStyleId} />
-        )}
-
-        {step === "child" && (
+        {step === "hero" && (creating || !hasSaved) && (
           <div className="child">
             <label className="name-label" htmlFor="child-name">
               Имя
@@ -503,11 +695,7 @@ export function App() {
         {step === "photo" && (
           <div className="photo-step">
             <div className="photo-stage">
-              {preview ? (
-                <img className="photo-world" src={preview} alt="" />
-              ) : (
-                <div className="art-fallback" />
-              )}
+              <div className="art-fallback" />
               {photoUrl && (
                 <div className="photo-hero">
                   <img src={photoUrl} alt="Фото ребёнка" />
@@ -529,9 +717,62 @@ export function App() {
           </div>
         )}
 
+        {step === "hero" && !creating && hasSaved && (
+          <div className="looks">
+            {readyCards.map(({ character, look }) => (
+              <button
+                type="button"
+                key={`${character.id}-${look.style_id}`}
+                className={`look-card ${
+                  characterId === character.id && pickedStyleId === look.style_id ? "on" : ""
+                }`}
+                onClick={() => chooseLook(character, look.style_id)}
+              >
+                <img src={look.image_url || character.photo_url} alt="" />
+                <span className="theme-text">
+                  <strong>{character.name}</strong>
+                  <em>{look.title_ru}</em>
+                </span>
+              </button>
+            ))}
+            {draftCards.map((character) => (
+              <button
+                type="button"
+                key={character.id}
+                className={`look-card ${
+                  characterId === character.id && pickedStyleId === null ? "on" : ""
+                }`}
+                onClick={() => chooseDraft(character)}
+              >
+                <img src={character.photo_url} alt="" />
+                <span className="theme-text">
+                  <strong>{character.name}</strong>
+                  <em>Портреты появятся после первой книги</em>
+                </span>
+              </button>
+            ))}
+            {pendingCards.map(({ character, look }) => (
+              <div className="look-card wait" key={`${character.id}-${look.style_id}-pending`}>
+                <img src={character.photo_url} alt="" />
+                <span className="theme-text">
+                  <strong>{character.name}</strong>
+                  <em>{look.title_ru} · рисуем</em>
+                </span>
+              </div>
+            ))}
+            <button type="button" className="ghost" onClick={startCreate}>
+              Другой ребёнок
+            </button>
+          </div>
+        )}
+
+        {step === "style" && (
+          <StyleGallery styles={styles} styleId={styleId} onSelect={setStyleId} />
+        )}
+
         {step === "confirm" && (
           <div className="confirm">
-            <BookCover image={preview} title={classTitle} photo={photoUrl} />
+            <BookCover image={preview} title={classTitle} photo={portraitUrl} />
             <ul className="facts">
               <li>
                 <span>Имя</span>
@@ -588,7 +829,7 @@ export function App() {
             <BookCover
               image={preview}
               title={classTitle}
-              photo={photoUrl}
+              photo={portraitUrl}
               working={order.status !== "done" && order.status !== "failed"}
             />
             <div className="progress" aria-hidden="true">
@@ -615,6 +856,9 @@ export function App() {
                     Скачать PDF
                   </a>
                 )}
+                <button type="button" className="ghost" onClick={startAnother}>
+                  Новая сказка
+                </button>
               </div>
             )}
             {order.status === "failed" && <p className="error">{order.error_message}</p>}
@@ -626,13 +870,13 @@ export function App() {
 
       {step !== "wait" && (
         <footer className="dock">
-          {step !== "door" && (
+          {(step !== "hero" || (creating && hasSaved)) && (
             <button type="button" className="back" onClick={goBack}>
               Назад
             </button>
           )}
           <button type="button" className="primary" disabled={!canAdvance || loading} onClick={goNext}>
-            {step === "confirm" ? (loading ? "Отправляем…" : "Создать книгу") : "Дальше"}
+            {step === "confirm" ? (loading ? "Отправляем…" : "Создать книгу") : loading ? "Сохраняем…" : "Дальше"}
           </button>
         </footer>
       )}

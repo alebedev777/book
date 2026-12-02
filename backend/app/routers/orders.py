@@ -1,29 +1,25 @@
-import io
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.characters_service import get_character_for_user
 from app.config import get_settings
 from app.db import get_db
 from app.orders_service import create_order, get_order_for_user, order_to_out
 from app.schemas import OrderCreateResponse, OrderOut
-from app.storage import new_order_prefix, upload_bytes
+from app.storage import download_bytes, new_order_prefix, upload_bytes
 from app.telegram_auth import validate_init_data
 from app.worker.tasks import generate_book_task
 
 router = APIRouter(prefix="/api", tags=["orders"])
 
-ALLOWED_IMAGE = {"image/jpeg", "image/png", "image/webp"}
-MAX_UPLOAD = 10 * 1024 * 1024
-
 
 @router.post("/orders", response_model=OrderCreateResponse)
 async def post_order(
     init_data: str = Form(...),
+    character_id: uuid.UUID = Form(...),
     style_id: str = Form(...),
-    child_name: str = Form(...),
-    child_age: int | None = Form(None),
     theme_id: str | None = Form(None),
     custom_theme: str | None = Form(None),
     door_id: str | None = Form(None),
@@ -31,39 +27,32 @@ async def post_order(
     story_register: str | None = Form(None),
     story_who: str | None = Form(None),
     story_scene: str | None = Form(None),
-    consent: str = Form(...),
-    photo: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ) -> OrderCreateResponse:
-    if consent.lower() not in ("true", "1", "yes", "on"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="consent_required")
-
     settings = get_settings()
     auth = validate_init_data(init_data, settings.bot_token)
     telegram_user_id = auth["telegram_user_id"]
 
-    if photo.content_type not in ALLOWED_IMAGE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_image_type")
-
-    contents = await photo.read()
-    if len(contents) > MAX_UPLOAD:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="file_too_large")
+    character = await get_character_for_user(db, character_id, telegram_user_id)
+    if character is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Персонаж не найден.")
 
     order_id = uuid.uuid4()
     photo_key = f"{new_order_prefix(order_id)}/photo.jpg"
-    upload_bytes(contents, photo_key, photo.content_type or "image/jpeg")
+    upload_bytes(download_bytes(character.photo_key), photo_key, "image/jpeg")
 
     try:
         order = await create_order(
             db,
             order_id=order_id,
             telegram_user_id=telegram_user_id,
+            character_id=character.id,
             theme_id=theme_id,
             custom_theme=custom_theme,
             door_id=door_id,
             style_id=style_id,
-            child_name=child_name,
-            child_age=child_age,
+            child_name=character.name,
+            child_age=character.age,
             photo_key=photo_key,
             story_problem=story_problem,
             story_register=story_register,

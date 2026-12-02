@@ -68,6 +68,7 @@ async def create_order(
     child_name: str,
     child_age: int | None,
     photo_key: str,
+    character_id: uuid.UUID | None = None,
     door_id: str | None = None,
     story_problem: str | None = None,
     story_register: str | None = None,
@@ -105,6 +106,7 @@ async def create_order(
     order = Order(
         id=order_id,
         telegram_user_id=telegram_user_id,
+        character_id=character_id,
         theme_id=story_class.id,
         custom_theme=None,
         door_id=door.id,

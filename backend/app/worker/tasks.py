@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.bot_notify import send_book_to_user_sync
 from app.art_director import collect_cast, direct_book
-from app.catalog import get_style_illustration_brief, get_theme_learning_goal
+from app.catalog import get_style_illustration_brief, get_theme_learning_goal, load_styles
 from app.config import get_settings
 from app.image_generator import (
     describe_child_from_photo,
@@ -16,7 +16,7 @@ from app.image_generator import (
     generate_page_image,
     select_references,
 )
-from app.models import Order, OrderStatus
+from app.models import Character, CharacterLook, LookStatus, Order, OrderStatus
 from app.pdf_builder import build_pdf
 from app.schemas import StoryBook
 from app.storage import delete_object, download_bytes, upload_bytes
@@ -45,6 +45,24 @@ def _set_progress(session: Session, order: Order, status: OrderStatus, percent: 
     session.commit()
 
 
+def _reusable_hero(session: Session, order: Order) -> tuple[str, str] | None:
+    if order.character_id is None:
+        return None
+    character = session.get(Character, order.character_id)
+    if character is None or not character.character_bible:
+        return None
+    look = session.scalar(
+        select(CharacterLook).where(
+            CharacterLook.character_id == character.id,
+            CharacterLook.style_id == order.style_id,
+            CharacterLook.status == LookStatus.ready,
+        )
+    )
+    if look is None or not look.image_key:
+        return None
+    return character.character_bible, look.image_key
+
+
 @observe(name="generate_book")
 def _generate_book_pipeline(self, order: Order, session: Session) -> None:
     page_count = settings.mvp_pages
@@ -55,9 +73,11 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         _set_progress(session, order, OrderStatus.generating_text, 10)
 
         photo: bytes | None = None
+        hero_sheet: bytes | None = None
+        reused = _reusable_hero(session, order)
         if not settings.openai_api_key:
             book = _demo_story(order.child_name, page_count)
-            character_bible = "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
+            character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
             generated = generate_story(
                 child_name=order.child_name,
@@ -71,8 +91,13 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                 scene=order.story_scene or "",
             )
             book = generated.book
-            photo = download_bytes(order.photo_key)
-            character_bible = describe_child_from_photo(photo, child_age=order.child_age)
+            if reused:
+                character_bible = reused[0]
+            else:
+                if not order.photo_key:
+                    raise RuntimeError("photo_required")
+                photo = download_bytes(order.photo_key)
+                character_bible = describe_child_from_photo(photo, child_age=order.child_age)
             collect_cast(
                 book,
                 character_bible=character_bible,
@@ -98,11 +123,16 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
 
         sheets: dict[str, bytes] = {}
         if settings.openai_api_key:
-            if photo is None:
-                raise RuntimeError("photo_required")
             on_stage = [member for member in book.cast if member.on_stage]
             for index, member in enumerate(on_stage):
-                if member.id == "hero":
+                if member.id == "hero" and reused:
+                    sheet = download_bytes(reused[1])
+                    hero_sheet = sheet
+                elif member.id == "hero":
+                    if photo is None:
+                        if not order.photo_key:
+                            raise RuntimeError("photo_required")
+                        photo = download_bytes(order.photo_key)
                     sheet = generate_hero_reference(
                         style_prompt=style_prompt,
                         character_bible=character_bible,
@@ -110,6 +140,7 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                         child_age=order.child_age,
                     )
                     upload_bytes(sheet, f"{prefix}/hero_reference.jpg", "image/jpeg")
+                    hero_sheet = sheet
                 else:
                     sheet = generate_cast_reference(
                         member,
@@ -162,6 +193,7 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
 
         if not settings.openai_api_key:
             cover_bytes = page_images[0] if page_images else _demo_image(0)
+            hero_sheet = hero_sheet or cover_bytes
 
         _set_progress(session, order, OrderStatus.building_pdf, 88)
         pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
@@ -177,6 +209,13 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         order.error_code = None
         order.error_message = None
         session.commit()
+
+        if order.character_id:
+            try:
+                _save_character_portrait(session, order, character_bible, hero_sheet)
+                generate_character_looks_task.delay(str(order.character_id))
+            except Exception:
+                session.rollback()
 
         send_book_to_user_sync(
             telegram_user_id=order.telegram_user_id,
@@ -213,6 +252,107 @@ def generate_book_task(self, order_id: str) -> None:
                 child_name=order.child_name,
             ):
                 _generate_book_pipeline(self, order, session)
+    finally:
+        flush_langfuse()
+
+
+def _look_row(session: Session, character_id: uuid.UUID, style_id: str) -> CharacterLook | None:
+    return session.scalar(
+        select(CharacterLook).where(
+            CharacterLook.character_id == character_id,
+            CharacterLook.style_id == style_id,
+        )
+    )
+
+
+def _save_character_portrait(
+    session: Session,
+    order: Order,
+    character_bible: str,
+    hero_sheet: bytes | None,
+) -> None:
+    if order.character_id is None:
+        return
+    character = session.get(Character, order.character_id)
+    if character is None:
+        return
+    if character_bible and not character.character_bible:
+        character.character_bible = character_bible
+    if hero_sheet:
+        key = f"characters/{character.id}/looks/{order.style_id}.jpg"
+        upload_bytes(hero_sheet, key, "image/jpeg")
+        look = _look_row(session, character.id, order.style_id)
+        if look is None:
+            look = CharacterLook(
+                id=uuid.uuid4(),
+                character_id=character.id,
+                style_id=order.style_id,
+                image_key=key,
+                status=LookStatus.ready,
+            )
+            session.add(look)
+        else:
+            look.image_key = key
+            look.status = LookStatus.ready
+    for style in load_styles():
+        if style.id == order.style_id and hero_sheet:
+            continue
+        existing = _look_row(session, character.id, style.id)
+        if existing is None:
+            session.add(
+                CharacterLook(
+                    id=uuid.uuid4(),
+                    character_id=character.id,
+                    style_id=style.id,
+                    status=LookStatus.pending,
+                )
+            )
+    session.commit()
+
+
+@celery_app.task(name="app.worker.tasks.generate_character_looks_task")
+def generate_character_looks_task(character_id: str) -> None:
+    try:
+        cid = uuid.UUID(character_id)
+        with SyncSession() as session:
+            character = session.get(Character, cid)
+            if character is None or not character.character_bible or not character.photo_key:
+                return
+            photo: bytes | None = None
+            for style in load_styles():
+                look = _look_row(session, character.id, style.id)
+                if look is not None and look.status == LookStatus.ready and look.image_key:
+                    continue
+                if look is None:
+                    look = CharacterLook(
+                        id=uuid.uuid4(),
+                        character_id=character.id,
+                        style_id=style.id,
+                        status=LookStatus.pending,
+                    )
+                    session.add(look)
+                else:
+                    look.status = LookStatus.pending
+                session.commit()
+                try:
+                    if settings.openai_api_key:
+                        if photo is None:
+                            photo = download_bytes(character.photo_key)
+                        sheet = generate_hero_reference(
+                            style_prompt=get_style_illustration_brief(style.id) or "",
+                            character_bible=character.character_bible,
+                            photo_reference=photo,
+                            child_age=character.age,
+                        )
+                    else:
+                        sheet = _demo_image(0)
+                    key = f"characters/{character.id}/looks/{style.id}.jpg"
+                    upload_bytes(sheet, key, "image/jpeg")
+                    look.image_key = key
+                    look.status = LookStatus.ready
+                except Exception:
+                    look.status = LookStatus.failed
+                session.commit()
     finally:
         flush_langfuse()
 

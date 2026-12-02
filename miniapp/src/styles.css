@@ -63,12 +63,116 @@ img {
   padding: 22px 18px 0;
 }
 
+.client-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.client {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.client img,
+.client .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: #eadfce;
+}
+
+.client .avatar {
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  color: #8a4b2b;
+}
+
+.client strong {
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .brand {
-  margin: 0 0 14px;
+  margin: 0;
   font-family: Fraunces, Georgia, serif;
   font-size: 0.95rem;
   font-weight: 620;
   letter-spacing: 0.01em;
+}
+
+.hero-step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.looks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.look-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #e6d5c2;
+  background: var(--card);
+  border-radius: 18px;
+  padding: 10px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.look-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.look-card.wait {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.look-card img,
+.look-fallback {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex: none;
+  background: #efe4d4;
+}
+
+.look-card .theme-text {
+  min-width: 0;
+}
+
+.look-card .theme-text em {
+  display: block;
+  color: var(--muted);
+  font-style: normal;
+}
+
+.ghost {
+  border: 1px dashed #e6d5c2;
+  background: transparent;
+  border-radius: 18px;
+  min-height: 52px;
+  font-weight: 750;
+  cursor: pointer;
 }
 
 .step-label {
@@ -748,6 +852,16 @@ textarea:focus,
   aspect-ratio: 3 / 4;
   max-height: 46dvh;
   margin-inline: auto;
+}
+
+.photo-step .photo-stage {
+  width: min(100%, 280px);
+  height: min(30dvh, 220px);
+}
+
+.photo-stage > .art-fallback {
+  position: absolute;
+  inset: 0;
 }
 
 .photo-world {

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.db import engine
 from app.models import Base
-from app.routers import assets, catalog, orders, telegram
+from app.routers import assets, catalog, characters, orders, telegram
 from app.observability import configure_langfuse
 from app.storage import ensure_bucket
 
@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(catalog.router)
     app.include_router(assets.router)
+    app.include_router(characters.router)
     app.include_router(orders.router)
     app.include_router(telegram.router)
 

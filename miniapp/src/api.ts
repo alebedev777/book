@@ -49,6 +49,52 @@ export type Order = {
   error_message?: string;
 };
 
+export type LookStatus = "pending" | "ready" | "failed";
+
+export type CharacterLook = {
+  style_id: string;
+  title_ru: string;
+  status: LookStatus;
+  image_url?: string | null;
+};
+
+export type Character = {
+  id: string;
+  name: string;
+  age?: number | null;
+  photo_url: string;
+  looks: CharacterLook[];
+};
+
+export type MeUser = {
+  telegram_user_id: number;
+  first_name: string;
+  last_name?: string | null;
+  username?: string | null;
+  photo_url?: string | null;
+};
+
+export type Me = {
+  user: MeUser;
+  characters: Character[];
+};
+
+export async function fetchMe(initData: string): Promise<Me> {
+  const q = new URLSearchParams({ init_data: initData });
+  const r = await fetch(`${API}/api/me?${q}`);
+  if (!r.ok) throw new Error("profile");
+  return r.json();
+}
+
+export async function createCharacter(form: FormData): Promise<Character> {
+  const r = await fetch(`${API}/api/characters`, { method: "POST", body: form });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "character_failed");
+  }
+  return r.json();
+}
+
 export async function fetchDoors(): Promise<Door[]> {
   const r = await fetch(`${API}/api/doors`);
   if (!r.ok) throw new Error("doors");
