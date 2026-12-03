@@ -57,10 +57,6 @@ def build_pdf(
         _draw_story_page(pdf, page, image, width, height, paper, ink)
         pdf.showPage()
 
-    if book.adult_note.strip():
-        _draw_adult_page(pdf, book.adult_note.strip(), width, height, paper, ink)
-        pdf.showPage()
-
     pdf.save()
     return buf.getvalue()
 
@@ -239,38 +235,3 @@ def _draw_story_page(
         height - margin_y - image_bottom,
     )
     paragraph.drawOn(pdf, text_x, margin_y + (band - text_h) / 2)
-
-
-def _draw_adult_page(
-    pdf: canvas.Canvas,
-    note: str,
-    width: float,
-    height: float,
-    paper: HexColor,
-    ink: HexColor,
-) -> None:
-    _fill(pdf, width, height, paper)
-    text_x, text_width = _column(width)
-    heading, heading_h = _fit_paragraph(
-        "Для взрослого",
-        font="BookSerifBold",
-        size=22,
-        max_width=text_width,
-        max_height=height * 0.12,
-        color=ink,
-        align=TA_LEFT,
-        leading=1.2,
-    )
-    body, body_h = _fit_paragraph(
-        note,
-        font="BookSerif",
-        size=13,
-        max_width=text_width,
-        max_height=height * 0.55,
-        color=ink,
-        align=TA_LEFT,
-        leading=1.55,
-    )
-    top = height - 2.1 * cm - heading_h
-    heading.drawOn(pdf, text_x, top)
-    body.drawOn(pdf, text_x, top - 0.9 * cm - body_h)

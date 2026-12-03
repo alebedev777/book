@@ -323,8 +323,12 @@ def send_book_task(order_id: str) -> None:
         if order is None or not order.pdf_key:
             return
         title = "Книга"
-        if isinstance(order.story_json, dict) and order.story_json.get("title"):
-            title = str(order.story_json["title"])
+        adult_note = ""
+        if isinstance(order.story_json, dict):
+            if order.story_json.get("title"):
+                title = str(order.story_json["title"])
+            if order.story_json.get("adult_note"):
+                adult_note = str(order.story_json["adult_note"])
         pdf_key = order.pdf_key
         preview_keys = list(order.preview_keys or [])
         user_id = order.telegram_user_id
@@ -340,6 +344,7 @@ def send_book_task(order_id: str) -> None:
             telegram_user_id=user_id,
             pdf_bytes=pdf_bytes,
             title=title,
+            adult_note=adult_note,
             preview_images=previews,
         )
     except Exception:

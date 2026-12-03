@@ -19,6 +19,19 @@ def pack_keyboard() -> dict:
     return {"inline_keyboard": [row]}
 
 
+def book_delivery_caption(*, title: str, adult_note: str) -> str:
+    lines = [f"«{title.strip()}»", "", "Для взрослого", ""]
+    note = adult_note.strip()
+    if note:
+        lines.append(note)
+    else:
+        lines.append("—")
+    caption = "\n".join(lines)
+    if len(caption) > 1024:
+        return caption[:1021] + "…"
+    return caption
+
+
 def _message_body(telegram_user_id: int, text: str, reply_markup: dict | None) -> dict:
     body: dict = {"chat_id": telegram_user_id, "text": text}
     if reply_markup:
@@ -64,24 +77,19 @@ async def send_book_to_user(
     telegram_user_id: int,
     pdf_bytes: bytes,
     title: str,
+    adult_note: str = "",
     preview_images: list[bytes],
 ) -> None:
     settings = get_settings()
     token = settings.bot_token
     base = f"https://api.telegram.org/bot{token}"
+    caption = book_delivery_caption(title=title, adult_note=adult_note)
 
     async with httpx.AsyncClient(timeout=120) as client:
-        await client.post(
-            f"{base}/sendMessage",
-            json={
-                "chat_id": telegram_user_id,
-                "text": f"Книга «{title}» готова!",
-            },
-        )
         files = {"document": (f"{title}.pdf", pdf_bytes, "application/pdf")}
         await client.post(
             f"{base}/sendDocument",
-            data={"chat_id": str(telegram_user_id)},
+            data={"chat_id": str(telegram_user_id), "caption": caption},
             files=files,
         )
         if preview_images:
@@ -103,21 +111,18 @@ def send_book_to_user_sync(
     telegram_user_id: int,
     pdf_bytes: bytes,
     title: str,
+    adult_note: str = "",
     preview_images: list[bytes],
 ) -> None:
     settings = get_settings()
     token = settings.bot_token
     base = f"https://api.telegram.org/bot{token}"
+    caption = book_delivery_caption(title=title, adult_note=adult_note)
 
     with httpx.Client(timeout=120) as client:
-        message = client.post(
-            f"{base}/sendMessage",
-            json={"chat_id": telegram_user_id, "text": f"Книга «{title}» готова!"},
-        )
-        message.raise_for_status()
         document = client.post(
             f"{base}/sendDocument",
-            data={"chat_id": str(telegram_user_id)},
+            data={"chat_id": str(telegram_user_id), "caption": caption},
             files={"document": (f"{title}.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
         )
         document.raise_for_status()
