@@ -1,0 +1,93 @@
+import type { Door, Me } from "../api";
+import { BookCover } from "../BookCover";
+
+export function ConfirmStep({
+  preview,
+  classTitle,
+  portraitUrl,
+  childName,
+  childAge,
+  door,
+  whoTitle,
+  sceneTitle,
+  styleTitle,
+  registerLabel,
+  me,
+  problem,
+  creditsLeft,
+  offlineCatalog,
+}: {
+  preview?: string;
+  classTitle: string;
+  portraitUrl: string | null;
+  childName: string;
+  childAge: string;
+  door: Door | null;
+  whoTitle?: string;
+  sceneTitle?: string;
+  styleTitle?: string;
+  registerLabel: string;
+  me: Me | null;
+  problem: string;
+  creditsLeft: boolean;
+  offlineCatalog: boolean;
+}) {
+  return (
+    <div className="confirm">
+      <BookCover image={preview} title={classTitle} photo={portraitUrl} />
+      <ul className="facts">
+        <li>
+          <span>Имя</span>
+          <strong>
+            {childName.trim()}
+            {childAge ? `, ${childAge}` : ""}
+          </strong>
+        </li>
+        <li>
+          <span>Дверь</span>
+          <strong>{door?.title_ru}</strong>
+        </li>
+        <li>
+          <span>Ситуация</span>
+          <strong>{classTitle}</strong>
+        </li>
+        {whoTitle && (
+          <li>
+            <span>О ком</span>
+            <strong>{whoTitle}</strong>
+          </li>
+        )}
+        {sceneTitle && (
+          <li>
+            <span>Сцена</span>
+            <strong>{sceneTitle}</strong>
+          </li>
+        )}
+        <li>
+          <span>Стиль</span>
+          <strong>{styleTitle}</strong>
+        </li>
+        <li>
+          <span>Мир</span>
+          <strong>{registerLabel}</strong>
+        </li>
+        <li>
+          <span>Баланс</span>
+          <strong>{me ? `${me.books_balance} кн.` : "—"}</strong>
+        </li>
+        {problem.trim() && (
+          <li className="story">
+            <span>История</span>
+            <strong>{problem.trim()}</strong>
+          </li>
+        )}
+      </ul>
+      {!creditsLeft && (
+        <p className="note">На балансе нет книг. Оплатите пакет в боте — и можно собрать эту историю.</p>
+      )}
+      {offlineCatalog && (
+        <p className="note">Каталог открыт локально. Чтобы отправить заказ, нужен запущенный сервер.</p>
+      )}
+    </div>
+  );
+}
