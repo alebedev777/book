@@ -83,6 +83,7 @@ export type Me = {
   amount_paid_minor: number;
   referral_code: string;
   referral_link?: string | null;
+  payments_enabled: boolean;
 };
 
 export async function fetchMe(initData: string): Promise<Me> {

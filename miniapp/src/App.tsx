@@ -248,7 +248,8 @@ export function App() {
   const registerLabel = register === "wonder" ? "Волшебство" : "Как в жизни";
   const canHeroNext = showCreateForm ? childName.trim().length >= 2 : characterId !== null;
   const canPhotoNext = photo !== null && consent;
-  const creditsLeft = (me?.books_balance ?? 1) > 0;
+  const paymentsOn = me?.payments_enabled ?? false;
+  const creditsLeft = !paymentsOn || (me?.books_balance ?? 0) > 0;
   const canAdvance =
     (step === "hero" && canHeroNext) ||
     (step === "photo" && canPhotoNext) ||
@@ -424,7 +425,7 @@ export function App() {
 
       const created = await createOrder(form);
       setMe((current) =>
-        current
+        current && current.payments_enabled
           ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
           : current,
       );
@@ -474,6 +475,7 @@ export function App() {
           amount_paid_minor: current?.amount_paid_minor ?? 0,
           referral_code: current?.referral_code ?? "",
           referral_link: current?.referral_link,
+          payments_enabled: current?.payments_enabled ?? false,
         };
       });
       chooseDraft(created);
@@ -553,7 +555,7 @@ export function App() {
       <WizardHeader
         clientName={clientName}
         clientPhoto={clientPhoto}
-        booksBalance={me ? me.books_balance : null}
+        booksBalance={me?.payments_enabled ? me.books_balance : null}
         copy={copy}
         flow={FLOW}
         step={step}
@@ -649,6 +651,7 @@ export function App() {
             me={me}
             problem={problem}
             creditsLeft={creditsLeft}
+            paymentsEnabled={paymentsOn}
             offlineCatalog={offlineCatalog}
           />
         )}

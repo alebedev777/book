@@ -78,6 +78,7 @@ class MeOut(BaseModel):
     amount_paid_minor: int = 0
     referral_code: str = ""
     referral_link: str | None = None
+    payments_enabled: bool = False
 
 
 class PaymentOut(BaseModel):

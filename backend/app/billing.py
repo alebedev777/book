@@ -116,6 +116,8 @@ def referral_entries(referrer: User, referee: User, payment: Payment) -> list[Re
 
 
 async def create_pending_payment(session: AsyncSession, user: User, pack_size: int) -> Payment:
+    if not get_settings().payments_enabled:
+        raise BillingError("payments_disabled")
     amount = price_minor(pack_size)
     payment = Payment(
         id=uuid.uuid4(),
@@ -135,7 +137,10 @@ async def create_pending_payment(session: AsyncSession, user: User, pack_size: i
 async def confirm_stub_payment(
     session: AsyncSession, payment_id: uuid.UUID, telegram_user_id: int
 ) -> tuple[Payment, User, int | None]:
-    if not get_settings().payments_stub:
+    settings = get_settings()
+    if not settings.payments_enabled:
+        raise BillingError("payments_disabled")
+    if not settings.payments_stub:
         raise BillingError("stub_disabled")
     payment = await session.get(Payment, payment_id, with_for_update=True)
     if payment is None or payment.telegram_user_id != telegram_user_id:
@@ -168,6 +173,8 @@ async def confirm_stub_payment(
 
 
 async def reserve_book(session: AsyncSession, telegram_user_id: int, order_id: uuid.UUID) -> None:
+    if not get_settings().payments_enabled:
+        return
     already = await session.scalar(
         select(CreditLedger.id).where(
             CreditLedger.order_id == order_id,
@@ -193,6 +200,8 @@ async def reserve_book(session: AsyncSession, telegram_user_id: int, order_id: u
 
 
 def refund_reserved_book(session: Session, telegram_user_id: int, order_id: uuid.UUID) -> bool:
+    if not get_settings().payments_enabled:
+        return False
     reserved = session.scalar(
         select(CreditLedger.id).where(
             CreditLedger.order_id == order_id,
@@ -232,6 +241,7 @@ def billing_message(code: str) -> str:
         "invalid_pack": "Такого пакета нет. Доступны 1, 5 и 10 книг.",
         "prices_not_configured": "Цены пакетов ещё не заданы.",
         "stub_disabled": "Подтверждение без платёжки выключено.",
+        "payments_disabled": "Оплата сейчас отключена.",
         "payment_not_found": "Платёж не найден.",
         "payment_closed": "Этот платёж уже закрыт.",
         "referral_code": "Не удалось выдать реферальный код.",

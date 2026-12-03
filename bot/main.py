@@ -39,18 +39,21 @@ BOT_USERNAME = ""
 
 
 def main_keyboard(url: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="Создать книгу", web_app=WebAppInfo(url=url))],
-            [InlineKeyboardButton(text="Баланс", callback_data="balance")],
+    settings = get_settings()
+    rows: list[list[InlineKeyboardButton]] = [
+        [InlineKeyboardButton(text="Создать книгу", web_app=WebAppInfo(url=url))],
+    ]
+    if settings.payments_enabled:
+        rows.append([InlineKeyboardButton(text="Баланс", callback_data="balance")])
+        rows.append(
             [
                 InlineKeyboardButton(text="1 книга", callback_data="buy:1"),
                 InlineKeyboardButton(text="5 книг", callback_data="buy:5"),
                 InlineKeyboardButton(text="10 книг", callback_data="buy:10"),
-            ],
-            [InlineKeyboardButton(text="Моя ссылка", callback_data="link")],
-        ]
-    )
+            ]
+        )
+        rows.append([InlineKeyboardButton(text="Моя ссылка", callback_data="link")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def tg_user(user) -> dict:
@@ -147,6 +150,11 @@ async def on_link_click(callback: CallbackQuery) -> None:
 
 
 async def on_buy(callback: CallbackQuery) -> None:
+    if not get_settings().payments_enabled:
+        if callback.message is not None:
+            await callback.message.answer(billing_message("payments_disabled"))
+        await callback.answer()
+        return
     if callback.from_user is None or callback.message is None or not callback.data:
         await callback.answer()
         return

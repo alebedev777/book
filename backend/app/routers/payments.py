@@ -31,6 +31,11 @@ async def post_payment(
     db: AsyncSession = Depends(get_db),
 ) -> PaymentOut:
     settings = get_settings()
+    if not settings.payments_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=billing_message("payments_disabled"),
+        )
     auth = validate_init_data(init_data, settings.bot_token)
     user = await upsert_user(db, auth["user"])
     try:
@@ -47,6 +52,11 @@ async def post_confirm_payment(
     db: AsyncSession = Depends(get_db),
 ) -> PaymentOut:
     settings = get_settings()
+    if not settings.payments_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=billing_message("payments_disabled"),
+        )
     if not settings.payments_stub:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=billing_message("stub_disabled"))
     auth = validate_init_data(init_data, settings.bot_token)

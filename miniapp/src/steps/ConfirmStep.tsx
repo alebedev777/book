@@ -15,6 +15,7 @@ export function ConfirmStep({
   me,
   problem,
   creditsLeft,
+  paymentsEnabled,
   offlineCatalog,
 }: {
   preview?: string;
@@ -30,6 +31,7 @@ export function ConfirmStep({
   me: Me | null;
   problem: string;
   creditsLeft: boolean;
+  paymentsEnabled: boolean;
   offlineCatalog: boolean;
 }) {
   return (
@@ -71,10 +73,12 @@ export function ConfirmStep({
           <span>Мир</span>
           <strong>{registerLabel}</strong>
         </li>
-        <li>
-          <span>Баланс</span>
-          <strong>{me ? `${me.books_balance} кн.` : "—"}</strong>
-        </li>
+        {paymentsEnabled && (
+          <li>
+            <span>Баланс</span>
+            <strong>{me ? `${me.books_balance} кн.` : "—"}</strong>
+          </li>
+        )}
         {problem.trim() && (
           <li className="story">
             <span>История</span>
@@ -82,7 +86,7 @@ export function ConfirmStep({
           </li>
         )}
       </ul>
-      {!creditsLeft && (
+      {paymentsEnabled && !creditsLeft && (
         <p className="note">На балансе нет книг. Оплатите пакет в боте — и можно собрать эту историю.</p>
       )}
       {offlineCatalog && (

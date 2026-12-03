@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     api_public_url: str = "http://localhost:8000"
     bot_username: str = ""
     pack_prices_rub: str = ""
+    # false — тест: книги без списания баланса, оплата в боте/ API недоступна
+    payments_enabled: bool = False
     payments_stub: bool = False
     referral_bonus_books: int = 3
     suggestion_hour: int = 17

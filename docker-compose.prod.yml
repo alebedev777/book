@@ -30,6 +30,11 @@ services:
 
   bot:
     volumes: !reset []
+    environment:
+      DATABASE_URL: postgresql+asyncpg://book:book@postgres:5432/book
+      DATABASE_URL_SYNC: postgresql://book:book@postgres:5432/book
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://minio:9000
 
   nginx:
     image: nginx:1.27-alpine

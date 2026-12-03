@@ -2,6 +2,7 @@ import base64
 import time
 
 import httpx
+from openai import BadRequestError
 
 from app.config import get_settings
 from app.observability import observe
@@ -181,9 +182,12 @@ def describe_child_from_photo(
                     extra_body=extra_body,
                 )
                 return chat_message_content(response, label="vision")
-            except RuntimeError as exc:
+            except (RuntimeError, BadRequestError) as exc:
                 last_error = exc
-                if "empty" not in str(exc):
+                low = str(exc).lower()
+                if "not found" in low or "invalid model" in low or "unknown model" in low:
+                    break
+                if "empty" not in low:
                     raise
                 time.sleep(1.0 + attempt)
     raise last_error or RuntimeError("vision_failed")

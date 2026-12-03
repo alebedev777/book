@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
+from app.config import get_settings
 from app.models import Character, Order, User
 from app.schemas import CharacterOut, LookOut, MeOut, UserOut
 from app.storage import delete_object, public_url, upload_bytes
@@ -166,4 +167,5 @@ def me_out(user: User, characters: list[Character]) -> MeOut:
         amount_paid_minor=user.amount_paid_minor,
         referral_code=user.referral_code,
         referral_link=referral_link(user.referral_code),
+        payments_enabled=get_settings().payments_enabled,
     )
