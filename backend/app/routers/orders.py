@@ -72,6 +72,7 @@ async def post_order(
             "theme_conflict": "Своя тема больше не заменяет выбор двери.",
             "theme_required": "Выберите дверь и ситуацию.",
             "theme_rejected": "Тема не прошла проверку безопасности.",
+            "no_credits": "На балансе нет книг. Оплатите пакет в боте.",
         }
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

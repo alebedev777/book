@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.billing import reserve_book
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import Order, OrderStatus
@@ -122,6 +123,8 @@ async def create_order(
         expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
     )
     session.add(order)
+    await session.flush()
+    await reserve_book(session, telegram_user_id, order_id)
     await session.commit()
     await session.refresh(order)
     return order

@@ -49,6 +49,7 @@ img {
 }
 
 .app {
+  position: relative;
   width: min(440px, 100%);
   height: 100dvh;
   margin: 0 auto;
@@ -102,12 +103,26 @@ img {
   text-overflow: ellipsis;
 }
 
+.brand-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
 .brand {
   margin: 0;
   font-family: Fraunces, Georgia, serif;
   font-size: 0.95rem;
   font-weight: 620;
   letter-spacing: 0.01em;
+}
+
+.balance {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .hero-step {
@@ -120,6 +135,90 @@ img {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.hero-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hero-actions button,
+.hero-actions span {
+  font-size: 0.82rem;
+}
+
+.hero-actions button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px 8px;
+}
+
+.hero-actions .remove {
+  color: #9d341f;
+}
+
+.sheet-back {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(42, 34, 27, 0.28);
+}
+
+.sheet {
+  width: 100%;
+  padding: 22px 18px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: #fffaf3;
+  box-shadow: 0 -16px 40px rgba(72, 38, 12, 0.16);
+}
+
+.sheet h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+.sheet p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.sheet .dock {
+  padding: 18px 0 0;
+  background: transparent;
+}
+
+.primary.danger {
+  background: #9d341f;
+}
+
+.edit-photo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.edit-photo img {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: #efe4d4;
 }
 
 .look-card {
@@ -753,11 +852,119 @@ textarea:focus,
 
 .detail .field-label {
   display: block;
+  margin-bottom: 0;
+}
+
+.story-voice {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18px;
+}
+
+.story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 8px;
 }
 
-.detail textarea {
-  margin-bottom: 18px;
+.mic {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #eadccb;
+  background: var(--card);
+  color: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(72, 38, 12, 0.08);
+}
+
+.mic svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mic.live {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fffdf9;
+}
+
+.mic.live::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: mic-pulse 1.35s ease-out infinite;
+}
+
+@keyframes mic-pulse {
+  from {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  to {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+
+.detail textarea.hearing {
+  border-color: #e3ab8b;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.voice-hint {
+  min-height: 0;
+  margin: 8px 2px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.voice-hint:empty {
+  display: none;
+}
+
+.voice-hint.live {
+  color: var(--accent);
+}
+
+.arrival-app {
+  background: #e8c49a;
+  box-shadow: none;
+}
+
+.arrival {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.arrival img {
+  position: absolute;
+  left: -8%;
+  top: -8%;
+  width: 116%;
+  height: 116%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.04);
+  transform-origin: center center;
+  animation: plate-in 2.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes plate-in {
+  to {
+    transform: scale(1);
+  }
 }
 
 .register {
@@ -1174,7 +1381,9 @@ a.primary {
 @media (prefers-reduced-motion: reduce) {
   .stage,
   .cover.working .cover-art::after,
-  .progress > span {
+  .progress > span,
+  .arrival img,
+  .mic.live::after {
     animation: none;
     transition: none;
   }

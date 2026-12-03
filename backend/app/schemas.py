@@ -73,6 +73,20 @@ class UserOut(BaseModel):
 class MeOut(BaseModel):
     user: UserOut
     characters: list[CharacterOut]
+    books_balance: int = 0
+    books_purchased: int = 0
+    amount_paid_minor: int = 0
+    referral_code: str = ""
+    referral_link: str | None = None
+
+
+class PaymentOut(BaseModel):
+    id: uuid.UUID
+    pack_size: int
+    amount_minor: int
+    currency: str
+    status: str
+    provider: str
 
 
 class OrderCreateResponse(BaseModel):

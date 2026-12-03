@@ -1,5 +1,6 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_ready
 
 from app.config import get_settings
 from app.observability import configure_langfuse
@@ -18,12 +19,30 @@ celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",
-    timezone="UTC",
+    timezone=settings.suggestion_timezone,
     enable_utc=True,
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
     beat_schedule={
         "cleanup-expired-photos": {
             "task": "app.worker.tasks.cleanup_expired_photos",
             "schedule": crontab(hour=3, minute=0),
         },
+        "retry-undelivered-books": {
+            "task": "app.worker.tasks.retry_undelivered_books",
+            "schedule": crontab(minute="*/5"),
+        },
+        "suggest-daily-topics": {
+            "task": "app.worker.tasks.suggest_daily_topics",
+            "schedule": crontab(hour=settings.suggestion_hour, minute=0),
+        },
     },
 )
+
+
+@worker_ready.connect
+def _prepare_schema(**_kwargs) -> None:
+    from app.db import ensure_schema
+
+    ensure_schema()

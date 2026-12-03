@@ -109,14 +109,32 @@ _VISION_USER_TEXT = (
 )
 
 
+def _is_vision_chat_model(name: str) -> bool:
+    """Chat с картинкой; OPENAI_IMAGE_MODEL (flux и т.п.) сюда не подходит."""
+    low = name.lower()
+    if "flux" in low or "image-klein" in low or "dall-e" in low or "stable-diffusion" in low:
+        return False
+    if low.endswith("-image") or "/image" in low:
+        return False
+    return True
+
+
 def _vision_models() -> list[str]:
+    """Только OPENAI_VISION_MODEL и OPENAI_CHAT_MODEL из .env (без подмены)."""
     settings = get_settings()
     models: list[str] = []
     for name in (settings.openai_vision_model, settings.openai_chat_model):
         name = (name or "").strip()
-        if name and name not in models:
-            models.append(name)
-    return models or ["gpt-4o"]
+        if not name or name in models:
+            continue
+        if name == (settings.openai_vision_model or "").strip() and not _is_vision_chat_model(name):
+            continue
+        models.append(name)
+    if not models:
+        chat = (settings.openai_chat_model or "").strip()
+        if chat:
+            models.append(chat)
+    return models
 
 
 @observe(name="character_vision")
@@ -132,21 +150,35 @@ def describe_child_from_photo(
     prompt_text = _VISION_USER_TEXT.format(age=age)
     messages = [
         {
+            "role": "system",
+            "content": (
+                "Respond with one dense English paragraph only for illustrators. "
+                "No lists, no step-by-step analysis, no markdown."
+            ),
+        },
+        {
             "role": "user",
             "content": [
                 {"type": "text", "text": prompt_text},
                 {"type": "image_url", "image_url": {"url": data_url}},
             ],
-        }
+        },
     ]
     last_error: Exception | None = None
     for model in _vision_models():
+        # RouterAI deepseek: без этого ответ уходит в reasoning, content пустой → vision_empty_message
+        extra_body = (
+            {"enable_thinking": False}
+            if "deepseek" in model.lower()
+            else None
+        )
         for attempt in range(3):
             try:
                 response = client.chat.completions.create(
                     model=model,
                     messages=messages,
-                    max_tokens=400,
+                    max_tokens=2048,
+                    extra_body=extra_body,
                 )
                 return chat_message_content(response, label="vision")
             except RuntimeError as exc:

@@ -1,13 +1,14 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
-from app.models import Character, User
+from app.models import Character, Order, User
 from app.schemas import CharacterOut, LookOut, MeOut, UserOut
-from app.storage import public_url
+from app.storage import delete_object, public_url, upload_bytes
 
 
 def _clip(value: str | None, limit: int) -> str | None:
@@ -15,7 +16,12 @@ def _clip(value: str | None, limit: int) -> str | None:
     return text[:limit] if text else None
 
 
-async def upsert_user(session: AsyncSession, telegram_user: dict) -> User:
+async def upsert_user(
+    session: AsyncSession,
+    telegram_user: dict,
+    *,
+    referral_code: str | None = None,
+) -> User:
     telegram_user_id = int(telegram_user["id"])
     user = await session.get(User, telegram_user_id)
     first_name = _clip(telegram_user.get("first_name"), 128) or ""
@@ -23,12 +29,15 @@ async def upsert_user(session: AsyncSession, telegram_user: dict) -> User:
     username = _clip(telegram_user.get("username"), 64)
     photo_url = _clip(telegram_user.get("photo_url"), 512)
     if user is None:
+        referred_by = await _referrer_id(session, referral_code, telegram_user_id)
         user = User(
             telegram_user_id=telegram_user_id,
             first_name=first_name,
             last_name=last_name,
             username=username,
             photo_url=photo_url,
+            referral_code=await allocate_referral_code(session),
+            referred_by_user_id=referred_by,
         )
         session.add(user)
     else:
@@ -37,9 +46,21 @@ async def upsert_user(session: AsyncSession, telegram_user: dict) -> User:
         user.username = username
         if photo_url:
             user.photo_url = photo_url
+        if not user.referral_code:
+            user.referral_code = await allocate_referral_code(session)
     await session.commit()
     await session.refresh(user)
     return user
+
+
+async def _referrer_id(session: AsyncSession, code: str | None, telegram_user_id: int) -> int | None:
+    token = (code or "").strip()
+    if not token:
+        return None
+    referrer_id = await session.scalar(select(User.telegram_user_id).where(User.referral_code == token))
+    if referrer_id is None or referrer_id == telegram_user_id:
+        return None
+    return int(referrer_id)
 
 
 async def list_characters(session: AsyncSession, telegram_user_id: int) -> list[Character]:
@@ -61,6 +82,53 @@ async def get_character_for_user(
         .options(selectinload(Character.looks))
     )
     return result.scalar_one_or_none()
+
+
+def _forget(key: str | None) -> None:
+    if not key:
+        return
+    try:
+        delete_object(key)
+    except Exception:
+        return
+
+
+async def update_character(
+    session: AsyncSession,
+    character_id: uuid.UUID,
+    telegram_user_id: int,
+    *,
+    name: str,
+    age: int | None,
+    photo: bytes | None,
+    photo_type: str,
+) -> Character | None:
+    character = await get_character_for_user(session, character_id, telegram_user_id)
+    if character is None:
+        return None
+    character.name = name[:100]
+    character.age = age
+    if photo is not None:
+        for look in list(character.looks):
+            _forget(look.image_key)
+            await session.delete(look)
+        character.character_bible = None
+        upload_bytes(photo, character.photo_key, photo_type)
+    await session.commit()
+    return await get_character_for_user(session, character_id, telegram_user_id)
+
+
+async def delete_character(session: AsyncSession, character_id: uuid.UUID, telegram_user_id: int) -> bool:
+    character = await get_character_for_user(session, character_id, telegram_user_id)
+    if character is None:
+        return False
+    await session.execute(update(Order).where(Order.character_id == character.id).values(character_id=None))
+    for look in character.looks:
+        _forget(look.image_key)
+    _forget(character.photo_key)
+    await session.delete(character)
+    await session.commit()
+    return True
 
 
 def character_to_out(character: Character) -> CharacterOut:
@@ -93,4 +161,9 @@ def me_out(user: User, characters: list[Character]) -> MeOut:
             photo_url=user.photo_url,
         ),
         characters=[character_to_out(character) for character in characters],
+        books_balance=user.books_balance,
+        books_purchased=user.books_purchased,
+        amount_paid_minor=user.amount_paid_minor,
+        referral_code=user.referral_code,
+        referral_link=referral_link(user.referral_code),
     )

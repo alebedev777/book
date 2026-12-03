@@ -1,13 +1,16 @@
+import logging
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
 
-from app.bot_notify import send_book_to_user_sync
+from app.billing import refund_reserved_book
+from app.bot_notify import send_book_to_user_sync, send_text_sync
 from app.art_director import collect_cast, direct_book
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal, load_styles
 from app.config import get_settings
+from app.db import SyncSession
 from app.image_generator import (
     describe_child_from_photo,
     generate_cast_reference,
@@ -16,7 +19,7 @@ from app.image_generator import (
     generate_page_image,
     select_references,
 )
-from app.models import Character, CharacterLook, LookStatus, Order, OrderStatus
+from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus
 from app.pdf_builder import build_pdf
 from app.schemas import StoryBook
 from app.storage import delete_object, download_bytes, upload_bytes
@@ -25,8 +28,8 @@ from app.observability import flush_langfuse, observe, order_trace
 from app.worker.celery_app import celery_app
 
 settings = get_settings()
-sync_engine = create_engine(settings.database_url_sync, pool_pre_ping=True)
-SyncSession = sessionmaker(sync_engine, expire_on_commit=False)
+logger = logging.getLogger(__name__)
+MAX_DELIVERY_ATTEMPTS = 8
 
 
 def _resolve_learning_goal(order: Order) -> str:
@@ -107,6 +110,8 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
     page_count = settings.mvp_pages
     learning_goal = _resolve_learning_goal(order)
     style_prompt = get_style_illustration_brief(order.style_id) or ""
+    order_id = order.id
+    user_id = order.telegram_user_id
 
     try:
         _set_progress(session, order, OrderStatus.generating_text, 10)
@@ -240,6 +245,7 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         order.preview_keys = preview_keys
         order.page_count = len(book.pages)
         order.status = OrderStatus.done
+        order.delivery_status = DeliveryStatus.pending
         order.progress_percent = 100
         order.error_code = None
         order.error_message = None
@@ -250,26 +256,119 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                 _save_character_portrait(session, order, character_bible, hero_sheet)
                 generate_character_looks_task.delay(str(order.character_id))
             except Exception:
+                logger.exception("character portrait failed order=%s", order.id)
                 session.rollback()
 
-        send_book_to_user_sync(
-            telegram_user_id=order.telegram_user_id,
-            pdf_bytes=pdf_bytes,
-            title=book.title,
-            preview_images=page_images[:4],
-        )
-    except Exception as exc:
-        session.refresh(order)
-        if order.status == OrderStatus.done:
-            raise
-        if self.request.retries >= self.max_retries:
-            order.status = OrderStatus.failed
-            order.error_code = "generation_failed"
-            order.error_message = "Не удалось создать книгу. Попробуйте позже."
-            order.progress_percent = 0
+        try:
+            from app.insights import record_insight
+
+            record_insight(session, order, book)
             session.commit()
+        except Exception:
+            logger.exception("client insight failed order=%s", order.id)
+            session.rollback()
+
+        celery_app.send_task("app.worker.tasks.send_book_task", args=[str(order.id)])
+    except Exception as exc:
+        session.rollback()
+        failed = session.get(Order, order_id)
+        if failed is None:
+            raise
+        if failed.status == OrderStatus.done:
+            celery_app.send_task("app.worker.tasks.send_book_task", args=[str(failed.id)])
+            return
+        if self.request.retries >= self.max_retries:
+            failed.status = OrderStatus.failed
+            failed.error_code = "generation_failed"
+            failed.error_message = "Не удалось создать книгу. Попробуйте позже."
+            failed.progress_percent = 0
+            refund_reserved_book(session, user_id, order_id)
+            session.commit()
+            try:
+                send_text_sync(
+                    telegram_user_id=user_id,
+                    text="Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз.",
+                )
+            except Exception:
+                logger.exception("failure notice failed order=%s", order_id)
             raise RuntimeError("generation_failed") from exc
         raise self.retry(exc=exc, countdown=30) from exc
+
+
+@celery_app.task(name="app.worker.tasks.send_book_task")
+def send_book_task(order_id: str) -> None:
+    try:
+        oid = uuid.UUID(order_id)
+    except ValueError:
+        return
+    with SyncSession() as session:
+        claimed = session.execute(
+            update(Order)
+            .where(
+                Order.id == oid,
+                Order.status == OrderStatus.done,
+                Order.delivery_status != DeliveryStatus.sent,
+                Order.delivery_attempts < MAX_DELIVERY_ATTEMPTS,
+            )
+            .values(
+                delivery_status=DeliveryStatus.sending,
+                delivery_attempts=Order.delivery_attempts + 1,
+            )
+        )
+        if claimed.rowcount != 1:
+            session.rollback()
+            return
+        session.commit()
+        order = session.get(Order, oid)
+        if order is None or not order.pdf_key:
+            return
+        title = "Книга"
+        if isinstance(order.story_json, dict) and order.story_json.get("title"):
+            title = str(order.story_json["title"])
+        pdf_key = order.pdf_key
+        preview_keys = list(order.preview_keys or [])
+        user_id = order.telegram_user_id
+    try:
+        pdf_bytes = download_bytes(pdf_key)
+        previews: list[bytes] = []
+        for key in preview_keys[:4]:
+            try:
+                previews.append(download_bytes(key))
+            except Exception:
+                logger.exception("preview download failed key=%s", key)
+        send_book_to_user_sync(
+            telegram_user_id=user_id,
+            pdf_bytes=pdf_bytes,
+            title=title,
+            preview_images=previews,
+        )
+    except Exception:
+        logger.exception("book delivery failed order=%s", order_id)
+        with SyncSession() as session:
+            order = session.get(Order, oid)
+            if order is not None and order.delivery_status != DeliveryStatus.sent:
+                order.delivery_status = DeliveryStatus.failed
+                session.commit()
+        return
+    with SyncSession() as session:
+        order = session.get(Order, oid)
+        if order is not None:
+            order.delivery_status = DeliveryStatus.sent
+            session.commit()
+
+
+@celery_app.task(name="app.worker.tasks.retry_undelivered_books")
+def retry_undelivered_books() -> int:
+    from app.suggestions import retry_undelivered_books as enqueue_undelivered
+
+    return enqueue_undelivered()
+
+
+@celery_app.task(name="app.worker.tasks.suggest_daily_topics")
+def suggest_daily_topics() -> int:
+    from app.suggestions import run_daily_suggestions
+
+    return run_daily_suggestions()
 
 
 @celery_app.task(name="app.worker.tasks.generate_book_task", bind=True, max_retries=2)

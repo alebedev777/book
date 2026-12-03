@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.db import engine
 from app.models import Base
-from app.routers import assets, catalog, characters, orders, telegram
 from app.observability import configure_langfuse
+from app.routers import assets, catalog, characters, orders, payments, telegram
+from app.schema_patches import apply_schema_patches
 from app.storage import ensure_bucket
 
 
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     configure_langfuse()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(apply_schema_patches)
     ensure_bucket()
     yield
 
@@ -34,6 +36,7 @@ def create_app() -> FastAPI:
     app.include_router(assets.router)
     app.include_router(characters.router)
     app.include_router(orders.router)
+    app.include_router(payments.router)
     app.include_router(telegram.router)
 
     @app.get("/health")

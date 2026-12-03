@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     s3_public_url: str = "http://localhost:9000/book-assets"
 
     api_public_url: str = "http://localhost:8000"
+    bot_username: str = ""
+    pack_prices_rub: str = ""
+    payments_stub: bool = False
+    referral_bonus_books: int = 3
+    suggestion_hour: int = 17
+    suggestion_timezone: str = "Europe/Moscow"
     photo_ttl_days: int = 30
     max_pages: int = 10
     mvp_pages: int = 10

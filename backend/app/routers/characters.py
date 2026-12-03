@@ -5,9 +5,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.characters_service import (
     character_to_out,
+    delete_character,
     get_character_for_user,
     list_characters,
     me_out,
+    update_character,
     upsert_user,
 )
 from app.config import get_settings
@@ -77,3 +79,72 @@ async def post_character(
     if saved is None:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="character_missing")
     return character_to_out(saved)
+
+
+def _age(raw: str | None) -> int | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        age = int(text)
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Возраст от 1 до 12.") from error
+    if not 1 <= age <= 12:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Возраст от 1 до 12.")
+    return age
+
+
+@router.patch("/characters/{character_id}", response_model=CharacterOut)
+async def patch_character(
+    character_id: uuid.UUID,
+    init_data: str = Form(...),
+    child_name: str = Form(...),
+    child_age: str | None = Form(None),
+    photo: UploadFile | None = File(None),
+    db: AsyncSession = Depends(get_db),
+) -> CharacterOut:
+    name = child_name.strip()
+    if len(name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите имя ребёнка.")
+    age = _age(child_age)
+
+    photo_bytes: bytes | None = None
+    photo_type = "image/jpeg"
+    if photo is not None and photo.filename:
+        if photo.content_type not in ALLOWED_IMAGE:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_image_type")
+        photo_bytes = await photo.read()
+        if not photo_bytes:
+            photo_bytes = None
+        elif len(photo_bytes) > MAX_UPLOAD:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="file_too_large")
+        else:
+            photo_type = photo.content_type or "image/jpeg"
+
+    settings = get_settings()
+    auth = validate_init_data(init_data, settings.bot_token)
+    saved = await update_character(
+        db,
+        character_id,
+        auth["telegram_user_id"],
+        name=name,
+        age=age,
+        photo=photo_bytes,
+        photo_type=photo_type,
+    )
+    if saved is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ребёнок не найден.")
+    return character_to_out(saved)
+
+
+@router.delete("/characters/{character_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_character(
+    character_id: uuid.UUID,
+    init_data: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    settings = get_settings()
+    auth = validate_init_data(init_data, settings.bot_token)
+    removed = await delete_character(db, character_id, auth["telegram_user_id"])
+    if not removed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ребёнок не найден.")

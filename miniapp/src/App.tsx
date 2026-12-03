@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createCharacter,
   createOrder,
+  deleteCharacter,
   fetchDoors,
   fetchMe,
   fetchStyles,
   getOrder,
+  updateCharacter,
   type Character,
   type Door,
   type Me,
@@ -15,9 +17,11 @@ import {
 import { doorFace, FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { ConsentCheckbox } from "./legal/consent";
 import { stylePreview } from "./previews";
+import { StoryVoice } from "./StoryVoice";
 import { StyleGallery } from "./StyleGallery";
 import { getInitData, getTelegramUser, ready } from "./telegram";
 import { ThemeGlyph } from "./ThemeGlyph";
+import plate from "../data/view.png";
 
 type Step = "hero" | "photo" | "door" | "class" | "detail" | "style" | "confirm" | "wait";
 type Register = "life" | "wonder";
@@ -136,26 +140,75 @@ export function App() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offlineCatalog, setOfflineCatalog] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
+  const [editor, setEditor] = useState<Character | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAge, setEditAge] = useState("");
+  const [editPhoto, setEditPhoto] = useState<File | null>(null);
+  const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const initData = useMemo(() => getInitData(), []);
   const telegramUser = useMemo(() => getTelegramUser(), []);
 
   useEffect(() => {
     ready();
+    const started = performance.now();
+    let cancelled = false;
+    let timer = 0;
+    const reveal = () => {
+      const wait = Math.max(0, 2200 - (performance.now() - started));
+      timer = window.setTimeout(() => {
+        if (!cancelled) setProfileReady(true);
+      }, wait);
+    };
+
     Promise.all([fetchDoors(), fetchStyles()])
       .then(([nextDoors, nextStyles]) => {
+        if (cancelled) return;
         if (nextDoors.length) setDoors(nextDoors);
         if (nextStyles.length) setStyles(nextStyles);
         setOfflineCatalog(false);
       })
-      .catch(() => setOfflineCatalog(true));
-    if (!initData) return;
-    fetchMe(initData)
-      .then(setMe)
-      .catch(() => setOfflineCatalog(true));
+      .catch(() => {
+        if (!cancelled) setOfflineCatalog(true);
+      });
+
+    if (!initData) {
+      setCreating(true);
+      reveal();
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+
+    const profileTask = Promise.race([
+      fetchMe(initData),
+      new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error("timeout")), 2500);
+      }),
+    ]);
+    profileTask
+      .then((profile) => {
+        if (!cancelled) setMe(profile);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setOfflineCatalog(true);
+        setCreating(true);
+      })
+      .finally(() => {
+        if (!cancelled) reveal();
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [initData]);
 
   useEffect(() => {
@@ -167,6 +220,16 @@ export function App() {
     setPhotoUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
+
+  useEffect(() => {
+    if (!editPhoto) {
+      setEditPhotoUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(editPhoto);
+    setEditPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [editPhoto]);
 
   const pollOrder = useCallback(
     (id: string) => {
@@ -243,6 +306,7 @@ export function App() {
   const styleTitle = styles.find((style) => style.id === styleId)?.title_ru;
   const preview = styleId ? stylePreview(styleId) : undefined;
   const savedCharacters = me?.characters ?? [];
+  const deleting = savedCharacters.find((item) => item.id === pendingDelete) ?? null;
   const hasSaved = savedCharacters.length > 0;
   const showCreateForm = creating || !hasSaved;
   const reusesLook = !creating && pickedStyleId !== null;
@@ -250,17 +314,6 @@ export function App() {
   const FLOW = bookFlow(reusesLook, needsPhoto);
   const selectedCharacter = savedCharacters.find((item) => item.id === characterId) ?? null;
   const portraitUrl = coverPortraitUrl(selectedCharacter, styleId, photoUrl, creating);
-  const readyCards = savedCharacters.flatMap((character) =>
-    character.looks
-      .filter((look) => look.status === "ready" && look.image_url)
-      .map((look) => ({ character, look }))
-  );
-  const draftCards = savedCharacters.filter((character) => character.looks.length === 0);
-  const pendingCards = savedCharacters.flatMap((character) =>
-    character.looks
-      .filter((look) => look.status === "pending")
-      .map((look) => ({ character, look }))
-  );
 
   const canDoorNext = doorId !== null;
   const canClassNext =
@@ -271,6 +324,7 @@ export function App() {
   const registerLabel = register === "wonder" ? "Волшебство" : "Как в жизни";
   const canHeroNext = showCreateForm ? childName.trim().length >= 2 : characterId !== null;
   const canPhotoNext = photo !== null && consent;
+  const creditsLeft = (me?.books_balance ?? 1) > 0;
   const canAdvance =
     (step === "hero" && canHeroNext) ||
     (step === "photo" && canPhotoNext) ||
@@ -278,7 +332,7 @@ export function App() {
     (step === "class" && canClassNext) ||
     step === "detail" ||
     (step === "style" && canStyleNext) ||
-    step === "confirm";
+    (step === "confirm" && creditsLeft);
 
   function chooseDoor(id: string) {
     setDoorId(id);
@@ -321,6 +375,8 @@ export function App() {
   }
 
   function startCreate() {
+    setEditor(null);
+    setPendingDelete(null);
     setCreating(true);
     setPickedStyleId(null);
     setChildName("");
@@ -329,7 +385,87 @@ export function App() {
     setConsent(false);
   }
 
+  function beginEdit(character: Character) {
+    setPendingDelete(null);
+    setEditor(character);
+    setEditName(character.name);
+    setEditAge(character.age ? String(character.age) : "");
+    setEditPhoto(null);
+    setError(null);
+  }
+
+  function closeEditor() {
+    setEditor(null);
+    setEditPhoto(null);
+  }
+
+  async function saveEdit() {
+    if (!editor || editName.trim().length < 2) return;
+    if (!initData) {
+      setError("Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("init_data", initData);
+      form.append("child_name", editName.trim());
+      form.append("child_age", editAge);
+      if (editPhoto) {
+        const compressed = await compressImage(editPhoto);
+        form.append("photo", compressed, "photo.jpg");
+      }
+      const updated = await updateCharacter(editor.id, form);
+      setMe((current) =>
+        current
+          ? { ...current, characters: current.characters.map((item) => (item.id === updated.id ? updated : item)) }
+          : current
+      );
+      if (characterId === updated.id) {
+        const ready = updated.looks.find((look) => look.status === "ready" && look.image_url);
+        if (ready && !editPhoto) chooseLook(updated, ready.style_id);
+        else chooseDraft(updated);
+      }
+      closeEditor();
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function removeHero(character: Character) {
+    if (!initData) {
+      setError("Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await deleteCharacter(character.id, initData);
+      setMe((current) =>
+        current ? { ...current, characters: current.characters.filter((item) => item.id !== character.id) } : current
+      );
+      if (characterId === character.id) {
+        setCharacterId(null);
+        setPickedStyleId(null);
+        setChildName("");
+        setChildAge("");
+      }
+      setPendingDelete(null);
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function goBack() {
+    if (editor) {
+      closeEditor();
+      return;
+    }
     if (step === "hero" && creating && hasSaved) {
       setCreating(false);
       setCharacterId(null);
@@ -367,6 +503,11 @@ export function App() {
       form.append("story_register", register);
 
       const created = await createOrder(form);
+      setMe((current) =>
+        current
+          ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
+          : current,
+      );
       setStep("wait");
       setOrder({
         id: created.id,
@@ -408,6 +549,11 @@ export function App() {
             photo_url: telegramUser?.photo_url,
           },
           characters,
+          books_balance: current?.books_balance ?? 0,
+          books_purchased: current?.books_purchased ?? 0,
+          amount_paid_minor: current?.amount_paid_minor ?? 0,
+          referral_code: current?.referral_code ?? "",
+          referral_link: current?.referral_link,
         };
       });
       chooseDraft(created);
@@ -473,6 +619,15 @@ export function App() {
         };
   const clientName = me?.user.first_name || telegramUser?.first_name || "Вы";
   const clientPhoto = me?.user.photo_url || telegramUser?.photo_url || null;
+  const opening = !profileReady;
+
+  if (opening) {
+    return (
+      <div className="app arrival-app">
+        <Arrival />
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -486,7 +641,10 @@ export function App() {
             )}
             <strong>{clientName}</strong>
           </div>
-          <p className="brand">Книжка</p>
+          <div className="brand-col">
+            <p className="brand">Книжка</p>
+            <p className="balance">{me ? `${me.books_balance} кн.` : ""}</p>
+          </div>
         </div>
         {copy && (
           <>
@@ -647,16 +805,10 @@ export function App() {
 
         {step === "detail" && (
           <div className="detail">
-            <label className="field-label" htmlFor="story-problem">
-              История <span>можно пропустить</span>
-            </label>
-            <textarea
-              id="story-problem"
+            <StoryVoice
               value={problem}
+              onChange={setProblem}
               placeholder={storyClass?.hint || "Что происходит у вас"}
-              onChange={(e) => setProblem(e.target.value)}
-              rows={5}
-              maxLength={2000}
             />
             <p className="field-label">Как устроен мир</p>
             <div className="register">
@@ -735,49 +887,108 @@ export function App() {
           </div>
         )}
 
-        {step === "hero" && !creating && hasSaved && (
+        {step === "hero" && !creating && hasSaved && editor && (
+          <div className="child">
+            <label className="name-label" htmlFor="edit-name">
+              Имя
+            </label>
+            <input
+              id="edit-name"
+              className="name-input"
+              value={editName}
+              placeholder="Имя"
+              onChange={(event) => setEditName(event.target.value)}
+              maxLength={80}
+              autoComplete="off"
+            />
+            <p className="field-label">
+              Сколько лет <span>можно пропустить</span>
+            </p>
+            <div className="ages">
+              {AGES.map((age) => (
+                <button
+                  type="button"
+                  key={age}
+                  className={`age ${editAge === age ? "on" : ""}`}
+                  onClick={() => setEditAge((current) => (current === age ? "" : age))}
+                >
+                  {age}
+                </button>
+              ))}
+            </div>
+            <div className="edit-photo">
+              <img src={editPhotoUrl || editor.photo_url} alt="" />
+              <label className="photo-btn">
+                {editPhoto ? "Другое фото" : "Заменить фото"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => setEditPhoto(event.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
+            <p className="quiet">Новое фото заменит портреты. Они появятся в следующей книге.</p>
+          </div>
+        )}
+
+        {step === "hero" && !creating && hasSaved && !editor && (
           <div className="looks">
-            {readyCards.map(({ character, look }) => (
-              <button
-                type="button"
-                key={`${character.id}-${look.style_id}`}
-                className={`look-card ${
-                  characterId === character.id && pickedStyleId === look.style_id ? "on" : ""
-                }`}
-                onClick={() => chooseLook(character, look.style_id)}
-              >
-                <img src={look.image_url || character.photo_url} alt="" />
-                <span className="theme-text">
-                  <strong>{character.name}</strong>
-                  <em>{look.title_ru}</em>
-                </span>
-              </button>
-            ))}
-            {draftCards.map((character) => (
-              <button
-                type="button"
-                key={character.id}
-                className={`look-card ${
-                  characterId === character.id && pickedStyleId === null ? "on" : ""
-                }`}
-                onClick={() => chooseDraft(character)}
-              >
-                <img src={character.photo_url} alt="" />
-                <span className="theme-text">
-                  <strong>{character.name}</strong>
-                  <em>Портреты появятся после первой книги</em>
-                </span>
-              </button>
-            ))}
-            {pendingCards.map(({ character, look }) => (
-              <div className="look-card wait" key={`${character.id}-${look.style_id}-pending`}>
-                <img src={character.photo_url} alt="" />
-                <span className="theme-text">
-                  <strong>{character.name}</strong>
-                  <em>{look.title_ru} · рисуем</em>
-                </span>
-              </div>
-            ))}
+            {savedCharacters.map((character) => {
+              const ready = character.looks.filter((look) => look.status === "ready" && look.image_url);
+              const pending = character.looks.filter((look) => look.status === "pending");
+              return (
+                <section className="hero-group" key={character.id}>
+                  {ready.map((look) => (
+                    <button
+                      type="button"
+                      key={`${character.id}-${look.style_id}`}
+                      className={`look-card ${
+                        characterId === character.id && pickedStyleId === look.style_id ? "on" : ""
+                      }`}
+                      onClick={() => chooseLook(character, look.style_id)}
+                    >
+                      <img src={look.image_url || character.photo_url} alt="" />
+                      <span className="theme-text">
+                        <strong>{character.name}</strong>
+                        <em>{look.title_ru}</em>
+                      </span>
+                    </button>
+                  ))}
+                  {character.looks.length === 0 && (
+                    <button
+                      type="button"
+                      className={`look-card ${
+                        characterId === character.id && pickedStyleId === null ? "on" : ""
+                      }`}
+                      onClick={() => chooseDraft(character)}
+                    >
+                      <img src={character.photo_url} alt="" />
+                      <span className="theme-text">
+                        <strong>{character.name}</strong>
+                        <em>Портреты появятся после первой книги</em>
+                      </span>
+                    </button>
+                  )}
+                  {pending.map((look) => (
+                    <div className="look-card wait" key={`${character.id}-${look.style_id}-pending`}>
+                      <img src={character.photo_url} alt="" />
+                      <span className="theme-text">
+                        <strong>{character.name}</strong>
+                        <em>{look.title_ru} · рисуем</em>
+                      </span>
+                    </div>
+                  ))}
+                  <div className="hero-actions">
+                    <button type="button" onClick={() => beginEdit(character)}>
+                      Изменить
+                    </button>
+                    <button type="button" className="remove" onClick={() => setPendingDelete(character.id)}>
+                      Удалить
+                    </button>
+                  </div>
+                </section>
+              );
+            })}
             <button type="button" className="ghost" onClick={startCreate}>
               Другой ребёнок
             </button>
@@ -827,6 +1038,10 @@ export function App() {
                 <span>Мир</span>
                 <strong>{registerLabel}</strong>
               </li>
+              <li>
+                <span>Баланс</span>
+                <strong>{me ? `${me.books_balance} кн.` : "—"}</strong>
+              </li>
               {problem.trim() && (
                 <li className="story">
                   <span>История</span>
@@ -834,6 +1049,9 @@ export function App() {
                 </li>
               )}
             </ul>
+            {!creditsLeft && (
+              <p className="note">На балансе нет книг. Оплатите пакет в боте — и можно собрать эту историю.</p>
+            )}
             {offlineCatalog && (
               <p className="note">
                 Каталог открыт локально. Чтобы отправить заказ, нужен запущенный сервер.
@@ -888,16 +1106,75 @@ export function App() {
 
       {step !== "wait" && (
         <footer className="dock">
-          {(step !== "hero" || (creating && hasSaved)) && (
-            <button type="button" className="back" onClick={goBack}>
-              Назад
+          {editor ? (
+            <button type="button" className="back" onClick={closeEditor} disabled={loading}>
+              Отмена
             </button>
+          ) : (
+            (step !== "hero" || (creating && hasSaved)) && (
+              <button type="button" className="back" onClick={goBack}>
+                Назад
+              </button>
+            )
           )}
-          <button type="button" className="primary" disabled={!canAdvance || loading} onClick={goNext}>
-            {step === "confirm" ? (loading ? "Отправляем…" : "Создать книгу") : loading ? "Сохраняем…" : "Дальше"}
+          <button
+            type="button"
+            className="primary"
+            disabled={editor ? editName.trim().length < 2 || loading : !canAdvance || loading}
+            onClick={editor ? () => void saveEdit() : goNext}
+          >
+            {editor
+              ? loading
+                ? "Сохраняем…"
+                : "Сохранить"
+              : step === "confirm"
+                ? loading
+                  ? "Отправляем…"
+                  : creditsLeft
+                    ? "Создать книгу"
+                    : "Нужна оплата"
+                : loading
+                  ? "Сохраняем…"
+                  : "Дальше"}
           </button>
         </footer>
       )}
+
+      {deleting && (
+        <div className="sheet-back" onClick={() => !loading && setPendingDelete(null)}>
+          <div
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="delete-title">Удалить {deleting.name}?</h2>
+            <p>Ребёнок исчезнет из списка. Уже собранные книги останутся.</p>
+            <div className="dock">
+              <button type="button" className="back" onClick={() => setPendingDelete(null)} disabled={loading}>
+                Оставить
+              </button>
+              <button
+                type="button"
+                className="primary danger"
+                onClick={() => void removeHero(deleting)}
+                disabled={loading}
+              >
+                {loading ? "Удаляем…" : "Удалить"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Arrival() {
+  return (
+    <div className="arrival" aria-hidden="true">
+      <img src={plate} alt="" />
     </div>
   );
 }

@@ -1,0 +1,63 @@
+import secrets
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+
+def apply_schema_patches(connection: Connection) -> None:
+    """Добавляет колонки баланса на уже созданные таблицы. create_all их не меняет."""
+    connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(16)"))
+    connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id BIGINT"))
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS books_balance INTEGER NOT NULL DEFAULT 0")
+    )
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS books_purchased INTEGER NOT NULL DEFAULT 0")
+    )
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS amount_paid_minor INTEGER NOT NULL DEFAULT 0")
+    )
+    missing = connection.execute(
+        text("SELECT telegram_user_id FROM users WHERE referral_code IS NULL")
+    ).fetchall()
+    for (user_id,) in missing:
+        connection.execute(
+            text("UPDATE users SET referral_code = :code WHERE telegram_user_id = :id"),
+            {"code": secrets.token_hex(4), "id": user_id},
+        )
+    connection.execute(text("ALTER TABLE users ALTER COLUMN referral_code SET NOT NULL"))
+    connection.execute(
+        text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_referral_code ON users (referral_code)")
+    )
+    connection.execute(
+        text(
+            """
+            DO $$ BEGIN
+              ALTER TABLE users
+                ADD CONSTRAINT fk_users_referred_by
+                FOREIGN KEY (referred_by_user_id) REFERENCES users (telegram_user_id);
+            EXCEPTION
+              WHEN duplicate_object THEN NULL;
+            END $$;
+            """
+        )
+    )
+
+    connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_status VARCHAR(16)"))
+    connection.execute(
+        text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_attempts INTEGER NOT NULL DEFAULT 0")
+    )
+    connection.execute(
+        text(
+            """
+            UPDATE orders
+            SET delivery_status = 'sent'
+            WHERE status = 'done' AND delivery_status IS NULL
+            """
+        )
+    )
+    connection.execute(
+        text("UPDATE orders SET delivery_status = 'pending' WHERE delivery_status IS NULL")
+    )
+    connection.execute(text("ALTER TABLE orders ALTER COLUMN delivery_status SET DEFAULT 'pending'"))
+    connection.execute(text("ALTER TABLE orders ALTER COLUMN delivery_status SET NOT NULL"))

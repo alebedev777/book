@@ -1,4 +1,5 @@
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const fromEnv = import.meta.env.VITE_API_URL;
+const API = fromEnv === undefined ? "http://localhost:8000" : fromEnv;
 
 export type Theme = {
   id: string;
@@ -77,6 +78,11 @@ export type MeUser = {
 export type Me = {
   user: MeUser;
   characters: Character[];
+  books_balance: number;
+  books_purchased: number;
+  amount_paid_minor: number;
+  referral_code: string;
+  referral_link?: string | null;
 };
 
 export async function fetchMe(initData: string): Promise<Me> {
@@ -93,6 +99,24 @@ export async function createCharacter(form: FormData): Promise<Character> {
     throw new Error(body.detail || "character_failed");
   }
   return r.json();
+}
+
+export async function updateCharacter(id: string, form: FormData): Promise<Character> {
+  const r = await fetch(`${API}/api/characters/${id}`, { method: "PATCH", body: form });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "character_failed");
+  }
+  return r.json();
+}
+
+export async function deleteCharacter(id: string, initData: string): Promise<void> {
+  const q = new URLSearchParams({ init_data: initData });
+  const r = await fetch(`${API}/api/characters/${id}?${q}`, { method: "DELETE" });
+  if (!r.ok && r.status !== 204) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "character_failed");
+  }
 }
 
 export async function fetchDoors(): Promise<Door[]> {

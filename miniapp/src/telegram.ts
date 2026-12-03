@@ -19,11 +19,18 @@ function devInitData(): string {
   return `user=${user}&auth_date=${authDate}&hash=dev-local-preview`;
 }
 
+function isLocalPreview(): boolean {
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1";
+}
+
 export function getInitData(): string {
   const tg = window.Telegram?.WebApp;
   if (tg?.initData) return tg.initData;
-  if (import.meta.env.DEV) return import.meta.env.VITE_DEV_INIT_DATA || devInitData();
-  return import.meta.env.VITE_DEV_INIT_DATA || "";
+  if (import.meta.env.DEV || import.meta.env.VITE_DEV_INIT_DATA || isLocalPreview()) {
+    return import.meta.env.VITE_DEV_INIT_DATA || devInitData();
+  }
+  return "";
 }
 
 export function getTelegramUser(): TelegramUser | null {

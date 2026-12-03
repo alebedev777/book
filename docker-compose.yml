@@ -73,7 +73,7 @@ services:
     build:
       context: .
       dockerfile: infra/Dockerfile
-    command: celery -A app.worker.celery_app:celery_app worker --loglevel=info
+    command: ["sh", "-c", "celery -A app.worker.celery_app:celery_app worker --loglevel=info --concurrency=$${CELERY_CONCURRENCY:-2}"]
     env_file:
       - .env
     environment:
@@ -83,6 +83,7 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/1
       S3_ENDPOINT: http://minio:9000
       S3_PUBLIC_URL: http://localhost:${BOOK_MINIO_PORT:-9000}/book-assets
+      CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
     volumes:
       - ./backend:/app/backend
       - /app/backend/.venv
@@ -138,7 +139,7 @@ services:
       context: .
       dockerfile: infra/Dockerfile.miniapp
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_API_URL: ${VITE_API_URL-http://localhost:8000}
     ports:
       - "${BOOK_MINIAPP_PORT:-5173}:80"
     depends_on:

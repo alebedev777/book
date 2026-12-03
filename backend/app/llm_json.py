@@ -20,21 +20,30 @@ def _response_choices(response: object) -> list:
 def _choice_message_content(choice: object) -> str:
     if isinstance(choice, dict):
         message = choice.get("message") or {}
-        if isinstance(message, dict):
-            content = message.get("content")
-            if isinstance(content, str):
-                return content
-            if isinstance(content, list):
-                parts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text"]
-                return "".join(parts)
-            return ""
-        return ""
-    message = getattr(choice, "message", None)
+    else:
+        message = getattr(choice, "message", None)
     if message is None:
         return ""
-    content = getattr(message, "content", None)
-    if isinstance(content, str):
-        return content
+    if isinstance(message, dict):
+        content = message.get("content")
+        if isinstance(content, str) and content.strip():
+            return content
+        if isinstance(content, list):
+            parts = []
+            for part in content:
+                if not isinstance(part, dict):
+                    continue
+                if part.get("type") == "text" and part.get("text"):
+                    parts.append(str(part["text"]))
+                elif part.get("text"):
+                    parts.append(str(part["text"]))
+            joined = "".join(parts)
+            if joined.strip():
+                return joined
+    else:
+        content = getattr(message, "content", None)
+        if isinstance(content, str) and content.strip():
+            return content
     return ""
 
 
