@@ -2,7 +2,10 @@
 Число страниц: {{page_count}}
 Имя ребёнка: {{child_name}}
 Возраст: {{age_hint}}
-Длина одной страницы: {{words_lo}}–{{words_hi}} слов.
+Обычная страница: {{words_lo}}–{{words_hi}} слов.
+Страница паузы из плана: {{pause_lo}}–{{pause_hi}} слов.
+
+{{meaning_block}}
 
 === План ===
 {{spine_json}}

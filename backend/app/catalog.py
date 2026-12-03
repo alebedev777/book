@@ -27,6 +27,7 @@ class _Class(BaseModel):
     fact_stands: bool = False
     ask_scene: bool = False
     who: list[_Who] = Field(default_factory=list)
+    speech: str = ""
     story_beats: list[str] = Field(default_factory=list)
 
 
@@ -146,15 +147,18 @@ def format_class_brief(
         )
     if item.weight == "adult" and child_age is not None and child_age <= 4:
         lines.append(
-            "Возраст четыре года или меньше. Короткий шаблон: один факт, "
+            "Возраст четыре года или меньше. Ходы короткие: один факт, "
             "одно чувство, следующее обычное утро."
         )
     if item.fact_stands:
         lines.append(
             "Факт класса для сюжета стоит. Чудо может сменить одежду истории и не отменяет факт."
         )
+    if item.speech.strip():
+        lines.append(f"Как говорят: {item.speech.strip()}")
     lines.append(
-        "Биты — позвоночник одной истории, не план «один бит = одна страница»:\n" + beats
+        "Ходы — порядок одной истории. Их меньше, чем страниц. "
+        "Порядок не меняется, план сам раскладывает их по страницам:\n" + beats
     )
     return "\n".join(lines)
 
