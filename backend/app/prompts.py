@@ -53,7 +53,7 @@ def _variables(**kwargs: object) -> dict[str, str]:
     return {key: "" if value is None else str(value) for key, value in kwargs.items()}
 
 
-def _langfuse_prompt(name: str, *, prompt_type: str, fallback: Any) -> Any:
+def _langfuse_prompt(name: str, *, prompt_type: str, fallback: Any) -> Any | None:
     from langfuse import get_client
 
     prompt = get_client().get_prompt(
@@ -63,7 +63,7 @@ def _langfuse_prompt(name: str, *, prompt_type: str, fallback: Any) -> Any:
         fallback=fallback,
     )
     if getattr(prompt, "is_fallback", False):
-        raise RuntimeError(f"В Langfuse нет production-промпта «{name}»")
+        return None
     return prompt
 
 
@@ -75,6 +75,8 @@ def compile_chat(name: str, **kwargs: object) -> tuple[list[dict[str, str]], Any
         return [_fill_message(message, variables) for message in fallback], None
 
     prompt = _langfuse_prompt(name, prompt_type="chat", fallback=fallback)
+    if prompt is None:
+        return [_fill_message(message, variables) for message in fallback], None
     messages = [
         {"role": str(message["role"]), "content": str(message["content"])}
         for message in prompt.compile(**variables)
@@ -89,6 +91,8 @@ def compile_text(name: str, **kwargs: object) -> str:
     if not configure_langfuse():
         return _fill(fallback, **variables)
     prompt = _langfuse_prompt(name, prompt_type="text", fallback=fallback)
+    if prompt is None:
+        return _fill(fallback, **variables)
     return str(prompt.compile(**variables))
 
 
