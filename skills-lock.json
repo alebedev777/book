@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "telegram-miniapps": {
+      "commit": "f58829afc238815af7e6a0d4abcfe630952a605a",
+      "computedHash": "6cc92752519931ba836e5951bf4e9397b4fd0e52fb4bda371a111ca9dc78989f",
+      "skillPath": "plugins/telegram-dev/skills/telegram-miniapps/SKILL.md",
+      "source": "ssheleg/telegram-dev",
+      "sourceType": "github"
+    },
+    "tg-bot-binding": {
+      "commit": "2b0849576f9bdd0ca874ffe3935c951b525d3911",
+      "computedHash": "543ebc918eb09db00fc71f6af0f98480a0648753e9f44c82fe6d25d11f6336df",
+      "skillPath": "tg-bot-binding/SKILL.md",
+      "source": "Starchild-ai-agent/official-skills",
+      "sourceType": "github"
+    },
+    "tg-miniapp-ui": {
+      "commit": "b85060d9e1200dcee552b827fe3e9170192fac88",
+      "computedHash": "9cb26dfa61075e9c0be96ceadee33647db20b9a69e06e8a0fe38f07ac80fa074",
+      "skillPath": "skills/tg-miniapp-ui/SKILL.md",
+      "source": "serejaris/telegram-skills",
+      "sourceType": "github"
+    },
+    "tg-rich-messages": {
+      "commit": "b85060d9e1200dcee552b827fe3e9170192fac88",
+      "computedHash": "4e54f43d0f498b7b6d3f1a27d044a8b59d1c046436035246a3eefc55d8c6d0ba",
+      "skillPath": "skills/tg-rich-messages/SKILL.md",
+      "source": "serejaris/telegram-skills",
+      "sourceType": "github"
+    },
+    "tg-rich-streaming": {
+      "commit": "b85060d9e1200dcee552b827fe3e9170192fac88",
+      "computedHash": "a22e7300e36b5fd4c9d7790250901cace2feefa7205cc7cbc3964560e9045d4c",
+      "skillPath": "skills/tg-rich-streaming/SKILL.md",
+      "source": "serejaris/telegram-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
