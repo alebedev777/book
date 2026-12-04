@@ -80,26 +80,67 @@ function typingNow(): boolean {
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
 }
 
+function hideChrome(): void {
+  document.documentElement.dataset.keyboard = "open";
+}
+
+function showChrome(height: number): void {
+  if (height >= 80) {
+    document.documentElement.style.setProperty("--app-height", `${height}px`);
+  }
+  document.documentElement.removeAttribute("data-keyboard");
+}
+
 export function bindViewport(): () => void {
   const app = window.Telegram?.WebApp;
   applyChromeTop();
   let full = 0;
+  let covered = false;
+  let revealTimer = 0;
   const apply = (stable: boolean) => {
     if (!stable) return;
     const height = visibleHeight();
     if (height < 80) return;
-    if (typingNow() && full > 0) return;
-    full = height;
-    document.documentElement.style.setProperty("--app-height", `${height}px`);
+    if (typingNow()) {
+      covered = true;
+      hideChrome();
+      return;
+    }
+    if (covered && full > 0 && height < full - 40) return;
+    window.clearTimeout(revealTimer);
+    full = Math.max(full, height);
+    covered = false;
+    showChrome(full);
   };
   const onViewport = () => apply(true);
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement) {
+      covered = true;
+      hideChrome();
+      return;
+    }
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.type === "checkbox" || target.type === "file" || target.type === "radio") return;
+    covered = true;
+    hideChrome();
+  };
+  const onFocusOut = () => {
+    window.clearTimeout(revealTimer);
+    revealTimer = window.setTimeout(() => apply(true), 420);
+  };
   apply(true);
   window.visualViewport?.addEventListener("resize", onViewport);
   window.visualViewport?.addEventListener("scroll", onViewport);
+  document.addEventListener("focusin", onFocusIn);
+  document.addEventListener("focusout", onFocusOut);
   if (!app?.onEvent || !app.offEvent) {
     return () => {
+      window.clearTimeout(revealTimer);
       window.visualViewport?.removeEventListener("resize", onViewport);
       window.visualViewport?.removeEventListener("scroll", onViewport);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
     };
   }
   const onChange = (payload: { isStateStable?: boolean }) => {
@@ -112,8 +153,11 @@ export function bindViewport(): () => void {
     app.offEvent?.("viewportChanged", onChange);
     app.offEvent?.("safeAreaChanged", applyChromeTop);
     app.offEvent?.("contentSafeAreaChanged", applyChromeTop);
+    window.clearTimeout(revealTimer);
     window.visualViewport?.removeEventListener("resize", onViewport);
     window.visualViewport?.removeEventListener("scroll", onViewport);
+    document.removeEventListener("focusin", onFocusIn);
+    document.removeEventListener("focusout", onFocusOut);
   };
 }
 

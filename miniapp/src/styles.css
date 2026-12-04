@@ -1384,7 +1384,7 @@ textarea:focus,
   padding: 0;
   background: transparent;
   opacity: 1;
-  transition: opacity 180ms ease;
+  transition: opacity 280ms ease;
 }
 
 .dock.off {
@@ -1442,6 +1442,14 @@ textarea:focus,
   border-radius: 22px;
   background: #fffdf9;
   box-shadow: 0 12px 28px rgba(72, 38, 12, 0.14);
+  transition: opacity 280ms ease;
+}
+
+html[data-keyboard="open"] .dock,
+html[data-keyboard="open"] .menu-bar {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
 .menu-bar button {
