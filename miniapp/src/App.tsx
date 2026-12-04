@@ -187,10 +187,15 @@ export function App() {
     const scrollField = (node: HTMLElement) => {
       const stage = node.closest(".stage");
       if (!(stage instanceof HTMLElement)) return;
+      const viewport = window.visualViewport;
+      const limit = (viewport?.height ?? window.innerHeight) - 24;
+      const overflow = node.getBoundingClientRect().bottom - limit;
+      if (overflow <= 0) return;
       const reduce = document.documentElement.dataset.motion === "off";
-      const gap = document.documentElement.classList.contains("kb") ? 132 : 24;
-      const top = node.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop - gap;
-      stage.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+      stage.scrollTo({
+        top: stage.scrollTop + overflow + 16,
+        behavior: reduce ? "auto" : "smooth",
+      });
     };
     const onFocusIn = (event: FocusEvent) => {
       if (!isField(event.target) || !(event.target instanceof HTMLElement)) return;

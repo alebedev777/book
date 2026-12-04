@@ -68,39 +68,38 @@ function applyChromeTop(): void {
   document.documentElement.style.setProperty("--chrome-top", top > 0 ? `${top}px` : "56px");
 }
 
+function visibleHeight(): number {
+  const viewport = window.visualViewport;
+  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
+  const seen = viewport && viewport.height >= 80 ? viewport.height : telegram;
+  return seen >= 80 ? Math.round(seen) : 0;
+}
+
+function typingNow(): boolean {
+  const active = document.activeElement;
+  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+}
+
 export function bindViewport(): () => void {
   const app = window.Telegram?.WebApp;
   applyChromeTop();
   let full = 0;
   const apply = (stable: boolean) => {
     if (!stable) return;
-    const height = app?.viewportStableHeight ?? 0;
+    const height = visibleHeight();
     if (height < 80) return;
-    if (full === 0 || height >= full - 24) {
-      full = height;
-      document.documentElement.style.setProperty("--app-height", `${height}px`);
-    }
+    if (typingNow() && full > 0) return;
+    full = height;
+    document.documentElement.style.setProperty("--app-height", `${height}px`);
   };
-  let baseline = 0;
-  const shift = () => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const cover = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-    const active = document.activeElement;
-    const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
-    if (!typing) baseline = cover;
-    const extra = typing ? Math.max(0, cover - baseline) : 0;
-    document.documentElement.style.setProperty("--keyboard-shift", `${extra}px`);
-    document.documentElement.classList.toggle("kb", extra > 80);
-  };
+  const onViewport = () => apply(true);
   apply(true);
-  shift();
-  window.visualViewport?.addEventListener("resize", shift);
-  window.visualViewport?.addEventListener("scroll", shift);
+  window.visualViewport?.addEventListener("resize", onViewport);
+  window.visualViewport?.addEventListener("scroll", onViewport);
   if (!app?.onEvent || !app.offEvent) {
     return () => {
-      window.visualViewport?.removeEventListener("resize", shift);
-      window.visualViewport?.removeEventListener("scroll", shift);
+      window.visualViewport?.removeEventListener("resize", onViewport);
+      window.visualViewport?.removeEventListener("scroll", onViewport);
     };
   }
   const onChange = (payload: { isStateStable?: boolean }) => {
@@ -113,8 +112,8 @@ export function bindViewport(): () => void {
     app.offEvent?.("viewportChanged", onChange);
     app.offEvent?.("safeAreaChanged", applyChromeTop);
     app.offEvent?.("contentSafeAreaChanged", applyChromeTop);
-    window.visualViewport?.removeEventListener("resize", shift);
-    window.visualViewport?.removeEventListener("scroll", shift);
+    window.visualViewport?.removeEventListener("resize", onViewport);
+    window.visualViewport?.removeEventListener("scroll", onViewport);
   };
 }
 
