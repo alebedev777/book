@@ -21,6 +21,7 @@ if (import.meta.env.DEV && !window.Telegram?.WebApp?.initData) {
       firstName: "Dev",
       lastName: "User",
       username: "devuser",
+      languageCode: navigator.language,
     },
     authDate: new Date(),
     hash: "dev-local-preview",

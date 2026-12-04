@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.billing import refund_reserved_book
 from app.bot_notify import send_book_to_user_sync, send_text_sync
 from app.art_director import collect_cast, direct_book
-from app.catalog import get_style_illustration_brief, get_theme_learning_goal, load_styles
+from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
 from app.db import SyncSession
 from app.image_generator import (
@@ -204,6 +204,7 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
                 props=book.props,
             )
             upload_bytes(cover_bytes, f"{prefix}/cover.jpg", "image/jpeg")
+            order.cover_key = f"{prefix}/cover.jpg"
             order.progress_percent = 48
             session.commit()
 
@@ -234,6 +235,8 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         if not settings.openai_api_key:
             cover_bytes = page_images[0] if page_images else _demo_image(0)
             hero_sheet = hero_sheet or cover_bytes
+            upload_bytes(cover_bytes, f"{prefix}/cover.jpg", "image/jpeg")
+            order.cover_key = f"{prefix}/cover.jpg"
 
         _set_progress(session, order, OrderStatus.building_pdf, 88)
         pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
@@ -254,7 +257,6 @@ def _generate_book_pipeline(self, order: Order, session: Session) -> None:
         if order.character_id:
             try:
                 _save_character_portrait(session, order, character_bible, hero_sheet)
-                generate_character_looks_task.delay(str(order.character_id))
             except Exception:
                 logger.exception("character portrait failed order=%s", order.id)
                 session.rollback()
@@ -436,67 +438,13 @@ def _save_character_portrait(
         else:
             look.image_key = key
             look.status = LookStatus.ready
-    for style in load_styles():
-        if style.id == order.style_id and hero_sheet:
-            continue
-        existing = _look_row(session, character.id, style.id)
-        if existing is None:
-            session.add(
-                CharacterLook(
-                    id=uuid.uuid4(),
-                    character_id=character.id,
-                    style_id=style.id,
-                    status=LookStatus.pending,
-                )
-            )
     session.commit()
 
 
 @celery_app.task(name="app.worker.tasks.generate_character_looks_task")
 def generate_character_looks_task(character_id: str) -> None:
-    try:
-        cid = uuid.UUID(character_id)
-        with SyncSession() as session:
-            character = session.get(Character, cid)
-            if character is None or not character.character_bible or not character.photo_key:
-                return
-            photo: bytes | None = None
-            for style in load_styles():
-                look = _look_row(session, character.id, style.id)
-                if look is not None and look.status == LookStatus.ready and look.image_key:
-                    continue
-                if look is None:
-                    look = CharacterLook(
-                        id=uuid.uuid4(),
-                        character_id=character.id,
-                        style_id=style.id,
-                        status=LookStatus.pending,
-                    )
-                    session.add(look)
-                else:
-                    look.status = LookStatus.pending
-                session.commit()
-                try:
-                    if settings.openai_api_key:
-                        if photo is None:
-                            photo = download_bytes(character.photo_key)
-                        sheet = generate_hero_reference(
-                            style_prompt=get_style_illustration_brief(style.id) or "",
-                            character_bible=character.character_bible,
-                            photo_reference=photo,
-                            child_age=character.age,
-                        )
-                    else:
-                        sheet = _demo_image(0)
-                    key = f"characters/{character.id}/looks/{style.id}.jpg"
-                    upload_bytes(sheet, key, "image/jpeg")
-                    look.image_key = key
-                    look.status = LookStatus.ready
-                except Exception:
-                    look.status = LookStatus.failed
-                session.commit()
-    finally:
-        flush_langfuse()
+    """Оставшиеся в очереди задания не рисуют портреты по остальным стилям."""
+    logger.info("skip extra style portraits character=%s", character_id)
 
 
 @celery_app.task(name="app.worker.tasks.cleanup_expired_photos")

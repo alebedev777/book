@@ -46,6 +46,8 @@ class Settings(BaseSettings):
 
     api_public_url: str = "http://localhost:8000"
     bot_username: str = ""
+    support_username: str = ""
+    feedback_chat_id: int = 0
     pack_prices_rub: str = ""
     # false — тест: книги без списания баланса, оплата в боте/ API недоступна
     payments_enabled: bool = False

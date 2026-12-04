@@ -4,6 +4,7 @@ export type TelegramUser = {
   last_name?: string;
   username?: string;
   photo_url?: string;
+  language_code?: string;
 };
 
 const DEV_USER = {
@@ -11,6 +12,7 @@ const DEV_USER = {
   first_name: "Dev",
   last_name: "User",
   username: "devuser",
+  language_code: typeof navigator !== "undefined" ? navigator.language : "ru",
 };
 
 function devInitData(): string {
@@ -51,4 +53,75 @@ export function getTelegramUser(): TelegramUser | null {
 export function ready(): void {
   window.Telegram?.WebApp?.ready();
   window.Telegram?.WebApp?.expand();
+  calmMotion();
+}
+
+export function calmMotion(): void {
+  const lowEnd = /Telegram-Android\/.*;\s*LOW\)/.test(navigator.userAgent);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (lowEnd || reduce) document.documentElement.dataset.motion = "off";
+}
+
+function applyChromeTop(): void {
+  const app = window.Telegram?.WebApp;
+  const top = (app?.safeAreaInset?.top ?? 0) + (app?.contentSafeAreaInset?.top ?? 0);
+  document.documentElement.style.setProperty("--chrome-top", top > 0 ? `${top}px` : "56px");
+}
+
+export function bindViewport(): () => void {
+  const app = window.Telegram?.WebApp;
+  applyChromeTop();
+  let full = 0;
+  const apply = (stable: boolean) => {
+    if (!stable) return;
+    const height = app?.viewportStableHeight ?? 0;
+    if (height < 80) return;
+    if (full === 0 || height >= full - 24) {
+      full = height;
+      document.documentElement.style.setProperty("--app-height", `${height}px`);
+    }
+  };
+  const shift = () => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const cover = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    document.documentElement.style.setProperty("--keyboard-shift", `${cover}px`);
+    document.documentElement.classList.toggle("kb", cover > 80);
+  };
+  apply(true);
+  shift();
+  window.visualViewport?.addEventListener("resize", shift);
+  window.visualViewport?.addEventListener("scroll", shift);
+  if (!app?.onEvent || !app.offEvent) {
+    return () => {
+      window.visualViewport?.removeEventListener("resize", shift);
+      window.visualViewport?.removeEventListener("scroll", shift);
+    };
+  }
+  const onChange = (payload: { isStateStable?: boolean }) => {
+    if (payload?.isStateStable) apply(true);
+  };
+  app.onEvent("viewportChanged", onChange);
+  app.onEvent("safeAreaChanged", applyChromeTop);
+  app.onEvent("contentSafeAreaChanged", applyChromeTop);
+  return () => {
+    app.offEvent?.("viewportChanged", onChange);
+    app.offEvent?.("safeAreaChanged", applyChromeTop);
+    app.offEvent?.("contentSafeAreaChanged", applyChromeTop);
+    window.visualViewport?.removeEventListener("resize", shift);
+    window.visualViewport?.removeEventListener("scroll", shift);
+  };
+}
+
+export function tapHaptic(): void {
+  window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
+}
+
+export function openTelegramLink(url: string): void {
+  const app = window.Telegram?.WebApp;
+  if (app?.openTelegramLink) {
+    app.openTelegramLink(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener");
 }

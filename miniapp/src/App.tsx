@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, ViewTransition } from "react";
 import {
   createCharacter,
   createOrder,
@@ -15,8 +15,10 @@ import {
   type Style,
 } from "./api";
 import { Arrival } from "./Arrival";
+import { DEMO_ME, isDemo } from "./demo";
 import { FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { DeleteSheet } from "./DeleteSheet";
+import { BooksPanel, ProfilePanel, ReferralsPanel } from "./panels";
 import { stylePreview } from "./previews";
 import { ClassStep } from "./steps/ClassStep";
 import { ConfirmStep } from "./steps/ConfirmStep";
@@ -26,12 +28,13 @@ import { HeroStep } from "./steps/HeroStep";
 import { PhotoStep } from "./steps/PhotoStep";
 import { WaitStep } from "./steps/WaitStep";
 import { StyleGallery } from "./StyleGallery";
-import { getInitData, getTelegramUser, ready } from "./telegram";
+import { bindViewport, getInitData, getTelegramUser, ready } from "./telegram";
 import {
   bookFlow,
   compressImage,
   coverPortraitUrl,
   explain,
+  latestReadyLook,
   SCENES,
   STEP_COPY,
   TELEGRAM_HINT,
@@ -39,7 +42,7 @@ import {
   type Scene,
   type Step,
 } from "./wizard";
-import { WizardDock, WizardHeader } from "./WizardChrome";
+import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
 export function App() {
   const [step, setStep] = useState<Step>("hero");
@@ -74,12 +77,24 @@ export function App() {
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
 
   const initData = useMemo(() => getInitData(), []);
   const telegramUser = useMemo(() => getTelegramUser(), []);
+  const demo = useMemo(() => isDemo(), []);
+  const [, startNav] = useTransition();
+  const goNextRef = useRef<() => void>(() => {});
+  const editingRef = useRef(false);
 
   useEffect(() => {
     ready();
+    const unbindViewport = bindViewport();
+    if (demo) {
+      setMe(DEMO_ME);
+      setProfileReady(true);
+      return () => unbindViewport();
+    }
     const started = performance.now();
     let cancelled = false;
     let timer = 0;
@@ -107,6 +122,7 @@ export function App() {
       return () => {
         cancelled = true;
         window.clearTimeout(timer);
+        unbindViewport();
       };
     }
 
@@ -132,8 +148,66 @@ export function App() {
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      unbindViewport();
     };
-  }, [initData]);
+  }, [initData, demo]);
+
+  useEffect(() => {
+    let timer = 0;
+    const isField = (node: EventTarget | null) => {
+      if (node instanceof HTMLTextAreaElement) return true;
+      if (!(node instanceof HTMLInputElement)) return false;
+      return node.type !== "checkbox" && node.type !== "file" && node.type !== "radio";
+    };
+    const scrollField = (node: HTMLElement) => {
+      const stage = node.closest(".stage");
+      if (!(stage instanceof HTMLElement)) return;
+      const reduce = document.documentElement.dataset.motion === "off";
+      const gap = document.documentElement.classList.contains("kb") ? 132 : 24;
+      const top = node.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop - gap;
+      stage.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!isField(event.target) || !(event.target instanceof HTMLElement)) return;
+      const target = event.target;
+      window.clearTimeout(timer);
+      setKeyboard(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollField(target)));
+      window.setTimeout(() => scrollField(target), 320);
+    };
+    const onFocusOut = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (isField(document.activeElement)) return;
+        setKeyboard(false);
+      }, 180);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.shiftKey) return;
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (target.classList.contains("name-input")) {
+        event.preventDefault();
+        const scope = target.closest(".child") ?? document;
+        scope.querySelector<HTMLInputElement>(".age-input")?.focus();
+        return;
+      }
+      if (target.classList.contains("age-input") && !editingRef.current) {
+        event.preventDefault();
+        target.blur();
+        goNextRef.current();
+      }
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   useEffect(() => {
     if (!photo) {
@@ -179,7 +253,7 @@ export function App() {
   useEffect(() => {
     if (!me || characterId || creating) return;
     for (const character of me.characters) {
-      const look = character.looks.find((item) => item.status === "ready" && item.image_url);
+      const look = latestReadyLook(character);
       if (!look) continue;
       setCharacterId(character.id);
       setPickedStyleId(look.style_id);
@@ -233,11 +307,10 @@ export function App() {
   const deleting = savedCharacters.find((item) => item.id === pendingDelete) ?? null;
   const hasSaved = savedCharacters.length > 0;
   const showCreateForm = creating || !hasSaved;
-  const reusesLook = !creating && pickedStyleId !== null;
   const needsPhoto = showCreateForm;
-  const FLOW = bookFlow(reusesLook, needsPhoto);
+  const FLOW = bookFlow(needsPhoto);
   const selectedCharacter = savedCharacters.find((item) => item.id === characterId) ?? null;
-  const portraitUrl = coverPortraitUrl(selectedCharacter, styleId, photoUrl, creating);
+  const portraitUrl = coverPortraitUrl(selectedCharacter, photoUrl, creating);
 
   const canDoorNext = doorId !== null;
   const canClassNext =
@@ -399,7 +472,7 @@ export function App() {
       return;
     }
     const index = FLOW.indexOf(step);
-    if (index > 0) setStep(FLOW[index - 1]);
+    if (index > 0) startNav(() => setStep(FLOW[index - 1]));
     setError(null);
   }
 
@@ -429,7 +502,7 @@ export function App() {
           ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
           : current,
       );
-      setStep("wait");
+      startNav(() => setStep("wait"));
       setOrder({
         id: created.id,
         status: created.status,
@@ -476,11 +549,13 @@ export function App() {
           referral_code: current?.referral_code ?? "",
           referral_link: current?.referral_link,
           payments_enabled: current?.payments_enabled ?? false,
+          locale: current?.locale,
+          support_username: current?.support_username,
         };
       });
       chooseDraft(created);
       setConsent(false);
-      setStep("door");
+      startNav(() => setStep("door"));
     } catch (e) {
       setError(explain(e));
     } finally {
@@ -498,8 +573,11 @@ export function App() {
       return;
     }
     const index = FLOW.indexOf(step);
-    if (index >= 0 && canAdvance) setStep(FLOW[index + 1]);
+    if (index >= 0 && canAdvance) startNav(() => setStep(FLOW[index + 1]));
   }
+
+  goNextRef.current = goNext;
+  editingRef.current = editor !== null;
 
   function startAnother() {
     setOrder(null);
@@ -516,7 +594,7 @@ export function App() {
     setCreating(false);
     setPhoto(null);
     setConsent(false);
-    setStep("hero");
+    startNav(() => setStep("hero"));
     setError(null);
     if (initData) {
       fetchMe(initData)
@@ -526,9 +604,21 @@ export function App() {
   }
 
   const picking = step === "hero" && !creating && hasSaved;
-  const copy =
-    step === "wait"
-      ? null
+  const panelCopy = {
+    books: { title: "Мои книги", lede: "Нажмите книгу — PDF придёт в чат." },
+    referrals: { title: "Приглашения", lede: "Кого вы позвали, и ссылка, которой можно делиться." },
+    profile: { title: "Профиль", lede: "Книги, поддержка и ваши идеи." },
+  } as const;
+  const copy = panel
+    ? panelCopy[panel]
+    : step === "wait"
+      ? {
+          title: order?.status === "done" ? "Книга готова" : "Книга собирается",
+          lede:
+            order?.status === "done"
+              ? "Страницы можно посмотреть здесь, PDF также придёт в чат с ботом."
+              : "Можно закрыть приложение — готовый PDF придёт в чат с ботом.",
+        }
       : {
           title: picking ? "Кто в книге?" : STEP_COPY[step].title,
           lede:
@@ -537,8 +627,17 @@ export function App() {
               : picking
                 ? "Выберите готового героя или добавьте другого ребёнка."
                 : STEP_COPY[step].lede,
-          kicker: `Шаг ${FLOW.indexOf(step) + 1} из ${FLOW.length}`,
         };
+  const stepNumber = !panel && step !== "wait" && FLOW.indexOf(step) >= 0 ? FLOW.indexOf(step) + 1 : null;
+
+  function openPanel(next: Panel) {
+    startNav(() => setPanel((current) => (current === next ? null : next)));
+  }
+
+  function openFlow() {
+    if (panel === null) return;
+    startNav(() => setPanel(null));
+  }
   const clientName = me?.user.first_name || telegramUser?.first_name || "Вы";
   const clientPhoto = me?.user.photo_url || telegramUser?.photo_url || null;
 
@@ -551,21 +650,19 @@ export function App() {
   }
 
   return (
-    <div className="app">
-      <WizardHeader
-        clientName={clientName}
-        clientPhoto={clientPhoto}
-        booksBalance={me?.payments_enabled ? me.books_balance : null}
-        copy={copy}
-        flow={FLOW}
-        step={step}
-        order={order}
-      />
+    <div className={keyboard ? "app keyboard" : "app"}>
+      <WizardHeader title={copy.title} lede={copy.lede} stepNumber={stepNumber} stepCount={FLOW.length} />
 
-      <main className="stage" key={step}>
-        {step === "door" && <DoorStep doors={doors} doorId={doorId} onChoose={chooseDoor} />}
+      <main className="stage">
+        <ViewTransition key={panel ?? `step-${step}`} default="none" enter="pane" exit="pane">
+        <div className="step-pane">
+        {panel === "books" && <BooksPanel initData={initData} />}
+        {panel === "referrals" && <ReferralsPanel initData={initData} link={me?.referral_link || ""} />}
+        {panel === "profile" && <ProfilePanel initData={initData} me={me} />}
 
-        {step === "class" && door && (
+        {panel === null && step === "door" && <DoorStep doors={doors} doorId={doorId} onChoose={chooseDoor} />}
+
+        {panel === null && step === "class" && door && (
           <ClassStep
             door={door}
             classId={classId}
@@ -593,7 +690,7 @@ export function App() {
           />
         )}
 
-        {step === "detail" && (
+        {panel === null && step === "detail" && (
           <DetailStep
             problem={problem}
             hint={storyClass?.hint || "Что происходит у вас"}
@@ -603,7 +700,7 @@ export function App() {
           />
         )}
 
-        {step === "hero" && (
+        {panel === null && step === "hero" && (
           <HeroStep
             creating={creating}
             hasSaved={hasSaved}
@@ -630,13 +727,13 @@ export function App() {
           />
         )}
 
-        {step === "photo" && (
+        {panel === null && step === "photo" && (
           <PhotoStep photoUrl={photoUrl} consent={consent} onPhoto={setPhoto} onConsent={setConsent} />
         )}
 
-        {step === "style" && <StyleGallery styles={styles} styleId={styleId} onSelect={setStyleId} />}
+        {panel === null && step === "style" && <StyleGallery styles={styles} styleId={styleId} onSelect={setStyleId} />}
 
-        {step === "confirm" && (
+        {panel === null && step === "confirm" && (
           <ConfirmStep
             preview={preview}
             classTitle={classTitle}
@@ -656,7 +753,7 @@ export function App() {
           />
         )}
 
-        {step === "wait" && order && (
+        {panel === null && step === "wait" && order && (
           <WaitStep
             order={order}
             preview={preview}
@@ -665,25 +762,31 @@ export function App() {
             onAnother={startAnother}
           />
         )}
+        </div>
+        </ViewTransition>
       </main>
 
       {error && <p className="error banner">{error}</p>}
 
-      {step !== "wait" && (
-        <WizardDock
-          editing={editor !== null}
-          loading={loading}
-          step={step}
-          showBack={step !== "hero" || (creating && hasSaved)}
-          canSave={editName.trim().length >= 2}
-          canAdvance={canAdvance}
-          creditsLeft={creditsLeft}
-          onCancel={closeEditor}
-          onSave={() => void saveEdit()}
-          onBack={goBack}
-          onNext={goNext}
-        />
-      )}
+      <WizardDock
+        editing={editor !== null}
+        loading={loading}
+        step={step}
+        showBack={step !== "wait" && (step !== "hero" || (creating && hasSaved))}
+        canSave={editName.trim().length >= 2}
+        canAdvance={canAdvance}
+        creditsLeft={creditsLeft}
+        onCancel={closeEditor}
+        onSave={() => void saveEdit()}
+        onBack={goBack}
+        onNext={goNext}
+        panel={panel}
+        clientName={clientName}
+        clientPhoto={clientPhoto}
+        showStepActions={step !== "wait"}
+        onOpenPanel={openPanel}
+        onOpenFlow={openFlow}
+      />
 
       {deleting && (
         <DeleteSheet

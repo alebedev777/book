@@ -52,6 +52,7 @@ class LookOut(BaseModel):
     title_ru: str
     status: LookStatus
     image_url: str | None = None
+    updated_at: datetime | None = None
 
 
 class CharacterOut(BaseModel):
@@ -79,6 +80,8 @@ class MeOut(BaseModel):
     referral_code: str = ""
     referral_link: str | None = None
     payments_enabled: bool = False
+    locale: str = "ru"
+    support_username: str | None = None
 
 
 class PaymentOut(BaseModel):
@@ -88,6 +91,24 @@ class PaymentOut(BaseModel):
     currency: str
     status: str
     provider: str
+
+
+class BookOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    cover_url: str | None = None
+    created_at: datetime
+
+
+class InviteeOut(BaseModel):
+    first_name: str
+    photo_url: str | None = None
+    paid: bool
+
+
+class ReferralsOut(BaseModel):
+    count: int
+    invited: list[InviteeOut]
 
 
 class OrderCreateResponse(BaseModel):

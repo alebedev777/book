@@ -6,6 +6,9 @@ from sqlalchemy.engine import Connection
 
 def apply_schema_patches(connection: Connection) -> None:
     """Добавляет колонки баланса на уже созданные таблицы. create_all их не меняет."""
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS locale VARCHAR(8) NOT NULL DEFAULT 'ru'")
+    )
     connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(16)"))
     connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id BIGINT"))
     connection.execute(
@@ -43,6 +46,7 @@ def apply_schema_patches(connection: Connection) -> None:
         )
     )
 
+    connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS cover_key VARCHAR(512)"))
     connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_status VARCHAR(16)"))
     connection.execute(
         text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_attempts INTEGER NOT NULL DEFAULT 0")

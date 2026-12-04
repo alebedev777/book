@@ -24,13 +24,12 @@ export function AgeField({
         id={id}
         className="age-input"
         inputMode="numeric"
-        enterKeyHint="done"
+        enterKeyHint="go"
         autoComplete="off"
         placeholder="6"
         value={value}
         maxLength={2}
         onChange={(event) => onChange(cleanAge(event.target.value))}
-        onFocus={(event) => event.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })}
       />
     </div>
   );
@@ -61,6 +60,7 @@ export function ChildFields({
         className="name-input"
         value={name}
         placeholder="Имя"
+        enterKeyHint="next"
         onChange={(event) => onName(event.target.value)}
         maxLength={80}
         autoComplete="off"

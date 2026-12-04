@@ -55,6 +55,7 @@ class User(Base):
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    locale: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
     referral_code: Mapped[str] = mapped_column(String(16))
     referred_by_user_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.telegram_user_id", name="fk_users_referred_by"), nullable=True
@@ -139,6 +140,7 @@ class Order(Base):
 
     photo_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     pdf_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    cover_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     preview_keys: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -243,3 +245,12 @@ class ClientProfile(Base):
     )
     last_suggestion_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_suggestion_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ClientMessage(Base):
+    __tablename__ = "client_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -7,10 +7,8 @@ export type Scene = "literal" | "image";
 export const TELEGRAM_HINT =
   "Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.";
 
-export function bookFlow(reusesLook: boolean, needsPhoto: boolean): Step[] {
-  const themes: Step[] = reusesLook
-    ? ["door", "class", "detail", "confirm"]
-    : ["door", "class", "detail", "style", "confirm"];
+export function bookFlow(needsPhoto: boolean): Step[] {
+  const themes: Step[] = ["door", "class", "detail", "style", "confirm"];
   return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
 }
 
@@ -60,25 +58,22 @@ export function explain(error: unknown): string {
   return "Ошибка заказа";
 }
 
-/** Обложка: look выбранного стиля → любой готовый портрет ребёнка → живое фото → upload в S3. */
+/** Самый новый готовый портрет. API отдаёт looks от нового к старому, updated_at это подтверждает. */
+export function latestReadyLook(character: Character) {
+  const ready = character.looks.filter((look) => look.status === "ready" && look.image_url);
+  ready.sort((a, b) => Date.parse(b.updated_at || "") - Date.parse(a.updated_at || ""));
+  return ready[0] ?? null;
+}
+
+/** Обложка героя: последняя генерация, иначе живое фото. */
 export function coverPortraitUrl(
   character: Character | null,
-  styleId: string | null,
   photoUrl: string | null,
   creating: boolean,
 ): string | null {
   if (creating && photoUrl) return photoUrl;
   if (!character) return photoUrl;
-
-  const ready = character.looks.filter((look) => look.status === "ready" && look.image_url);
-  if (styleId) {
-    const forStyle = ready.find((look) => look.style_id === styleId);
-    if (forStyle?.image_url) return forStyle.image_url;
-  }
-  const fromPastBook = ready.at(-1)?.image_url ?? null;
-  if (fromPastBook) return fromPastBook;
-
-  return photoUrl ?? character.photo_url ?? null;
+  return latestReadyLook(character)?.image_url ?? photoUrl ?? character.photo_url ?? null;
 }
 
 export function weightMark(weight: "ordinary" | "careful" | "adult"): string | null {

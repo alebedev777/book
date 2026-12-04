@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -5,12 +7,15 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing import reserve_book
+from app.bot_notify import send_book_to_user
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import Order, OrderStatus
 from app.moderation import moderate_text
-from app.schemas import OrderOut
-from app.storage import public_url
+from app.schemas import BookOut, OrderOut
+from app.storage import download_bytes, public_url
+
+logger = logging.getLogger(__name__)
 
 
 async def count_active_orders(session: AsyncSession, telegram_user_id: int) -> int:
@@ -75,6 +80,7 @@ async def create_order(
     story_register: str | None = None,
     story_who: str | None = None,
     story_scene: str | None = None,
+    locale: str = "ru",
 ) -> Order:
     settings = get_settings()
 
@@ -119,6 +125,7 @@ async def create_order(
         story_register=_register(story_register),
         story_who=who,
         story_scene=scene,
+        locale=(locale or "ru")[:8],
         prompt_version=settings.prompt_version,
         expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
     )
@@ -128,6 +135,57 @@ async def create_order(
     await session.commit()
     await session.refresh(order)
     return order
+
+
+def book_title(order: Order) -> str:
+    story = order.story_json if isinstance(order.story_json, dict) else {}
+    title = str(story.get("title") or "").strip()
+    return title or order.child_name or "Книга"
+
+
+def book_to_out(order: Order) -> BookOut:
+    cover_key = order.cover_key
+    if not cover_key and order.preview_keys:
+        first = order.preview_keys[0]
+        if isinstance(first, str):
+            cover_key = first
+    return BookOut(
+        id=order.id,
+        title=book_title(order),
+        cover_url=public_url(cover_key) if cover_key else None,
+        created_at=order.created_at,
+    )
+
+
+async def list_done_books(session: AsyncSession, telegram_user_id: int) -> list[Order]:
+    result = await session.execute(
+        select(Order)
+        .where(Order.telegram_user_id == telegram_user_id, Order.status == OrderStatus.done)
+        .order_by(Order.created_at.desc())
+    )
+    return list(result.scalars().all())
+
+
+async def resend_book(order: Order) -> None:
+    if order.status != OrderStatus.done or not order.pdf_key:
+        raise ValueError("not_ready")
+    story = order.story_json if isinstance(order.story_json, dict) else {}
+    title = book_title(order)
+    adult_note = str(story.get("adult_note") or "")
+    pdf_bytes = await asyncio.to_thread(download_bytes, order.pdf_key)
+    previews: list[bytes] = []
+    for key in list(order.preview_keys or [])[:4]:
+        try:
+            previews.append(await asyncio.to_thread(download_bytes, key))
+        except Exception:
+            logger.exception("preview download failed key=%s", key)
+    await send_book_to_user(
+        telegram_user_id=order.telegram_user_id,
+        pdf_bytes=pdf_bytes,
+        title=title,
+        adult_note=adult_note,
+        preview_images=previews,
+    )
 
 
 async def get_order_for_user(session: AsyncSession, order_id: uuid.UUID, telegram_user_id: int) -> Order | None:

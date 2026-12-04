@@ -4,13 +4,23 @@ interface TelegramUser {
   last_name?: string;
   username?: string;
   photo_url?: string;
+  language_code?: string;
 }
 
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { user?: TelegramUser };
+  viewportStableHeight?: number;
+  safeAreaInset?: { top: number; bottom: number; left: number; right: number };
+  contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
   ready: () => void;
   expand: () => void;
+  openTelegramLink?: (url: string) => void;
+  onEvent?: (event: string, handler: (payload: { isStateStable?: boolean }) => void) => void;
+  offEvent?: (event: string, handler: (payload: { isStateStable?: boolean }) => void) => void;
+  HapticFeedback?: {
+    impactOccurred: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => void;
+  };
 }
 
 interface SpeechRecognitionResult {

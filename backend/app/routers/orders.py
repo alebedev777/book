@@ -6,8 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.characters_service import get_character_for_user
 from app.config import get_settings
 from app.db import get_db
-from app.orders_service import create_order, get_order_for_user, order_to_out
-from app.schemas import OrderCreateResponse, OrderOut
+from app.models import User
+from app.orders_service import book_to_out, create_order, get_order_for_user, list_done_books, order_to_out, resend_book
+from app.schemas import BookOut, OrderCreateResponse, OrderOut
 from app.storage import download_bytes, new_order_prefix, upload_bytes
 from app.telegram_auth import validate_init_data
 from app.worker.tasks import generate_book_task
@@ -36,6 +37,8 @@ async def post_order(
     character = await get_character_for_user(db, character_id, telegram_user_id)
     if character is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Персонаж не найден.")
+    user = await db.get(User, telegram_user_id)
+    locale = user.locale if user is not None and user.locale else "ru"
 
     order_id = uuid.uuid4()
     photo_key = f"{new_order_prefix(order_id)}/photo.jpg"
@@ -58,6 +61,7 @@ async def post_order(
             story_register=story_register,
             story_who=story_who,
             story_scene=story_scene,
+            locale=locale,
         )
     except ValueError as e:
         code = str(e)
@@ -95,3 +99,31 @@ async def get_order(
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
     return order_to_out(order)
+
+
+@router.get("/books", response_model=list[BookOut])
+async def get_books(init_data: str = Query(...), db: AsyncSession = Depends(get_db)) -> list[BookOut]:
+    settings = get_settings()
+    auth = validate_init_data(init_data, settings.bot_token)
+    orders = await list_done_books(db, auth["telegram_user_id"])
+    return [book_to_out(order) for order in orders]
+
+
+@router.post("/orders/{order_id}/send")
+async def send_order(
+    order_id: uuid.UUID,
+    init_data: str = Form(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    settings = get_settings()
+    auth = validate_init_data(init_data, settings.bot_token)
+    order = await get_order_for_user(db, order_id, auth["telegram_user_id"])
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    try:
+        await resend_book(order)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Книга ещё не готова.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Не удалось отправить книгу.") from exc
+    return {"ok": True}

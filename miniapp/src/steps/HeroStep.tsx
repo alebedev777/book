@@ -1,5 +1,6 @@
 import type { Character } from "../api";
 import { ChildFields } from "../AgeField";
+import { latestReadyLook } from "../wizard";
 
 export function HeroStep({
   creating,
@@ -93,14 +94,12 @@ export function HeroStep({
   return (
     <div className="looks">
       {savedCharacters.map((character) => {
-        const ready = character.looks.filter((look) => look.status === "ready" && look.image_url);
-        const pending = character.looks.filter((look) => look.status === "pending");
+        const look = latestReadyLook(character);
         return (
           <section className="hero-group" key={character.id}>
-            {ready.map((look) => (
+            {look ? (
               <button
                 type="button"
-                key={`${character.id}-${look.style_id}`}
                 className={`look-card ${characterId === character.id && pickedStyleId === look.style_id ? "on" : ""}`}
                 onClick={() => onChooseLook(character, look.style_id)}
               >
@@ -110,8 +109,7 @@ export function HeroStep({
                   <em>{look.title_ru}</em>
                 </span>
               </button>
-            ))}
-            {character.looks.length === 0 && (
+            ) : (
               <button
                 type="button"
                 className={`look-card ${characterId === character.id && pickedStyleId === null ? "on" : ""}`}
@@ -120,19 +118,10 @@ export function HeroStep({
                 <img src={character.photo_url} alt="" />
                 <span className="theme-text">
                   <strong>{character.name}</strong>
-                  <em>Портреты появятся после первой книги</em>
+                  <em>Портрет появится после первой книги</em>
                 </span>
               </button>
             )}
-            {pending.map((look) => (
-              <div className="look-card wait" key={`${character.id}-${look.style_id}-pending`}>
-                <img src={character.photo_url} alt="" />
-                <span className="theme-text">
-                  <strong>{character.name}</strong>
-                  <em>{look.title_ru} · рисуем</em>
-                </span>
-              </div>
-            ))}
             <div className="hero-actions">
               <button type="button" onClick={() => onBeginEdit(character)}>
                 Изменить

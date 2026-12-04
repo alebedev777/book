@@ -62,6 +62,7 @@ def tg_user(user) -> dict:
         "first_name": user.first_name or "",
         "last_name": user.last_name,
         "username": user.username,
+        "language_code": getattr(user, "language_code", None),
     }
 
 

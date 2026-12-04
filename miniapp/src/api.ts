@@ -1,3 +1,5 @@
+import { DEMO_BOOKS, DEMO_REFERRALS, isDemo } from "./demo";
+
 const fromEnv = import.meta.env.VITE_API_URL;
 const API = fromEnv === undefined ? "http://localhost:8000" : fromEnv;
 
@@ -57,6 +59,7 @@ export type CharacterLook = {
   title_ru: string;
   status: LookStatus;
   image_url?: string | null;
+  updated_at?: string | null;
 };
 
 export type Character = {
@@ -84,6 +87,26 @@ export type Me = {
   referral_code: string;
   referral_link?: string | null;
   payments_enabled: boolean;
+  locale?: string;
+  support_username?: string | null;
+};
+
+export type BookCard = {
+  id: string;
+  title: string;
+  cover_url?: string | null;
+  created_at: string;
+};
+
+export type Invitee = {
+  first_name: string;
+  photo_url?: string | null;
+  paid: boolean;
+};
+
+export type Referrals = {
+  count: number;
+  invited: Invitee[];
 };
 
 export async function fetchMe(initData: string): Promise<Me> {
@@ -94,6 +117,16 @@ export async function fetchMe(initData: string): Promise<Me> {
 }
 
 export async function createCharacter(form: FormData): Promise<Character> {
+  if (isDemo()) {
+    const age = Number(form.get("child_age"));
+    return {
+      id: "demo-hero",
+      name: String(form.get("child_name") || "Герой"),
+      age: Number.isFinite(age) && age > 0 ? age : null,
+      photo_url: "",
+      looks: [],
+    };
+  }
   const r = await fetch(`${API}/api/characters`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
@@ -133,6 +166,7 @@ export async function fetchStyles(): Promise<Style[]> {
 }
 
 export async function createOrder(form: FormData): Promise<{ id: string; status: OrderStatus }> {
+  if (isDemo()) return { id: "demo-order", status: "done" };
   const r = await fetch(`${API}/api/orders`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
@@ -142,8 +176,48 @@ export async function createOrder(form: FormData): Promise<{ id: string; status:
 }
 
 export async function getOrder(id: string, initData: string): Promise<Order> {
+  if (isDemo()) return { id, status: "done", progress_percent: 100, page_count: 8 };
   const q = new URLSearchParams({ init_data: initData });
   const r = await fetch(`${API}/api/orders/${id}?${q}`);
   if (!r.ok) throw new Error("order_status");
   return r.json();
+}
+
+export async function fetchBooks(initData: string): Promise<BookCard[]> {
+  if (isDemo()) return DEMO_BOOKS;
+  const q = new URLSearchParams({ init_data: initData });
+  const r = await fetch(`${API}/api/books?${q}`);
+  if (!r.ok) throw new Error("books");
+  return r.json();
+}
+
+export async function sendBook(id: string, initData: string): Promise<void> {
+  if (isDemo()) return;
+  const form = new FormData();
+  form.append("init_data", initData);
+  const r = await fetch(`${API}/api/orders/${id}/send`, { method: "POST", body: form });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "send_failed");
+  }
+}
+
+export async function fetchReferrals(initData: string): Promise<Referrals> {
+  if (isDemo()) return DEMO_REFERRALS;
+  const q = new URLSearchParams({ init_data: initData });
+  const r = await fetch(`${API}/api/referrals?${q}`);
+  if (!r.ok) throw new Error("referrals");
+  return r.json();
+}
+
+export async function sendSuggestion(initData: string, text: string): Promise<void> {
+  if (isDemo()) return;
+  const form = new FormData();
+  form.append("init_data", initData);
+  form.append("text", text);
+  const r = await fetch(`${API}/api/feedback`, { method: "POST", body: form });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "feedback_failed");
+  }
 }

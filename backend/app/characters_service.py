@@ -17,6 +17,14 @@ def _clip(value: str | None, limit: int) -> str | None:
     return text[:limit] if text else None
 
 
+def normalize_locale(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    primary = value.strip().lower().replace("_", "-").split("-", 1)[0]
+    letters = "".join(ch for ch in primary if ch.isalpha())
+    return letters[:8] or None
+
+
 async def upsert_user(
     session: AsyncSession,
     telegram_user: dict,
@@ -29,6 +37,7 @@ async def upsert_user(
     last_name = _clip(telegram_user.get("last_name"), 128)
     username = _clip(telegram_user.get("username"), 64)
     photo_url = _clip(telegram_user.get("photo_url"), 512)
+    locale = normalize_locale(telegram_user.get("language_code") or telegram_user.get("languageCode"))
     if user is None:
         referred_by = await _referrer_id(session, referral_code, telegram_user_id)
         user = User(
@@ -37,6 +46,7 @@ async def upsert_user(
             last_name=last_name,
             username=username,
             photo_url=photo_url,
+            locale=locale or "ru",
             referral_code=await allocate_referral_code(session),
             referred_by_user_id=referred_by,
         )
@@ -47,6 +57,8 @@ async def upsert_user(
         user.username = username
         if photo_url:
             user.photo_url = photo_url
+        if locale:
+            user.locale = locale
         if not user.referral_code:
             user.referral_code = await allocate_referral_code(session)
     await session.commit()
@@ -134,14 +146,16 @@ async def delete_character(session: AsyncSession, character_id: uuid.UUID, teleg
 
 def character_to_out(character: Character) -> CharacterOut:
     titles = {style.id: style.title_ru for style in load_styles()}
+    ordered = sorted(character.looks, key=lambda look: look.updated_at, reverse=True)
     looks = [
         LookOut(
             style_id=look.style_id,
             title_ru=titles.get(look.style_id, look.style_id),
             status=look.status,
             image_url=public_url(look.image_key) if look.image_key else None,
+            updated_at=look.updated_at,
         )
-        for look in character.looks
+        for look in ordered
     ]
     return CharacterOut(
         id=character.id,
@@ -153,6 +167,7 @@ def character_to_out(character: Character) -> CharacterOut:
 
 
 def me_out(user: User, characters: list[Character]) -> MeOut:
+    support = get_settings().support_username.strip().lstrip("@")
     return MeOut(
         user=UserOut(
             telegram_user_id=user.telegram_user_id,
@@ -168,4 +183,6 @@ def me_out(user: User, characters: list[Character]) -> MeOut:
         referral_code=user.referral_code,
         referral_link=referral_link(user.referral_code),
         payments_enabled=get_settings().payments_enabled,
+        locale=user.locale or "ru",
+        support_username=support or None,
     )
