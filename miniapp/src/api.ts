@@ -100,8 +100,8 @@ export type BookCard = {
 
 export type Invitee = {
   first_name: string;
+  username?: string | null;
   photo_url?: string | null;
-  paid: boolean;
 };
 
 export type Referrals = {

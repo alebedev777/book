@@ -81,12 +81,17 @@ export function bindViewport(): () => void {
       document.documentElement.style.setProperty("--app-height", `${height}px`);
     }
   };
+  let baseline = 0;
   const shift = () => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const cover = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-    document.documentElement.style.setProperty("--keyboard-shift", `${cover}px`);
-    document.documentElement.classList.toggle("kb", cover > 80);
+    const active = document.activeElement;
+    const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+    if (!typing) baseline = cover;
+    const extra = typing ? Math.max(0, cover - baseline) : 0;
+    document.documentElement.style.setProperty("--keyboard-shift", `${extra}px`);
+    document.documentElement.classList.toggle("kb", extra > 80);
   };
   apply(true);
   shift();

@@ -102,8 +102,8 @@ class BookOut(BaseModel):
 
 class InviteeOut(BaseModel):
     first_name: str
+    username: str | None = None
     photo_url: str | None = None
-    paid: bool
 
 
 class ReferralsOut(BaseModel):

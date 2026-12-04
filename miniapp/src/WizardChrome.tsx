@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { Step } from "./wizard";
 import { tapHaptic } from "./telegram";
 
@@ -86,33 +87,47 @@ export function WizardDock({
 
   const showPrimary = !panel && (editing || showStepActions);
   const showBackButton = !panel && (editing || showBack);
+  const wantDock = showBackButton || showPrimary;
+  const face = useRef({ back: showBackButton, primary: showPrimary, editing, label });
+  if (wantDock) face.current = { back: showBackButton, primary: showPrimary, editing, label };
+  const view = face.current;
+  const [dockHeld, setDockHeld] = useState(wantDock);
+  if (wantDock && !dockHeld) setDockHeld(true);
+
+  useEffect(() => {
+    if (wantDock) return;
+    const timer = window.setTimeout(() => setDockHeld(false), 200);
+    return () => window.clearTimeout(timer);
+  }, [wantDock]);
 
   return (
     <>
-      <footer className={showBackButton || showPrimary ? "dock" : "dock off"}>
+      <footer className={wantDock ? "dock" : "dock off"}>
+        {dockHeld && (
           <div className="dock-actions">
-            {editing ? (
-              <button type="button" className="back" onClick={onCancel} disabled={loading}>
-                Отмена
+            <div className={view.editing || view.back ? "back-slot on" : "back-slot"}>
+              <button
+                type="button"
+                className="back"
+                tabIndex={view.editing || view.back ? 0 : -1}
+                disabled={view.editing && loading}
+                onClick={view.editing ? onCancel : onBack}
+              >
+                {view.editing ? "Отмена" : "Назад"}
               </button>
-            ) : (
-              showBack && (
-                <button type="button" className="back" onClick={onBack}>
-                  Назад
-                </button>
-              )
-            )}
-            {showPrimary && (
+            </div>
+            {view.primary && (
               <button
                 type="button"
                 className="primary"
                 disabled={editing ? !canSave || loading : !canAdvance || loading}
                 onClick={editing ? onSave : onNext}
               >
-                {label}
+                {view.label}
               </button>
             )}
           </div>
+        )}
       </footer>
       <nav className="menu-bar" aria-label="Меню">
         <button

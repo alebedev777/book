@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
-import {
-  fetchBooks,
-  fetchReferrals,
-  sendBook,
-  sendSuggestion,
-  type BookCard,
-  type Me,
-  type Referrals,
-} from "./api";
+import { useState } from "react";
+import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { explain } from "./wizard";
 import { openTelegramLink } from "./telegram";
+
+function CopiedIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8 12.2 10.8 15 16 9.2" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -17,25 +18,18 @@ function formatDate(value: string): string {
   return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
 }
 
-export function BooksPanel({ initData }: { initData: string }) {
-  const [books, setBooks] = useState<BookCard[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function BooksPanel({
+  initData,
+  books,
+  loadError,
+}: {
+  initData: string;
+  books: BookCard[];
+  loadError: string | null;
+}) {
+  const [error, setError] = useState<string | null>(loadError);
   const [sending, setSending] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchBooks(initData)
-      .then((next) => {
-        if (!cancelled) setBooks(next);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(explain(reason));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initData]);
 
   async function deliver(book: BookCard) {
     if (!initData || sending) return;
@@ -52,14 +46,11 @@ export function BooksPanel({ initData }: { initData: string }) {
     }
   }
 
-  if (!books && !error) return <p className="quiet">Загружаем книги…</p>;
-  if (error && !books) return <p className="error">{error}</p>;
-
   return (
     <div className="panel">
-      {books && books.length === 0 && <p className="quiet">Пока нет готовых книг.</p>}
+      {books.length === 0 && <p className="quiet">Пока нет готовых книг.</p>}
       <div className="book-list">
-        {books?.map((book) => (
+        {books.map((book) => (
           <button key={book.id} type="button" className="book-row" onClick={() => void deliver(book)} disabled={sending === book.id}>
             {book.cover_url ? <img src={book.cover_url} alt="" /> : <span className="book-fallback" />}
             <span className="theme-text">
@@ -71,29 +62,13 @@ export function BooksPanel({ initData }: { initData: string }) {
           </button>
         ))}
       </div>
-      {error && books && <p className="error">{error}</p>}
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }
 
-export function ReferralsPanel({ initData, link }: { initData: string; link: string }) {
-  const [data, setData] = useState<Referrals | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function ReferralsPanel({ data, link }: { data: Referrals; link: string }) {
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchReferrals(initData)
-      .then((next) => {
-        if (!cancelled) setData(next);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(explain(reason));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initData]);
 
   async function copyLink() {
     if (!link) return;
@@ -111,13 +86,10 @@ export function ReferralsPanel({ initData, link }: { initData: string; link: str
     setCopied(true);
   }
 
-  if (!data && !error) return <p className="quiet">Загружаем приглашения…</p>;
-  if (!data) return <p className="error">{error}</p>;
-
   const invited = data.invited;
 
   return (
-    <div className="panel">
+    <div className="panel invite-panel">
       <div className="invite-hero">
         <strong>{data.count}</strong>
         <span>позвали</span>
@@ -133,17 +105,22 @@ export function ReferralsPanel({ initData, link }: { initData: string; link: str
           )}
         </div>
       )}
-      {invited.length === 0 && <p className="quiet">Пока никого не позвали.</p>}
+      {invited.length === 0 && <p className="quiet">Пока никого нет.</p>}
+      <div className="invite-scroll">
       <ul className="invite-list">
         {invited.map((person, index) => (
-          <li key={`${person.first_name}-${index}`}>
-            {person.photo_url ? <img src={person.photo_url} alt="" /> : <span>{person.first_name.slice(0, 1).toUpperCase()}</span>}
-            <strong>{person.first_name}</strong>
-            <em>{person.paid ? "Оплатил" : "Ещё не оплатил"}</em>
+          <li key={`${person.first_name}-${person.username ?? index}`}>
+            {person.photo_url ? <img src={person.photo_url} alt="" /> : <span className="invite-avatar">{person.first_name.slice(0, 1).toUpperCase()}</span>}
+            <span className="invite-name">
+              <strong>{person.first_name}</strong>
+              {person.username ? <em>@{person.username}</em> : null}
+            </span>
           </li>
         ))}
       </ul>
-      <button type="button" className="primary" onClick={() => void copyLink()} disabled={!link}>
+      </div>
+      <button type="button" className="primary copy-link" onClick={() => void copyLink()} disabled={!link}>
+        {copied ? <CopiedIcon /> : null}
         {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
       </button>
       {link ? <p className="link-line">{link}</p> : <p className="quiet">Ссылка появится, когда у бота будет имя.</p>}
@@ -151,30 +128,23 @@ export function ReferralsPanel({ initData, link }: { initData: string; link: str
   );
 }
 
-export function ProfilePanel({ initData, me }: { initData: string; me: Me | null }) {
+export function ProfilePanel({
+  initData,
+  me,
+  generated,
+}: {
+  initData: string;
+  me: Me | null;
+  generated: number;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [generated, setGenerated] = useState<number | null>(null);
   const support = me?.support_username?.replace(/^@/, "") || "";
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchBooks(initData)
-      .then((books) => {
-        if (!cancelled) setGenerated(books.length);
-      })
-      .catch(() => {
-        if (!cancelled) setGenerated(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [initData]);
 
   async function submit() {
     if (text.trim().length < 2 || sending) return;
@@ -202,7 +172,7 @@ export function ProfilePanel({ initData, me }: { initData: string; me: Me | null
         </div>
       </div>
       <div className="stat">
-        <strong>{generated ?? "—"}</strong>
+        <strong>{generated}</strong>
         <span>книг сгенерировано</span>
       </div>
       {me?.payments_enabled ? (

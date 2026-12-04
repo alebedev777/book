@@ -26,10 +26,30 @@ export const DEMO_BOOKS: BookCard[] = [
   { id: "demo-2", title: "Письмо дедушке", created_at: "2026-10-18T12:00:00Z" },
 ];
 
+const DEMO_INVITED = [
+  ["Маша", "masha"],
+  ["Илья", "ilya"],
+  ["Соня", "sonya"],
+  ["Пётр", "peter"],
+  ["Алина", "alina"],
+  ["Кирилл", "kirill"],
+  ["Даша", "dasha"],
+  ["Никита", "nikita"],
+  ["Лера", "lera"],
+  ["Артём", "artem"],
+  ["Оля", "olya"],
+  ["Глеб", "gleb"],
+  ["Вера", "vera"],
+  ["Марк", "mark"],
+  ["Катя", "kate"],
+  ["Тимур", "timur"],
+  ["Нина", "nina"],
+  ["Лев", "lev"],
+  ["Полина", "polina"],
+  ["Егор", "egor"],
+] as const;
+
 export const DEMO_REFERRALS: Referrals = {
-  count: 2,
-  invited: [
-    { first_name: "Маша", paid: true },
-    { first_name: "Илья", paid: false },
-  ],
+  count: DEMO_INVITED.length,
+  invited: DEMO_INVITED.map(([first_name, username]) => ({ first_name, username })),
 };

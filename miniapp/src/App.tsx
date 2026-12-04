@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, ViewTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createCharacter,
   createOrder,
   deleteCharacter,
+  fetchBooks,
   fetchDoors,
   fetchMe,
+  fetchReferrals,
   fetchStyles,
   getOrder,
   updateCharacter,
+  type BookCard,
   type Character,
   type Door,
   type Me,
   type Order,
+  type Referrals,
   type Style,
 } from "./api";
 import { Arrival } from "./Arrival";
-import { DEMO_ME, isDemo } from "./demo";
+import { DEMO_BOOKS, DEMO_ME, DEMO_REFERRALS, isDemo } from "./demo";
 import { FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { DeleteSheet } from "./DeleteSheet";
 import { BooksPanel, ProfilePanel, ReferralsPanel } from "./panels";
@@ -78,12 +82,15 @@ export function App() {
   const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [panelWait, setPanelWait] = useState<Panel | null>(null);
+  const [books, setBooks] = useState<BookCard[] | null>(null);
+  const [booksError, setBooksError] = useState<string | null>(null);
+  const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [keyboard, setKeyboard] = useState(false);
 
   const initData = useMemo(() => getInitData(), []);
   const telegramUser = useMemo(() => getTelegramUser(), []);
   const demo = useMemo(() => isDemo(), []);
-  const [, startNav] = useTransition();
   const goNextRef = useRef<() => void>(() => {});
   const editingRef = useRef(false);
 
@@ -92,11 +99,29 @@ export function App() {
     const unbindViewport = bindViewport();
     if (demo) {
       setMe(DEMO_ME);
+      setBooks(DEMO_BOOKS);
+      setReferrals(DEMO_REFERRALS);
       setProfileReady(true);
       return () => unbindViewport();
     }
-    const started = performance.now();
     let cancelled = false;
+    fetchBooks(initData)
+      .then((next) => {
+        if (!cancelled) setBooks(next);
+      })
+      .catch((reason) => {
+        if (cancelled) return;
+        setBooks([]);
+        setBooksError(explain(reason));
+      });
+    fetchReferrals(initData)
+      .then((next) => {
+        if (!cancelled) setReferrals(next);
+      })
+      .catch(() => {
+        if (!cancelled) setReferrals({ count: 0, invited: [] });
+      });
+    const started = performance.now();
     let timer = 0;
     const reveal = () => {
       const wait = Math.max(0, 2200 - (performance.now() - started));
@@ -472,7 +497,7 @@ export function App() {
       return;
     }
     const index = FLOW.indexOf(step);
-    if (index > 0) startNav(() => setStep(FLOW[index - 1]));
+    if (index > 0) setStep(FLOW[index - 1]);
     setError(null);
   }
 
@@ -502,7 +527,7 @@ export function App() {
           ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
           : current,
       );
-      startNav(() => setStep("wait"));
+      setStep("wait");
       setOrder({
         id: created.id,
         status: created.status,
@@ -555,7 +580,7 @@ export function App() {
       });
       chooseDraft(created);
       setConsent(false);
-      startNav(() => setStep("door"));
+      setStep("door");
     } catch (e) {
       setError(explain(e));
     } finally {
@@ -573,7 +598,7 @@ export function App() {
       return;
     }
     const index = FLOW.indexOf(step);
-    if (index >= 0 && canAdvance) startNav(() => setStep(FLOW[index + 1]));
+    if (index >= 0 && canAdvance) setStep(FLOW[index + 1]);
   }
 
   goNextRef.current = goNext;
@@ -594,7 +619,7 @@ export function App() {
     setCreating(false);
     setPhoto(null);
     setConsent(false);
-    startNav(() => setStep("hero"));
+    setStep("hero");
     setError(null);
     if (initData) {
       fetchMe(initData)
@@ -630,14 +655,38 @@ export function App() {
         };
   const stepNumber = !panel && step !== "wait" && FLOW.indexOf(step) >= 0 ? FLOW.indexOf(step) + 1 : null;
 
+  function screenReady(next: Panel) {
+    if (next === "referrals") return referrals !== null;
+    return books !== null;
+  }
+
   function openPanel(next: Panel) {
-    startNav(() => setPanel((current) => (current === next ? null : next)));
+    if (panel === next) {
+      setPanelWait(null);
+      setPanel(null);
+      return;
+    }
+    if (screenReady(next)) {
+      setPanelWait(null);
+      setPanel(next);
+      return;
+    }
+    setPanelWait(next);
   }
 
   function openFlow() {
+    setPanelWait(null);
     if (panel === null) return;
-    startNav(() => setPanel(null));
+    setPanel(null);
   }
+
+  useEffect(() => {
+    if (!panelWait) return;
+    const ready = panelWait === "referrals" ? referrals !== null : books !== null;
+    if (!ready) return;
+    setPanel(panelWait);
+    setPanelWait(null);
+  }, [panelWait, books, referrals]);
   const clientName = me?.user.first_name || telegramUser?.first_name || "Вы";
   const clientPhoto = me?.user.photo_url || telegramUser?.photo_url || null;
 
@@ -653,12 +702,13 @@ export function App() {
     <div className={keyboard ? "app keyboard" : "app"}>
       <WizardHeader title={copy.title} lede={copy.lede} stepNumber={stepNumber} stepCount={FLOW.length} />
 
-      <main className="stage">
-        <ViewTransition key={panel ?? `step-${step}`} default="none" enter="pane" exit="pane">
+      <main className={panelWait ? "stage waiting" : "stage"}>
         <div className="step-pane">
-        {panel === "books" && <BooksPanel initData={initData} />}
-        {panel === "referrals" && <ReferralsPanel initData={initData} link={me?.referral_link || ""} />}
-        {panel === "profile" && <ProfilePanel initData={initData} me={me} />}
+        {panel === "books" && books && <BooksPanel initData={initData} books={books} loadError={booksError} />}
+        {panel === "referrals" && referrals && (
+          <ReferralsPanel data={referrals} link={me?.referral_link || ""} />
+        )}
+        {panel === "profile" && books && <ProfilePanel initData={initData} me={me} generated={books.length} />}
 
         {panel === null && step === "door" && <DoorStep doors={doors} doorId={doorId} onChoose={chooseDoor} />}
 
@@ -763,7 +813,6 @@ export function App() {
           />
         )}
         </div>
-        </ViewTransition>
       </main>
 
       {error && <p className="error banner">{error}</p>}

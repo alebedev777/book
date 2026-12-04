@@ -14,13 +14,15 @@ logger = logging.getLogger(__name__)
 
 async def referrals_out(session: AsyncSession, telegram_user_id: int) -> ReferralsOut:
     result = await session.execute(
-        select(User).where(User.referred_by_user_id == telegram_user_id).order_by(User.created_at)
+        select(User)
+        .where(User.referred_by_user_id == telegram_user_id, User.books_purchased > 0)
+        .order_by(User.created_at)
     )
     invited = [
         InviteeOut(
             first_name=user.first_name or "Без имени",
+            username=user.username,
             photo_url=user.photo_url,
-            paid=user.books_purchased > 0,
         )
         for user in result.scalars()
     ]
