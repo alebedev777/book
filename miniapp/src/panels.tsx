@@ -89,35 +89,28 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
   const invited = data.invited;
 
   return (
-    <div className="panel invite-panel">
+    <div className={invited.length === 0 ? "panel invite-panel empty" : "panel invite-panel"}>
       <div className="invite-hero">
         <strong>{data.count}</strong>
         <span>позвали</span>
       </div>
-      {invited.length > 0 && (
-        <div className="invite-faces" aria-hidden="true">
-          {invited.slice(0, 8).map((person, index) =>
-            person.photo_url ? (
-              <img key={`${person.first_name}-${index}`} src={person.photo_url} alt="" />
-            ) : (
-              <span key={`${person.first_name}-${index}`}>{person.first_name.slice(0, 1).toUpperCase()}</span>
-            ),
-          )}
-        </div>
-      )}
-      {invited.length === 0 && <p className="quiet">Пока никого нет.</p>}
       <div className="invite-scroll">
-      <ul className="invite-list">
-        {invited.map((person, index) => (
-          <li key={`${person.first_name}-${person.username ?? index}`}>
-            {person.photo_url ? <img src={person.photo_url} alt="" /> : <span className="invite-avatar">{person.first_name.slice(0, 1).toUpperCase()}</span>}
-            <span className="invite-name">
-              <strong>{person.first_name}</strong>
-              {person.username ? <em>@{person.username}</em> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
+        {invited.length === 0 && <p className="quiet">Пока тут никого нет.</p>}
+        <ul className="invite-list">
+          {invited.map((person, index) => (
+            <li key={`${person.first_name}-${person.username ?? index}`}>
+              {person.photo_url ? (
+                <img src={person.photo_url} alt="" />
+              ) : (
+                <span className="invite-avatar">{person.first_name.slice(0, 1).toUpperCase()}</span>
+              )}
+              <span className="invite-name">
+                <strong>{person.first_name}</strong>
+                {person.username ? <em>@{person.username}</em> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
       <button type="button" className="primary copy-link" onClick={() => void copyLink()} disabled={!link}>
         {copied ? <CopiedIcon /> : null}
@@ -181,11 +174,15 @@ export function ProfilePanel({
           <span>на балансе</span>
         </div>
       ) : null}
-      {support ? (
-        <button type="button" className="primary" onClick={() => openTelegramLink(`https://t.me/${support}`)}>
-          Поддержка
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="primary"
+        onClick={() => {
+          if (support) openTelegramLink(`https://t.me/${support}`);
+        }}
+      >
+        Поддержка
+      </button>
       <div className={open ? "suggest-switch open" : "suggest-switch"}>
         <div className="suggest-button">
           <button type="button" className="ghost" tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>

@@ -188,8 +188,9 @@ export function App() {
       const stage = node.closest(".stage");
       if (!(stage instanceof HTMLElement)) return;
       const viewport = window.visualViewport;
-      const limit = (viewport?.height ?? window.innerHeight) - 24;
-      const overflow = node.getBoundingClientRect().bottom - limit;
+      const limit = (viewport?.height ?? window.innerHeight) - 16;
+      const block = node.closest(".suggest") ?? node;
+      const overflow = block.getBoundingClientRect().bottom - limit;
       if (overflow <= 0) return;
       const reduce = document.documentElement.dataset.motion === "off";
       stage.scrollTo({
