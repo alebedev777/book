@@ -9,8 +9,16 @@ function cleanAge(raw: string): string {
 
 function pinStage(event: FocusEvent<HTMLInputElement>) {
   const stage = event.currentTarget.closest(".stage");
-  if (stage instanceof HTMLElement) stage.scrollTop = 0;
-  window.scrollTo(0, 0);
+  const reset = () => {
+    if (stage instanceof HTMLElement) stage.scrollTop = 0;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
+  reset();
+  window.requestAnimationFrame(reset);
+  window.setTimeout(reset, 60);
+  window.setTimeout(reset, 280);
 }
 
 export function HeroChildForm({
@@ -41,6 +49,10 @@ export function HeroChildForm({
         enterKeyHint="next"
         autoComplete="off"
         maxLength={80}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+        }}
         onFocus={pinStage}
         onChange={(event) => onName(event.target.value)}
       />
@@ -58,6 +70,10 @@ export function HeroChildForm({
           placeholder="6"
           value={age}
           maxLength={2}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+          }}
           onFocus={pinStage}
           onChange={(event) => onAge(cleanAge(event.target.value))}
         />

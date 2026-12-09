@@ -22,6 +22,9 @@
 html,
 body,
 #root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
   height: 100%;
   overflow: hidden;
 }
@@ -61,7 +64,6 @@ img {
   padding-bottom: calc(148px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
-  transform: translateY(var(--viewport-offset, 0px));
 }
 
 .top {

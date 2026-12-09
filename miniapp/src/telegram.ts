@@ -85,7 +85,7 @@ function stableHeight(): number {
   return Math.round(window.innerHeight);
 }
 
-function layoutSize(typing: boolean): { height: number; offsetTop: number } {
+function layoutHeight(typing: boolean): number {
   const tg = window.Telegram?.WebApp;
   const stable = stableHeight();
   const viewport = window.visualViewport;
@@ -96,16 +96,15 @@ function layoutSize(typing: boolean): { height: number; offsetTop: number } {
       ? Math.round(tg.viewportHeight)
       : 0;
 
-  let height = stable;
+  // iOS pans the visual viewport to the focused field (offsetTop > 0).
+  // Following that pan, or shrinking the app while it happens, opens a gap.
+  if (vvOffset > 8) return stable;
+
   if (typing) {
     const shrunk = [vvHeight, tgHeight].filter((value) => value >= 80 && value < stable - 24);
-    if (shrunk.length > 0) height = Math.min(...shrunk);
-    else if (vvHeight >= 80) height = vvHeight;
-  } else if (vvHeight >= 80) {
-    height = Math.max(vvHeight, stable);
+    if (shrunk.length > 0) return Math.min(...shrunk);
   }
-
-  return { height, offsetTop: typing ? vvOffset : 0 };
+  return stable;
 }
 
 function setKeyboard(open: boolean): void {
@@ -113,14 +112,20 @@ function setKeyboard(open: boolean): void {
   else document.documentElement.removeAttribute("data-keyboard");
 }
 
+function pinPage(): void {
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+}
+
 function applyLayout(): void {
+  pinPage();
   const typing = typingNow();
-  const { height, offsetTop } = layoutSize(typing);
+  const height = layoutHeight(typing);
   const root = document.documentElement;
   if (height >= 80) {
     root.style.setProperty("--app-height", `${height}px`);
   }
-  root.style.setProperty("--viewport-offset", `${offsetTop}px`);
   setKeyboard(typing);
 }
 
