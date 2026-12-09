@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Step } from "./wizard";
 import { tapHaptic } from "./telegram";
 
-export type Panel = "books" | "referrals" | "profile";
+export type Panel = "books" | "referrals" | "profile" | "suggest";
 
 export function WizardHeader({
   title,
@@ -154,7 +154,7 @@ export function WizardDock({
         </button>
         <button
           type="button"
-          className={panel === "profile" ? "on" : ""}
+          className={panel === "profile" || panel === "suggest" ? "on" : ""}
           aria-label="Профиль"
           onClick={() => openMenu("profile", onOpenPanel)}
         >

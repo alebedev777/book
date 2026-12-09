@@ -22,7 +22,7 @@ import { Arrival } from "./Arrival";
 import { DEMO_BOOKS, DEMO_ME, DEMO_REFERRALS, isDemo } from "./demo";
 import { FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { DeleteSheet } from "./DeleteSheet";
-import { BooksPanel, ProfilePanel, ReferralsPanel } from "./panels";
+import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
 import { stylePreview } from "./previews";
 import { ClassStep } from "./steps/ClassStep";
 import { ConfirmStep } from "./steps/ConfirmStep";
@@ -595,6 +595,7 @@ export function App() {
     books: { title: "Мои книги", lede: "Нажмите книгу — PDF придёт в чат." },
     referrals: { title: "Приглашения", lede: "Кого вы позвали, и ссылка, которой можно делиться." },
     profile: { title: "Профиль", lede: "Книги, поддержка и ваши идеи." },
+    suggest: { title: "Предложение", lede: "Напишите, что улучшить в приложении." },
   } as const;
   const copy = panel
     ? panelCopy[panel]
@@ -670,7 +671,12 @@ export function App() {
         {panel === "referrals" && referrals && (
           <ReferralsPanel data={referrals} link={me?.referral_link || ""} />
         )}
-        {panel === "profile" && books && <ProfilePanel initData={initData} me={me} generated={books.length} />}
+        {panel === "profile" && books && (
+          <ProfilePanel me={me} generated={books.length} onSuggest={() => setPanel("suggest")} />
+        )}
+        {panel === "suggest" && (
+          <SuggestPanel initData={initData} onBack={() => setPanel("profile")} />
+        )}
 
         {panel === null && step === "door" && <DoorStep doors={doors} doorId={doorId} onChoose={chooseDoor} />}
 

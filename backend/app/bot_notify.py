@@ -54,6 +54,27 @@ def send_text_sync(
         response.raise_for_status()
 
 
+async def send_audio(
+    *,
+    telegram_user_id: int,
+    audio_bytes: bytes,
+    filename: str,
+    mime: str,
+    caption: str | None = None,
+) -> None:
+    settings = get_settings()
+    if not settings.bot_token:
+        return
+    base = f"https://api.telegram.org/bot{settings.bot_token}"
+    data: dict[str, str] = {"chat_id": str(telegram_user_id)}
+    if caption:
+        data["caption"] = caption
+    files = {"audio": (filename, audio_bytes, mime or "application/octet-stream")}
+    async with httpx.AsyncClient(timeout=120) as client:
+        response = await client.post(f"{base}/sendAudio", data=data, files=files)
+        response.raise_for_status()
+
+
 async def send_text(
     *,
     telegram_user_id: int,

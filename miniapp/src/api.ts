@@ -210,11 +210,15 @@ export async function fetchReferrals(initData: string): Promise<Referrals> {
   return r.json();
 }
 
-export async function sendSuggestion(initData: string, text: string): Promise<void> {
+export async function sendSuggestion(initData: string, text: string, voice?: Blob | null): Promise<void> {
   if (isDemo()) return;
   const form = new FormData();
   form.append("init_data", initData);
   form.append("text", text);
+  if (voice && voice.size > 0) {
+    const ext = voice.type.includes("mp4") ? "m4a" : voice.type.includes("ogg") ? "ogg" : "webm";
+    form.append("voice", voice, `suggestion.${ext}`);
+  }
   const r = await fetch(`${API}/api/feedback`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));

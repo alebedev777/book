@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { explain } from "./wizard";
-import { openTelegramLink } from "./telegram";
+import { openTelegramLink, tapHaptic } from "./telegram";
+import { useVoiceNote } from "./useVoiceNote";
 
 function CopiedIcon() {
   return (
@@ -122,63 +123,17 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
 }
 
 export function ProfilePanel({
-  initData,
   me,
   generated,
+  onSuggest,
 }: {
-  initData: string;
   me: Me | null;
   generated: number;
+  onSuggest: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [focusHold, setFocusHold] = useState(false);
-  const [text, setText] = useState("");
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const support = me?.support_username?.replace(/^@/, "") || "";
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
-
-  const closeSuggest = useCallback(() => {
-    setOpen(false);
-    window.setTimeout(() => fieldRef.current?.blur(), 0);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setFocusHold(true);
-      return;
-    }
-    const timer = window.setTimeout(() => setFocusHold(false), 460);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (focusHold) {
-      root.dataset.focus = "suggest";
-      return;
-    }
-    delete root.dataset.focus;
-  }, [focusHold]);
-
-  async function submit() {
-    if (text.trim().length < 2 || sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      await sendSuggestion(initData, text.trim());
-      setSent(true);
-      setText("");
-      closeSuggest();
-    } catch (reason) {
-      setError(explain(reason));
-    } finally {
-      setSending(false);
-    }
-  }
 
   return (
     <div className="panel">
@@ -208,55 +163,110 @@ export function ProfilePanel({
       >
         Поддержка
       </button>
-      <div className={open ? "suggest-switch open" : "suggest-switch"}>
-        <div className="suggest-button">
-          <div className="suggest-clip">
-            <button
-              type="button"
-              className="ghost"
-              tabIndex={open ? -1 : 0}
-              onClick={() => {
-                setOpen(true);
-                window.requestAnimationFrame(() => fieldRef.current?.focus({ preventScroll: true }));
-              }}
-            >
-              Написать предложение
-            </button>
-          </div>
-        </div>
-        <div className="suggest">
-          <div className="suggest-body">
-            <label className="field-label" htmlFor="suggestion">
-              Предложение
-            </label>
-            <textarea
-              ref={fieldRef}
-              id="suggestion"
-              value={text}
-              maxLength={1000}
-              placeholder="Что улучшить"
-              onChange={(event) => setText(event.target.value)}
-            />
-            <div className="suggest-actions">
-              <button
-                type="button"
-                className="back"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  closeSuggest();
-                }}
-              >
-                Закрыть
-              </button>
-              <button type="button" className="primary" disabled={text.trim().length < 2 || sending} onClick={() => void submit()}>
-                {sending ? "Отправляем…" : "Отправить"}
+      <button type="button" className="ghost" onClick={onSuggest}>
+        Написать предложение
+      </button>
+    </div>
+  );
+}
+
+export function SuggestPanel({
+  initData,
+  onBack,
+}: {
+  initData: string;
+  onBack: () => void;
+}) {
+  const [text, setText] = useState("");
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const voice = useVoiceNote();
+  const canSend = (text.trim().length >= 2 || voice.blob) && !voice.recording;
+
+  useEffect(() => {
+    fieldRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  async function submit() {
+    if (!canSend || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await sendSuggestion(initData, text.trim(), voice.blob);
+      setSent(true);
+      setText("");
+      voice.clear();
+    } catch (reason) {
+      setError(explain(reason));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="panel suggest-page">
+      <textarea
+        ref={fieldRef}
+        id="suggestion"
+        className="suggest-field"
+        aria-label="Предложение"
+        value={text}
+        maxLength={1000}
+        placeholder="Что улучшить — или запишите голосовое ниже"
+        onChange={(event) => setText(event.target.value)}
+      />
+      {voice.supported ? (
+        <div className="voice-note">
+          {voice.blob && voice.previewUrl ? (
+            <div className="voice-preview">
+              <audio className="voice-player" controls preload="metadata" src={voice.previewUrl} />
+              <button type="button" className="ghost voice-clear" onClick={voice.clear}>
+                Удалить
               </button>
             </div>
-          </div>
+          ) : (
+            <button
+              type="button"
+              className={voice.recording ? "voice-mic recording" : "voice-mic"}
+              onClick={() => {
+                tapHaptic();
+                void voice.toggle();
+              }}
+            >
+              <MicIcon />
+              <span>{voice.recording ? `Стоп · ${voice.formatSeconds(voice.seconds)}` : "Записать голосовое"}</span>
+            </button>
+          )}
         </div>
+      ) : null}
+      <div className="suggest-actions">
+        <button type="button" className="back" onClick={onBack}>
+          Назад
+        </button>
+        <button type="button" className="primary" disabled={!canSend || sending} onClick={() => void submit()}>
+          {sending ? "Отправляем…" : "Отправить"}
+        </button>
       </div>
-      {sent && !open ? <p className="quiet">Спасибо, мы прочитали.</p> : null}
+      {sent ? <p className="quiet">Спасибо, мы прочитали.</p> : null}
+      {voice.error ? <p className="error">{voice.error}</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 14.5a3 3 0 0 0 3-3V7a3 3 0 1 0-6 0v4.5a3 3 0 0 0 3 3Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M12 17.5v3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
   );
 }
