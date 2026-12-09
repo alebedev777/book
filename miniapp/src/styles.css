@@ -10,7 +10,8 @@
   --accent-soft: rgba(196, 101, 58, 0.16);
   --shadow: 0 16px 40px rgba(72, 38, 12, 0.12);
   --focus-move: 240ms ease;
-  --suggest-move: 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  --suggest-move: 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  --suggest-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-family: Manrope, "Segoe UI", sans-serif;
   line-height: 1.4;
   color: var(--ink);
@@ -1663,17 +1664,26 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   gap: 8px;
   min-height: 0;
   overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 340ms var(--suggest-ease),
+    transform 420ms var(--suggest-ease);
 }
 
 .suggest-switch .suggest-button,
 .suggest-switch .suggest {
   display: grid;
   overflow: hidden;
-  transition: grid-template-rows var(--suggest-move);
+  transition: grid-template-rows var(--suggest-move) var(--suggest-ease);
 }
 
 .suggest-switch .suggest-button {
   grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--suggest-move) var(--suggest-ease),
+    opacity 260ms ease;
 }
 
 .suggest-clip {
@@ -1693,19 +1703,19 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   pointer-events: none;
 }
 
-.suggest-switch:not(.open) .suggest {
-  grid-template-rows: 0fr;
-  pointer-events: none;
+.suggest-switch:not(.open) .suggest-button {
+  transition-delay: 160ms;
 }
 
 .suggest-switch:not(.open) .suggest-body {
-  opacity: 0;
-  transform: translateY(8px);
+  transition-delay: 0ms;
 }
 
 .suggest-switch.open .suggest-button {
   grid-template-rows: 0fr;
+  opacity: 0;
   pointer-events: none;
+  transition-delay: 0ms;
 }
 
 .suggest-switch.open .suggest {
@@ -1714,19 +1724,9 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
 }
 
 .suggest-switch.open .suggest-body {
-  animation: suggest-reveal var(--suggest-move) cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes suggest-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  opacity: 1;
+  transform: none;
+  transition-delay: 80ms;
 }
 
 .suggest textarea {

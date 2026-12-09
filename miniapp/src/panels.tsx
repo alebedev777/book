@@ -131,6 +131,7 @@ export function ProfilePanel({
   generated: number;
 }) {
   const [open, setOpen] = useState(false);
+  const [focusHold, setFocusHold] = useState(false);
   const [text, setText] = useState("");
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
@@ -146,16 +147,22 @@ export function ProfilePanel({
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (!open) {
-      delete root.dataset.focus;
+    if (open) {
+      setFocusHold(true);
       return;
     }
-    root.dataset.focus = "suggest";
-    return () => {
-      delete root.dataset.focus;
-    };
+    const timer = window.setTimeout(() => setFocusHold(false), 460);
+    return () => window.clearTimeout(timer);
   }, [open]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (focusHold) {
+      root.dataset.focus = "suggest";
+      return;
+    }
+    delete root.dataset.focus;
+  }, [focusHold]);
 
   async function submit() {
     if (text.trim().length < 2 || sending) return;
