@@ -127,7 +127,10 @@ export function bindViewport(): () => void {
   };
   const onFocusOut = () => {
     window.clearTimeout(revealTimer);
-    revealTimer = window.setTimeout(() => apply(true), 420);
+    revealTimer = window.setTimeout(() => {
+      if (typingNow()) return;
+      apply(true);
+    }, 420);
   };
   apply(true);
   window.visualViewport?.addEventListener("resize", onViewport);

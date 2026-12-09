@@ -1456,11 +1456,7 @@ textarea:focus,
 html[data-focus="child"] .top,
 html[data-focus="fields"] .top,
 html[data-focus="suggest"] .top {
-  position: absolute;
-  inset-inline: 0;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 html[data-focus="child"] .menu-bar,
@@ -1474,6 +1470,7 @@ html[data-focus="child"] .stage,
 html[data-focus="fields"] .stage,
 html[data-focus="suggest"] .stage {
   padding-top: var(--focus-top);
+  overflow: hidden;
 }
 
 html[data-focus="suggest"] .dock,

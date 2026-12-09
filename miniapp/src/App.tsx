@@ -68,24 +68,16 @@ function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
   return "";
 }
 
-function resetStageScroll(): void {
-  const stage = document.querySelector(".stage");
-  if (stage instanceof HTMLElement) stage.scrollTop = 0;
-}
-
 function setFocusMode(node: HTMLElement | null): void {
   const root = document.documentElement;
   if (!node?.isConnected) {
     if (!root.dataset.focus) return;
     delete root.dataset.focus;
-    resetStageScroll();
     return;
   }
   const kind = focusKind(fieldBlock(node));
   if (!kind) return;
-  if (root.dataset.focus === kind) return;
   root.dataset.focus = kind;
-  resetStageScroll();
 }
 
 export function App() {
@@ -225,10 +217,13 @@ export function App() {
     const onFocusOut = (event: FocusEvent) => {
       if (isTextField(event.relatedTarget)) return;
       window.clearTimeout(timer);
+      const target = event.target;
       timer = window.setTimeout(() => {
-        if (isTextField(document.activeElement)) return;
+        const active = document.activeElement;
+        if (isTextField(active)) return;
+        if (target instanceof HTMLElement && active === target) return;
         setFocusMode(null);
-      }, 80);
+      }, 180);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
@@ -237,7 +232,7 @@ export function App() {
       if (target.classList.contains("name-input")) {
         event.preventDefault();
         const scope = target.closest(".child") ?? document;
-        scope.querySelector<HTMLInputElement>(".age-input")?.focus();
+        scope.querySelector<HTMLInputElement>(".age-input")?.focus({ preventScroll: true });
         return;
       }
       if (target.classList.contains("age-input") && !editingRef.current) {
