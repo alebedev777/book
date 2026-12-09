@@ -1459,6 +1459,11 @@ html[data-focus="suggest"] .top {
   display: none;
 }
 
+html[data-focus="child"] .app,
+html[data-focus="fields"] .app {
+  padding-top: calc(var(--chrome-top, 56px) + 8px);
+}
+
 html[data-focus="child"] .menu-bar,
 html[data-focus="fields"] .menu-bar,
 html[data-focus="suggest"] .menu-bar {
@@ -1467,7 +1472,15 @@ html[data-focus="suggest"] .menu-bar {
 }
 
 html[data-focus="child"] .stage,
-html[data-focus="fields"] .stage,
+html[data-focus="fields"] .stage {
+  overflow: hidden;
+}
+
+html[data-focus="child"] .stage input,
+html[data-focus="fields"] .stage input {
+  scroll-margin: 0;
+}
+
 html[data-focus="suggest"] .stage {
   padding-top: var(--focus-top);
   overflow: hidden;
@@ -1679,26 +1692,25 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   gap: 8px;
   min-height: 0;
   overflow: hidden;
-  opacity: 1;
-  transition: opacity var(--suggest-move);
-}
-
-.suggest-switch:not(.open) .suggest-body {
   opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity var(--suggest-move),
+    transform var(--suggest-move);
 }
 
-.suggest-switch .suggest-button,
-.suggest-switch .suggest {
-  display: grid;
-  overflow: hidden;
-  transition:
-    grid-template-rows var(--suggest-move),
-    opacity var(--suggest-move);
+.suggest-switch.open .suggest-body {
+  opacity: 1;
+  transform: none;
 }
 
 .suggest-switch .suggest-button {
-  grid-template-rows: 1fr;
+  max-height: 64px;
   opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height var(--suggest-move),
+    opacity calc(var(--suggest-move) * 0.8) ease;
 }
 
 .suggest-clip {
@@ -1714,12 +1726,15 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
 }
 
 .suggest-switch .suggest {
+  display: grid;
   grid-template-rows: 0fr;
+  overflow: hidden;
   pointer-events: none;
+  transition: grid-template-rows var(--suggest-move);
 }
 
 .suggest-switch.open .suggest-button {
-  grid-template-rows: 0fr;
+  max-height: 0;
   opacity: 0;
   pointer-events: none;
 }
