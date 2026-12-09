@@ -60,6 +60,8 @@ img {
   padding-bottom: calc(148px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
+  transform: translateY(calc(var(--keyboard-lift, 0px) * -1));
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .top {
@@ -1700,6 +1702,7 @@ html[data-keyboard="open"] .menu-bar {
 
 .suggest textarea {
   min-height: 96px;
+  scroll-margin-bottom: 76px;
 }
 
 .suggest-actions {
@@ -1887,6 +1890,7 @@ a.primary {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app,
   .step-meta,
   .dock,
   .back-slot,
@@ -1903,6 +1907,7 @@ a.primary {
   }
 }
 
+html[data-motion="off"] .app,
 html[data-motion="off"] .step-meta,
 html[data-motion="off"] .dock,
 html[data-motion="off"] .back-slot,

@@ -48,6 +48,75 @@ import {
 } from "./wizard";
 import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
+const FIELD_BLOCK = ".suggest, .child, .story-voice, .own-line";
+const LIFT_GAP = 20;
+const KEYBOARD_MIN = 48;
+
+function isTextField(node: EventTarget | null): node is HTMLElement {
+  if (node instanceof HTMLTextAreaElement) return true;
+  if (!(node instanceof HTMLInputElement)) return false;
+  return node.type !== "checkbox" && node.type !== "file" && node.type !== "radio";
+}
+
+function fieldBlock(node: HTMLElement): HTMLElement {
+  const block = node.closest(FIELD_BLOCK);
+  return block instanceof HTMLElement ? block : node;
+}
+
+function appliedLift(app: HTMLElement): number {
+  const transform = getComputedStyle(app).transform;
+  if (!transform || transform === "none") return 0;
+  const match = transform.match(/^matrix(3d)?\(([^)]+)\)$/);
+  if (!match) return 0;
+  const parts = match[2].split(",").map((part) => Number.parseFloat(part.trim()));
+  const shift = match[1] ? parts[13] : parts[5];
+  return shift < 0 ? -shift : 0;
+}
+
+function keyboardInset(): number {
+  const viewport = window.visualViewport;
+  const layout = window.innerHeight;
+  const fromViewport =
+    viewport && viewport.height >= 80 ? Math.max(0, layout - viewport.height - viewport.offsetTop) : 0;
+  const full =
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-height")) || layout;
+  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
+  const fromTelegram = telegram > 80 && full - telegram > KEYBOARD_MIN ? full - telegram : 0;
+  return Math.max(fromViewport, fromTelegram);
+}
+
+function visibleBottom(): number {
+  const viewport = window.visualViewport;
+  const layout = window.innerHeight;
+  if (!viewport || viewport.height < 80) return layout;
+  const rootTop = document.documentElement.getBoundingClientRect().top;
+  const visualOrigin = viewport.offsetTop > 1 && rootTop < -viewport.offsetTop * 0.5;
+  let bottom = visualOrigin ? viewport.height : viewport.offsetTop + viewport.height;
+  const full =
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-height")) || layout;
+  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
+  if (telegram > 80 && full - telegram > KEYBOARD_MIN) {
+    const telegramBottom = visualOrigin ? telegram - viewport.offsetTop : telegram;
+    if (telegramBottom > 80) bottom = Math.min(bottom, telegramBottom);
+  }
+  return bottom;
+}
+
+function placeField(node: HTMLElement | null): void {
+  const app = document.querySelector(".app");
+  if (!(app instanceof HTMLElement)) return;
+  if (!node?.isConnected || keyboardInset() < KEYBOARD_MIN) {
+    document.documentElement.style.setProperty("--keyboard-lift", "0px");
+    return;
+  }
+  const rect = fieldBlock(node).getBoundingClientRect();
+  const applied = appliedLift(app);
+  let next = applied + rect.bottom + LIFT_GAP - visibleBottom();
+  if (!Number.isFinite(next) || next < 0) next = 0;
+  if (next > app.clientHeight) next = app.clientHeight;
+  document.documentElement.style.setProperty("--keyboard-lift", `${Math.round(next)}px`);
+}
+
 export function App() {
   const [step, setStep] = useState<Step>("hero");
   const [me, setMe] = useState<Me | null>(null);
@@ -179,38 +248,53 @@ export function App() {
 
   useEffect(() => {
     let timer = 0;
-    const isField = (node: EventTarget | null) => {
-      if (node instanceof HTMLTextAreaElement) return true;
-      if (!(node instanceof HTMLInputElement)) return false;
-      return node.type !== "checkbox" && node.type !== "file" && node.type !== "radio";
+    let settle = 0;
+    let observer: ResizeObserver | null = null;
+    let stage: HTMLElement | null = null;
+    const sync = () => {
+      const active = document.activeElement;
+      if (!isTextField(active)) {
+        placeField(null);
+        return;
+      }
+      placeField(active);
     };
-    const scrollField = (node: HTMLElement) => {
-      const stage = node.closest(".stage");
-      if (!(stage instanceof HTMLElement)) return;
-      const viewport = window.visualViewport;
-      const limit = (viewport?.height ?? window.innerHeight) - 16;
-      const block = node.closest(".suggest") ?? node;
-      const overflow = block.getBoundingClientRect().bottom - limit;
-      if (overflow <= 0) return;
-      const reduce = document.documentElement.dataset.motion === "off";
-      stage.scrollTo({
-        top: stage.scrollTop + overflow + 16,
-        behavior: reduce ? "auto" : "smooth",
+    const followStage = () => {
+      const next = document.querySelector(".stage");
+      if (!(next instanceof HTMLElement) || next === stage) return;
+      stage?.removeEventListener("scroll", sync);
+      stage = next;
+      stage.addEventListener("scroll", sync, { passive: true });
+    };
+    const watch = (node: HTMLElement) => {
+      observer?.disconnect();
+      observer = new ResizeObserver(() => {
+        if (document.activeElement === node) placeField(node);
       });
+      observer.observe(fieldBlock(node));
     };
     const onFocusIn = (event: FocusEvent) => {
-      if (!isField(event.target) || !(event.target instanceof HTMLElement)) return;
+      if (!isTextField(event.target)) return;
       const target = event.target;
       window.clearTimeout(timer);
+      window.clearTimeout(settle);
       setKeyboard(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => scrollField(target)));
-      window.setTimeout(() => scrollField(target), 320);
+      followStage();
+      watch(target);
+      placeField(target);
+      requestAnimationFrame(() => placeField(target));
+      settle = window.setTimeout(() => {
+        if (document.activeElement === target) placeField(target);
+      }, 320);
     };
     const onFocusOut = () => {
       window.clearTimeout(timer);
+      window.clearTimeout(settle);
       timer = window.setTimeout(() => {
-        if (isField(document.activeElement)) return;
+        if (isTextField(document.activeElement)) return;
+        observer?.disconnect();
         setKeyboard(false);
+        placeField(null);
       }, 180);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -232,11 +316,20 @@ export function App() {
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKey);
+    window.visualViewport?.addEventListener("resize", sync);
+    window.visualViewport?.addEventListener("scroll", sync);
+    window.Telegram?.WebApp?.onEvent?.("viewportChanged", sync);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(settle);
+      observer?.disconnect();
+      stage?.removeEventListener("scroll", sync);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
+      window.visualViewport?.removeEventListener("resize", sync);
+      window.visualViewport?.removeEventListener("scroll", sync);
+      window.Telegram?.WebApp?.offEvent?.("viewportChanged", sync);
     };
   }, []);
 

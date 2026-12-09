@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { explain } from "./wizard";
 import { openTelegramLink } from "./telegram";
@@ -132,6 +133,7 @@ export function ProfilePanel({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +187,15 @@ export function ProfilePanel({
       </button>
       <div className={open ? "suggest-switch open" : "suggest-switch"}>
         <div className="suggest-button">
-          <button type="button" className="ghost" tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
+          <button
+            type="button"
+            className="ghost"
+            tabIndex={open ? -1 : 0}
+            onClick={() => {
+              flushSync(() => setOpen(true));
+              fieldRef.current?.focus();
+            }}
+          >
             Написать предложение
           </button>
         </div>
@@ -194,6 +204,7 @@ export function ProfilePanel({
             Предложение
           </label>
           <textarea
+            ref={fieldRef}
             id="suggestion"
             value={text}
             maxLength={1000}
