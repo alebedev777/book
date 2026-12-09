@@ -367,6 +367,10 @@ h1 {
   overflow: hidden;
 }
 
+.stage.suggest-stage {
+  padding-top: calc(8px + var(--chrome-top, 56px) * 0.5);
+}
+
 .stage.waiting .step-pane {
   filter: blur(12px);
   opacity: 0.7;

@@ -663,9 +663,11 @@ export function App() {
 
   return (
     <div className="app">
-      <WizardHeader title={copy.title} lede={copy.lede} stepNumber={stepNumber} stepCount={FLOW.length} />
+      {panel !== "suggest" && (
+        <WizardHeader title={copy.title} lede={copy.lede} stepNumber={stepNumber} stepCount={FLOW.length} />
+      )}
 
-      <main className={panelWait ? "stage waiting" : "stage"}>
+      <main className={panelWait ? "stage waiting" : panel === "suggest" ? "stage suggest-stage" : "stage"}>
         <div className="step-pane">
         {panel === "books" && books && <BooksPanel initData={initData} books={books} loadError={booksError} />}
         {panel === "referrals" && referrals && (
