@@ -1697,7 +1697,15 @@ html[data-keyboard="open"] .dock {
   min-height: 0;
 }
 
-.suggest-field {
+.client-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.client-text__field {
   flex: 1;
   min-height: 140px;
   width: 100%;
@@ -1974,7 +1982,8 @@ a.primary {
   .back-slot,
   .back-slot .back,
   .suggest-page,
-  .suggest-field,
+  .client-text,
+  .client-text__field,
   .cover.working .cover-art::after,
   .progress > span,
   .meter > span,
@@ -1995,7 +2004,8 @@ html[data-motion="off"] .dock,
 html[data-motion="off"] .back-slot,
 html[data-motion="off"] .back-slot .back,
 html[data-motion="off"] .suggest-page,
-html[data-motion="off"] .suggest-field,
+html[data-motion="off"] .client-text,
+html[data-motion="off"] .client-text__field,
 html[data-motion="off"] .cover.working .cover-art::after,
 html[data-motion="off"] .progress > span,
 html[data-motion="off"] .meter > span,

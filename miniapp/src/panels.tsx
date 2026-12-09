@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
+import { ClientText, type ClientTextHandle, type ClientVoice } from "./ClientText";
 import { explain } from "./wizard";
-import { openTelegramLink, tapHaptic } from "./telegram";
-import { useVoiceNote } from "./useVoiceNote";
+import { openTelegramLink } from "./telegram";
 
 function CopiedIcon() {
   return (
@@ -178,16 +178,12 @@ export function SuggestPanel({
   onBack: () => void;
 }) {
   const [text, setText] = useState("");
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const fieldRef = useRef<ClientTextHandle>(null);
+  const [voice, setVoice] = useState<ClientVoice>({ blob: null, recording: false, error: null });
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const voice = useVoiceNote();
   const canSend = (text.trim().length >= 2 || voice.blob) && !voice.recording;
-
-  useEffect(() => {
-    fieldRef.current?.focus({ preventScroll: true });
-  }, []);
 
   async function submit() {
     if (!canSend || sending) return;
@@ -197,7 +193,7 @@ export function SuggestPanel({
       await sendSuggestion(initData, text.trim(), voice.blob);
       setSent(true);
       setText("");
-      voice.clear();
+      fieldRef.current?.clearVoice();
     } catch (reason) {
       setError(explain(reason));
     } finally {
@@ -207,40 +203,16 @@ export function SuggestPanel({
 
   return (
     <div className="panel suggest-page">
-      <textarea
+      <ClientText
         ref={fieldRef}
         id="suggestion"
-        className="suggest-field"
-        aria-label="Предложение"
         value={text}
-        maxLength={1000}
+        onChange={setText}
+        onVoice={setVoice}
+        autoFocus
+        label="Предложение"
         placeholder="Что улучшить — или запишите голосовое ниже"
-        onChange={(event) => setText(event.target.value)}
       />
-      {voice.supported ? (
-        <div className="voice-note">
-          {voice.blob && voice.previewUrl ? (
-            <div className="voice-preview">
-              <audio className="voice-player" controls preload="metadata" src={voice.previewUrl} />
-              <button type="button" className="ghost voice-clear" onClick={voice.clear}>
-                Удалить
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={voice.recording ? "voice-mic recording" : "voice-mic"}
-              onClick={() => {
-                tapHaptic();
-                void voice.toggle();
-              }}
-            >
-              <MicIcon />
-              <span>{voice.recording ? `Стоп · ${voice.formatSeconds(voice.seconds)}` : "Записать голосовое"}</span>
-            </button>
-          )}
-        </div>
-      ) : null}
       <div className="suggest-actions">
         <button type="button" className="back" onClick={onBack}>
           Назад
@@ -253,20 +225,5 @@ export function SuggestPanel({
       {voice.error ? <p className="error">{voice.error}</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M12 14.5a3 3 0 0 0 3-3V7a3 3 0 1 0-6 0v4.5a3 3 0 0 0 3 3Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
-      <path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M12 17.5v3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
   );
 }
