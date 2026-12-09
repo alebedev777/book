@@ -68,15 +68,24 @@ function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
   return "";
 }
 
+function resetStageScroll(): void {
+  const stage = document.querySelector(".stage");
+  if (stage instanceof HTMLElement) stage.scrollTop = 0;
+}
+
 function setFocusMode(node: HTMLElement | null): void {
   const root = document.documentElement;
   if (!node?.isConnected) {
+    if (!root.dataset.focus) return;
     delete root.dataset.focus;
+    resetStageScroll();
     return;
   }
   const kind = focusKind(fieldBlock(node));
   if (!kind) return;
+  if (root.dataset.focus === kind) return;
   root.dataset.focus = kind;
+  resetStageScroll();
 }
 
 export function App() {
@@ -213,12 +222,13 @@ export function App() {
       window.clearTimeout(timer);
       setFocusMode(event.target);
     };
-    const onFocusOut = () => {
+    const onFocusOut = (event: FocusEvent) => {
+      if (isTextField(event.relatedTarget)) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (isTextField(document.activeElement)) return;
         setFocusMode(null);
-      }, 120);
+      }, 80);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;

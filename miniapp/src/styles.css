@@ -9,9 +9,9 @@
   --accent: #c4653a;
   --accent-soft: rgba(196, 101, 58, 0.16);
   --shadow: 0 16px 40px rgba(72, 38, 12, 0.12);
-  --focus-move: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-move: 240ms ease;
   --focus-top: calc(var(--chrome-top, 56px) + 12px);
-  --focus-dock-top: calc(var(--focus-top) + 204px);
+  --suggest-move: 600ms cubic-bezier(0.22, 1, 0.36, 1);
   font-family: Manrope, "Segoe UI", sans-serif;
   line-height: 1.4;
   color: var(--ink);
@@ -1453,45 +1453,32 @@ textarea:focus,
   transition: opacity var(--focus-move);
 }
 
-.panel > * {
-  transition: opacity var(--focus-move);
-}
-
-html[data-focus] .stage {
-  overflow: visible;
-}
-
 html[data-focus="child"] .top,
-html[data-focus="child"] .menu-bar,
 html[data-focus="fields"] .top,
-html[data-focus="fields"] .menu-bar,
-html[data-focus="suggest"] .top,
-html[data-focus="suggest"] .menu-bar,
-html[data-focus="suggest"] .dock,
-html[data-focus="suggest"] .panel > :not(.suggest-switch) {
+html[data-focus="suggest"] .top {
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
 }
 
-html[data-focus="child"] .child,
-html[data-focus="fields"] .story-voice,
-html[data-focus="fields"] .own-line,
-html[data-focus="suggest"] .suggest-switch {
-  position: fixed;
-  top: var(--focus-top);
-  left: 16px;
-  right: 16px;
-  width: auto;
-  max-width: calc(440px - 32px);
-  margin-inline: auto;
-  z-index: 7;
+html[data-focus="child"] .menu-bar,
+html[data-focus="fields"] .menu-bar,
+html[data-focus="suggest"] .menu-bar {
+  opacity: 0;
+  pointer-events: none;
 }
 
-html[data-focus="child"] .dock,
-html[data-focus="fields"] .dock {
-  top: var(--focus-dock-top);
-  bottom: auto;
-  z-index: 7;
+html[data-focus="child"] .stage,
+html[data-focus="fields"] .stage,
+html[data-focus="suggest"] .stage {
+  padding-top: var(--focus-top);
+}
+
+html[data-focus="suggest"] .dock,
+html[data-focus="suggest"] .panel > :not(.suggest-switch) {
+  display: none;
 }
 
 .menu-bar button {
@@ -1689,10 +1676,6 @@ html[data-focus="fields"] .dock {
   word-break: break-all;
 }
 
-.panel > .suggest-switch {
-  transition: opacity 800ms ease;
-}
-
 .suggest-body {
   display: flex;
   flex-direction: column;
@@ -1700,7 +1683,7 @@ html[data-focus="fields"] .dock {
   min-height: 0;
   overflow: hidden;
   opacity: 1;
-  transition: opacity 800ms ease;
+  transition: opacity var(--suggest-move);
 }
 
 .suggest-switch:not(.open) .suggest-body {
@@ -1712,8 +1695,8 @@ html[data-focus="fields"] .dock {
   display: grid;
   overflow: hidden;
   transition:
-    grid-template-rows 800ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 800ms ease;
+    grid-template-rows var(--suggest-move),
+    opacity var(--suggest-move);
 }
 
 .suggest-switch .suggest-button {
