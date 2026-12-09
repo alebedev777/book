@@ -138,7 +138,7 @@ function applyLayout(): void {
   if (height >= 80) {
     root.style.setProperty("--app-height", `${height}px`);
   }
-  setKeyboard(keyboardOpen());
+  setKeyboard(typingNow() || keyboardOpen());
 }
 
 export function bindViewport(): () => void {
