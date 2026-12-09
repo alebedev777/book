@@ -64,8 +64,8 @@ img {
 }
 
 .top {
-  padding: 8px 18px 0;
-  padding-top: calc(8px + var(--chrome-top, 56px));
+  padding: 4px 18px 0;
+  padding-top: calc(4px + var(--chrome-top, 56px) * 0.5);
   transition: opacity var(--focus-move);
 }
 
