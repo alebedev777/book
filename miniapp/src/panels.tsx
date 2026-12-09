@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { explain } from "./wizard";
 import { openTelegramLink } from "./telegram";
@@ -190,43 +189,40 @@ export function ProfilePanel({
       >
         Поддержка
       </button>
-      <div className={open ? "suggest-switch open" : "suggest-switch"}>
-        <div className="suggest-button">
-          <div className="suggest-clip">
-            <button
-              type="button"
-              className="ghost"
-              tabIndex={open ? -1 : 0}
-              onClick={() => {
-                flushSync(() => setOpen(true));
-                fieldRef.current?.focus();
-              }}
-            >
-              Написать предложение
-            </button>
-          </div>
-        </div>
+      <div className="suggest-host">
+        <button
+          type="button"
+          className={open ? "ghost suggest-entry off" : "ghost suggest-entry"}
+          tabIndex={open ? -1 : 0}
+          aria-hidden={open}
+          onClick={() => {
+            setOpen(true);
+            window.requestAnimationFrame(() => fieldRef.current?.focus({ preventScroll: true }));
+          }}
+        >
+          Написать предложение
+        </button>
         <div className="suggest">
-          <div className="suggest-body">
-          <label className="field-label" htmlFor="suggestion">
-            Предложение
-          </label>
-          <textarea
-            ref={fieldRef}
-            id="suggestion"
-            value={text}
-            maxLength={1000}
-            placeholder="Что улучшить"
-            onChange={(event) => setText(event.target.value)}
-          />
-          <div className="suggest-actions">
-            <button type="button" className="back" onClick={closeSuggest}>
-              Закрыть
-            </button>
-            <button type="button" className="primary" disabled={text.trim().length < 2 || sending} onClick={() => void submit()}>
-              {sending ? "Отправляем…" : "Отправить"}
-            </button>
-          </div>
+          <div className={open ? "suggest-body on" : "suggest-body"}>
+            <label className="field-label" htmlFor="suggestion">
+              Предложение
+            </label>
+            <textarea
+              ref={fieldRef}
+              id="suggestion"
+              value={text}
+              maxLength={1000}
+              placeholder="Что улучшить"
+              onChange={(event) => setText(event.target.value)}
+            />
+            <div className="suggest-actions">
+              <button type="button" className="back" onClick={closeSuggest}>
+                Закрыть
+              </button>
+              <button type="button" className="primary" disabled={text.trim().length < 2 || sending} onClick={() => void submit()}>
+                {sending ? "Отправляем…" : "Отправить"}
+              </button>
+            </div>
           </div>
         </div>
       </div>

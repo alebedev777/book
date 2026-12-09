@@ -11,6 +11,7 @@
   --shadow: 0 16px 40px rgba(72, 38, 12, 0.12);
   --focus-move: 240ms ease;
   --focus-top: calc(var(--chrome-top, 56px) + 12px);
+  --focus-dock: calc(var(--focus-top) + 204px);
   --suggest-move: 600ms cubic-bezier(0.22, 1, 0.36, 1);
   font-family: Manrope, "Segoe UI", sans-serif;
   line-height: 1.4;
@@ -1459,11 +1460,6 @@ html[data-focus="suggest"] .top {
   display: none;
 }
 
-html[data-focus="child"] .app,
-html[data-focus="fields"] .app {
-  padding-top: calc(var(--chrome-top, 56px) + 8px);
-}
-
 html[data-focus="child"] .menu-bar,
 html[data-focus="fields"] .menu-bar,
 html[data-focus="suggest"] .menu-bar {
@@ -1471,23 +1467,53 @@ html[data-focus="suggest"] .menu-bar {
   pointer-events: none;
 }
 
+html[data-focus="child"] .child,
+html[data-focus="fields"] .story-voice,
+html[data-focus="fields"] .own-line {
+  position: fixed;
+  top: var(--focus-top);
+  left: 16px;
+  right: 16px;
+  width: auto;
+  max-width: calc(440px - 32px);
+  margin-inline: auto;
+  z-index: 8;
+}
+
+html[data-focus="child"] .dock,
+html[data-focus="fields"] .dock {
+  position: fixed;
+  top: var(--focus-dock);
+  bottom: auto;
+  z-index: 8;
+}
+
 html[data-focus="child"] .stage,
-html[data-focus="fields"] .stage {
+html[data-focus="fields"] .stage,
+html[data-focus="suggest"] .stage {
   overflow: hidden;
 }
 
 html[data-focus="child"] .stage input,
-html[data-focus="fields"] .stage input {
+html[data-focus="fields"] .stage input,
+html[data-focus="child"] .stage textarea,
+html[data-focus="fields"] .stage textarea {
   scroll-margin: 0;
 }
 
-html[data-focus="suggest"] .stage {
-  padding-top: var(--focus-top);
-  overflow: hidden;
+html[data-focus="suggest"] .suggest-host {
+  position: fixed;
+  top: var(--focus-top);
+  left: 16px;
+  right: 16px;
+  width: auto;
+  max-width: calc(440px - 32px);
+  margin-inline: auto;
+  z-index: 8;
 }
 
 html[data-focus="suggest"] .dock,
-html[data-focus="suggest"] .panel > :not(.suggest-switch) {
+html[data-focus="suggest"] .panel > :not(.suggest-host) {
   display: none;
 }
 
@@ -1686,62 +1712,47 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   word-break: break-all;
 }
 
+.suggest-host {
+  position: relative;
+  min-height: 52px;
+}
+
+.suggest-entry {
+  width: 100%;
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
+
+.suggest-entry.off {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+}
+
 .suggest-body {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 8px;
-  min-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transform: translateY(10px);
-  transition:
-    opacity var(--suggest-move),
-    transform var(--suggest-move);
 }
 
-.suggest-switch.open .suggest-body {
-  opacity: 1;
-  transform: none;
-}
-
-.suggest-switch .suggest-button {
-  max-height: 64px;
-  opacity: 1;
-  overflow: hidden;
-  transition:
-    max-height var(--suggest-move),
-    opacity calc(var(--suggest-move) * 0.8) ease;
-}
-
-.suggest-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.suggest-button .ghost {
+.suggest-body.on {
   display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
+  animation: suggest-reveal var(--suggest-move) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.suggest-switch .suggest {
-  display: grid;
-  grid-template-rows: 0fr;
-  overflow: hidden;
-  pointer-events: none;
-  transition: grid-template-rows var(--suggest-move);
-}
+@keyframes suggest-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 
-.suggest-switch.open .suggest-button {
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.suggest-switch.open .suggest {
-  grid-template-rows: 1fr;
-  pointer-events: auto;
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .suggest textarea {
@@ -1943,10 +1954,9 @@ a.primary {
   .dock,
   .back-slot,
   .back-slot .back,
-  .suggest-switch,
+  .suggest-host,
+  .suggest-entry,
   .suggest-body,
-  .suggest-switch .suggest-button,
-  .suggest-switch .suggest,
   .cover.working .cover-art::after,
   .progress > span,
   .meter > span,
@@ -1966,10 +1976,9 @@ html[data-motion="off"] .step-meta,
 html[data-motion="off"] .dock,
 html[data-motion="off"] .back-slot,
 html[data-motion="off"] .back-slot .back,
-html[data-motion="off"] .suggest-switch,
+html[data-motion="off"] .suggest-host,
+html[data-motion="off"] .suggest-entry,
 html[data-motion="off"] .suggest-body,
-html[data-motion="off"] .suggest-switch .suggest-button,
-html[data-motion="off"] .suggest-switch .suggest,
 html[data-motion="off"] .cover.working .cover-art::after,
 html[data-motion="off"] .progress > span,
 html[data-motion="off"] .meter > span,

@@ -68,11 +68,6 @@ function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
   return "";
 }
 
-function pinHeroStage(): void {
-  const stage = document.querySelector(".stage");
-  if (stage instanceof HTMLElement) stage.scrollTop = 0;
-}
-
 function setFocusMode(node: HTMLElement | null): void {
   const root = document.documentElement;
   if (!node?.isConnected) {
@@ -83,7 +78,6 @@ function setFocusMode(node: HTMLElement | null): void {
   const kind = focusKind(fieldBlock(node));
   if (!kind) return;
   root.dataset.focus = kind;
-  if (kind === "child" || kind === "fields") pinHeroStage();
 }
 
 export function App() {
@@ -219,27 +213,13 @@ export function App() {
       if (!isTextField(event.target)) return;
       window.clearTimeout(timer);
       setFocusMode(event.target);
-      const block = fieldBlock(event.target);
-      if (block.classList.contains("child") || block.classList.contains("story-voice") || block.classList.contains("own-line")) {
-        pinHeroStage();
-        requestAnimationFrame(pinHeroStage);
-      }
     };
-    const onFocusOut = (event: FocusEvent) => {
-      const to = event.relatedTarget;
-      const from = event.target;
-      if (
-        from instanceof HTMLElement &&
-        isTextField(to) &&
-        fieldBlock(from) === fieldBlock(to)
-      ) {
-        return;
-      }
+    const onFocusOut = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (isTextField(document.activeElement)) return;
         setFocusMode(null);
-      }, 180);
+      }, 280);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
