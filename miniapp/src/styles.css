@@ -10,6 +10,8 @@
   --accent-soft: rgba(196, 101, 58, 0.16);
   --shadow: 0 16px 40px rgba(72, 38, 12, 0.12);
   --focus-move: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-top: calc(var(--chrome-top, 56px) + 12px);
+  --focus-dock-top: calc(var(--focus-top) + 204px);
   font-family: Manrope, "Segoe UI", sans-serif;
   line-height: 1.4;
   color: var(--ink);
@@ -1381,9 +1383,7 @@ textarea:focus,
   padding: 0;
   background: transparent;
   opacity: 1;
-  transition:
-    opacity var(--focus-move),
-    transform var(--focus-move);
+  transition: opacity var(--focus-move);
 }
 
 .dock.off {
@@ -1450,7 +1450,7 @@ textarea:focus,
 .child,
 .story-voice,
 .own-line {
-  transition: transform var(--focus-move);
+  transition: opacity var(--focus-move);
 }
 
 .panel > * {
@@ -1477,12 +1477,21 @@ html[data-focus="child"] .child,
 html[data-focus="fields"] .story-voice,
 html[data-focus="fields"] .own-line,
 html[data-focus="suggest"] .suggest-switch {
-  transform: translateY(calc(var(--focus-shift, 0px) * -1));
+  position: fixed;
+  top: var(--focus-top);
+  left: 16px;
+  right: 16px;
+  width: auto;
+  max-width: calc(440px - 32px);
+  margin-inline: auto;
+  z-index: 7;
 }
 
 html[data-focus="child"] .dock,
 html[data-focus="fields"] .dock {
-  transform: translateY(calc(var(--dock-lift, 0px) * -1));
+  top: var(--focus-dock-top);
+  bottom: auto;
+  z-index: 7;
 }
 
 .menu-bar button {
@@ -1681,9 +1690,7 @@ html[data-focus="fields"] .dock {
 }
 
 .panel > .suggest-switch {
-  transition:
-    opacity 800ms ease,
-    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 800ms ease;
 }
 
 .suggest-body {

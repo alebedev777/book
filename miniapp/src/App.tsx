@@ -49,8 +49,6 @@ import {
 import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
 const FIELD_BLOCK = ".suggest, .child, .story-voice, .own-line";
-const FOCUS_GAP = 12;
-const KEYBOARD_MIN = 48;
 
 function isTextField(node: EventTarget | null): node is HTMLElement {
   if (node instanceof HTMLTextAreaElement) return true;
@@ -70,85 +68,15 @@ function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
   return "";
 }
 
-function translateY(node: HTMLElement): number {
-  const transform = getComputedStyle(node).transform;
-  if (!transform || transform === "none") return 0;
-  return new DOMMatrix(transform).m42;
-}
-
-function restingBox(node: HTMLElement): { top: number; bottom: number; height: number } {
-  const rect = node.getBoundingClientRect();
-  const offset = translateY(node);
-  return { top: rect.top - offset, bottom: rect.bottom - offset, height: rect.height };
-}
-
-function keyboardCover(): number {
-  const layout = window.innerHeight;
-  const viewport = window.visualViewport;
-  const inset =
-    viewport && viewport.height >= 80 ? Math.max(0, layout - viewport.height - viewport.offsetTop) : 0;
-  if (inset >= KEYBOARD_MIN) return Math.min(inset, Math.round(layout * 0.55));
-  const full = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-height")) || 0;
-  if (full >= 80 && layout <= full - KEYBOARD_MIN) return 0;
-  const base = full >= 80 ? full : layout;
-  return Math.round(base * 0.42);
-}
-
-function clearFocus(): void {
+function setFocusMode(node: HTMLElement | null): void {
   const root = document.documentElement;
-  delete root.dataset.focus;
-  root.style.setProperty("--focus-shift", "0px");
-  root.style.setProperty("--dock-lift", "0px");
-}
-
-function applyLift(shift: number, dockLift: number): void {
-  const root = document.documentElement;
-  const prevShift = Number.parseFloat(root.style.getPropertyValue("--focus-shift")) || 0;
-  const prevDock = Number.parseFloat(root.style.getPropertyValue("--dock-lift")) || 0;
-  if (Math.abs(shift - prevShift) < 10 && Math.abs(dockLift - prevDock) < 10) return;
-  root.style.setProperty("--focus-shift", `${shift}px`);
-  root.style.setProperty("--dock-lift", `${dockLift}px`);
-}
-
-function placeField(node: HTMLElement | null): void {
   if (!node?.isConnected) {
-    clearFocus();
+    delete root.dataset.focus;
     return;
   }
-  const block = fieldBlock(node);
-  const kind = focusKind(block);
+  const kind = focusKind(fieldBlock(node));
   if (!kind) return;
-
-  const root = document.documentElement;
   root.dataset.focus = kind;
-  const limit = window.innerHeight - keyboardCover() - FOCUS_GAP;
-  const card = kind === "suggest" ? block.closest(".suggest-switch") : block;
-  const mover = card instanceof HTMLElement ? card : block;
-  const box = restingBox(mover);
-  let bottom = box.bottom;
-  if (kind === "suggest") {
-    const body = block.querySelector(".suggest-body");
-    if (body instanceof HTMLElement) bottom = box.top + body.scrollHeight;
-  }
-  const maxShift = Math.max(0, Math.round(box.top - 16));
-  let shift = 0;
-  let dockLift = 0;
-
-  const dock = kind === "suggest" ? null : document.querySelector(".dock");
-  if (dock instanceof HTMLElement && !dock.classList.contains("off")) {
-    const dockBox = restingBox(dock);
-    dockLift = Math.max(0, Math.round(dockBox.bottom - limit));
-    const dockTop = dockBox.bottom - dockLift - dockBox.height;
-    shift = Math.min(maxShift, Math.max(0, Math.round(bottom + FOCUS_GAP - dockTop)));
-    const fieldBottom = bottom - shift;
-    if (dockTop < fieldBottom + FOCUS_GAP) {
-      dockLift = Math.max(0, dockLift - Math.round(fieldBottom + FOCUS_GAP - dockTop));
-    }
-  } else {
-    shift = Math.min(maxShift, Math.max(0, Math.round(bottom + FOCUS_GAP - limit)));
-  }
-
-  applyLift(shift, dockLift);
 }
 
 export function App() {
@@ -189,8 +117,6 @@ export function App() {
   const [books, setBooks] = useState<BookCard[] | null>(null);
   const [booksError, setBooksError] = useState<string | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
-  const [keyboard, setKeyboard] = useState(false);
-
   const initData = useMemo(() => getInitData(), []);
   const telegramUser = useMemo(() => getTelegramUser(), []);
   const demo = useMemo(() => isDemo(), []);
@@ -282,27 +208,17 @@ export function App() {
 
   useEffect(() => {
     let timer = 0;
-    let settle = 0;
     const onFocusIn = (event: FocusEvent) => {
       if (!isTextField(event.target)) return;
-      const target = event.target;
       window.clearTimeout(timer);
-      window.clearTimeout(settle);
-      setKeyboard(true);
-      placeField(target);
-      settle = window.setTimeout(() => {
-        if (document.activeElement === target) placeField(target);
-      }, 420);
+      setFocusMode(event.target);
     };
-    const onFocusOut = (event: FocusEvent) => {
+    const onFocusOut = () => {
       window.clearTimeout(timer);
-      window.clearTimeout(settle);
-      const leavingSuggest = event.target instanceof Element && Boolean(event.target.closest(".suggest"));
       timer = window.setTimeout(() => {
         if (isTextField(document.activeElement)) return;
-        setKeyboard(false);
-        placeField(null);
-      }, leavingSuggest ? 0 : 280);
+        setFocusMode(null);
+      }, 120);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
@@ -325,7 +241,6 @@ export function App() {
     document.addEventListener("keydown", onKey);
     return () => {
       window.clearTimeout(timer);
-      window.clearTimeout(settle);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
@@ -797,7 +712,7 @@ export function App() {
   }
 
   return (
-    <div className={keyboard ? "app keyboard" : "app"}>
+    <div className="app">
       <WizardHeader title={copy.title} lede={copy.lede} stepNumber={stepNumber} stepCount={FLOW.length} />
 
       <main className={panelWait ? "stage waiting" : "stage"}>
