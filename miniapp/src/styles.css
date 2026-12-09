@@ -9,6 +9,7 @@
   --accent: #c4653a;
   --accent-soft: rgba(196, 101, 58, 0.16);
   --shadow: 0 16px 40px rgba(72, 38, 12, 0.12);
+  --focus-move: 320ms cubic-bezier(0.22, 1, 0.36, 1);
   font-family: Manrope, "Segoe UI", sans-serif;
   line-height: 1.4;
   color: var(--ink);
@@ -60,13 +61,12 @@ img {
   padding-bottom: calc(148px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
-  transform: translateY(calc(var(--keyboard-lift, 0px) * -1));
-  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .top {
   padding: 8px 18px 0;
   padding-top: calc(8px + var(--chrome-top, 56px));
+  transition: opacity var(--focus-move);
 }
 
 .client-row {
@@ -1381,7 +1381,9 @@ textarea:focus,
   padding: 0;
   background: transparent;
   opacity: 1;
-  transition: opacity 280ms ease;
+  transition:
+    opacity var(--focus-move),
+    transform var(--focus-move);
 }
 
 .dock.off {
@@ -1442,14 +1444,45 @@ textarea:focus,
   border-radius: 22px;
   background: #fffdf9;
   box-shadow: 0 12px 28px rgba(72, 38, 12, 0.14);
-  transition: opacity 280ms ease;
+  transition: opacity var(--focus-move);
 }
 
-html[data-keyboard="open"] .dock,
-html[data-keyboard="open"] .menu-bar {
+.child,
+.story-voice,
+.own-line {
+  transition: transform var(--focus-move);
+}
+
+.panel > * {
+  transition: opacity var(--focus-move);
+}
+
+html[data-focus] .stage {
+  overflow: visible;
+}
+
+html[data-focus="child"] .top,
+html[data-focus="child"] .menu-bar,
+html[data-focus="fields"] .top,
+html[data-focus="fields"] .menu-bar,
+html[data-focus="suggest"] .top,
+html[data-focus="suggest"] .menu-bar,
+html[data-focus="suggest"] .dock,
+html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   opacity: 0;
   pointer-events: none;
-  transition: none;
+}
+
+html[data-focus="child"] .child,
+html[data-focus="fields"] .story-voice,
+html[data-focus="fields"] .own-line,
+html[data-focus="suggest"] .suggest {
+  transform: translateY(calc(var(--focus-shift, 0px) * -1));
+}
+
+html[data-focus="child"] .dock,
+html[data-focus="fields"] .dock {
+  transform: translateY(calc(var(--dock-lift, 0px) * -1));
 }
 
 .menu-bar button {
@@ -1647,23 +1680,37 @@ html[data-keyboard="open"] .menu-bar {
   word-break: break-all;
 }
 
-.suggest {
+.suggest-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity 180ms ease;
+}
+
+.suggest-switch:not(.open) .suggest-body {
+  opacity: 0;
 }
 
 .suggest-switch .suggest-button,
 .suggest-switch .suggest {
+  display: grid;
   overflow: hidden;
+  transition:
+    grid-template-rows var(--focus-move),
+    opacity var(--focus-move),
+    transform var(--focus-move);
 }
 
 .suggest-switch .suggest-button {
-  max-height: 64px;
+  grid-template-rows: 1fr;
   opacity: 1;
-  transition:
-    opacity 220ms ease 140ms,
-    max-height 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+
+.suggest-clip {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .suggest-button .ghost {
@@ -1674,30 +1721,28 @@ html[data-keyboard="open"] .menu-bar {
 }
 
 .suggest-switch .suggest {
-  max-height: 0;
+  grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
   transition:
-    opacity 160ms ease,
-    max-height 260ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+    grid-template-rows var(--focus-move),
+    opacity 180ms ease;
 }
 
 .suggest-switch.open .suggest-button {
-  max-height: 0;
+  grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
-  transition:
-    opacity 120ms ease,
-    max-height 220ms ease 60ms;
 }
 
 .suggest-switch.open .suggest {
-  max-height: 360px;
+  grid-template-rows: 1fr;
   opacity: 1;
   pointer-events: auto;
   transition:
-    max-height 280ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 200ms ease 40ms;
+    grid-template-rows var(--focus-move),
+    opacity 180ms ease,
+    transform var(--focus-move);
 }
 
 .suggest textarea {
@@ -1891,6 +1936,10 @@ a.primary {
 
 @media (prefers-reduced-motion: reduce) {
   .app,
+  .top,
+  .child,
+  .menu-bar,
+  .panel > *,
   .step-meta,
   .dock,
   .back-slot,
@@ -1908,6 +1957,10 @@ a.primary {
 }
 
 html[data-motion="off"] .app,
+html[data-motion="off"] .top,
+html[data-motion="off"] .child,
+html[data-motion="off"] .menu-bar,
+html[data-motion="off"] .panel > *,
 html[data-motion="off"] .step-meta,
 html[data-motion="off"] .dock,
 html[data-motion="off"] .back-slot,

@@ -141,6 +141,11 @@ export function ProfilePanel({
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
 
+  function closeSuggest() {
+    setOpen(false);
+    fieldRef.current?.blur();
+  }
+
   async function submit() {
     if (text.trim().length < 2 || sending) return;
     setSending(true);
@@ -187,19 +192,22 @@ export function ProfilePanel({
       </button>
       <div className={open ? "suggest-switch open" : "suggest-switch"}>
         <div className="suggest-button">
-          <button
-            type="button"
-            className="ghost"
-            tabIndex={open ? -1 : 0}
-            onClick={() => {
-              flushSync(() => setOpen(true));
-              fieldRef.current?.focus();
-            }}
-          >
-            Написать предложение
-          </button>
+          <div className="suggest-clip">
+            <button
+              type="button"
+              className="ghost"
+              tabIndex={open ? -1 : 0}
+              onClick={() => {
+                flushSync(() => setOpen(true));
+                fieldRef.current?.focus();
+              }}
+            >
+              Написать предложение
+            </button>
+          </div>
         </div>
         <div className="suggest">
+          <div className="suggest-body">
           <label className="field-label" htmlFor="suggestion">
             Предложение
           </label>
@@ -212,12 +220,13 @@ export function ProfilePanel({
             onChange={(event) => setText(event.target.value)}
           />
           <div className="suggest-actions">
-            <button type="button" className="back" onClick={() => setOpen(false)}>
+            <button type="button" className="back" onClick={closeSuggest}>
               Закрыть
             </button>
             <button type="button" className="primary" disabled={text.trim().length < 2 || sending} onClick={() => void submit()}>
               {sending ? "Отправляем…" : "Отправить"}
             </button>
+          </div>
           </div>
         </div>
       </div>
