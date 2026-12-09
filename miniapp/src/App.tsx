@@ -48,36 +48,23 @@ import {
 } from "./wizard";
 import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
-const FIELD_BLOCK = ".suggest, .child, .story-voice, .own-line";
-
 function isTextField(node: EventTarget | null): node is HTMLElement {
   if (node instanceof HTMLTextAreaElement) return true;
   if (!(node instanceof HTMLInputElement)) return false;
   return node.type !== "checkbox" && node.type !== "file" && node.type !== "radio";
 }
 
-function fieldBlock(node: HTMLElement): HTMLElement {
-  const block = node.closest(FIELD_BLOCK);
-  return block instanceof HTMLElement ? block : node;
+function inSuggestField(node: EventTarget | null): boolean {
+  return node instanceof HTMLElement && Boolean(node.closest(".suggest textarea, .suggest input"));
 }
 
-function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
-  if (block.classList.contains("suggest")) return "suggest";
-  if (block.classList.contains("child")) return "child";
-  if (block.classList.contains("story-voice") || block.classList.contains("own-line")) return "fields";
-  return "";
-}
-
-function setFocusMode(node: HTMLElement | null): void {
+function setSuggestFocus(node: HTMLElement | null): void {
   const root = document.documentElement;
-  if (!node?.isConnected) {
-    if (!root.dataset.focus) return;
-    delete root.dataset.focus;
+  if (node?.isConnected && inSuggestField(node)) {
+    root.dataset.focus = "suggest";
     return;
   }
-  const kind = focusKind(fieldBlock(node));
-  if (!kind) return;
-  root.dataset.focus = kind;
+  delete root.dataset.focus;
 }
 
 export function App() {
@@ -212,14 +199,18 @@ export function App() {
     const onFocusIn = (event: FocusEvent) => {
       if (!isTextField(event.target)) return;
       window.clearTimeout(timer);
-      setFocusMode(event.target);
+      if (inSuggestField(event.target)) {
+        setSuggestFocus(event.target);
+        return;
+      }
+      setSuggestFocus(null);
     };
     const onFocusOut = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (isTextField(document.activeElement)) return;
-        setFocusMode(null);
-      }, 280);
+        if (inSuggestField(document.activeElement)) return;
+        setSuggestFocus(null);
+      }, 160);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
@@ -228,7 +219,7 @@ export function App() {
       if (target.classList.contains("name-input")) {
         event.preventDefault();
         const scope = target.closest(".child") ?? document;
-        scope.querySelector<HTMLInputElement>(".age-input")?.focus({ preventScroll: true });
+        scope.querySelector<HTMLInputElement>(".age-input")?.focus();
         return;
       }
       if (target.classList.contains("age-input") && !editingRef.current) {

@@ -142,7 +142,8 @@ export function ProfilePanel({
 
   function closeSuggest() {
     setOpen(false);
-    fieldRef.current?.blur();
+    delete document.documentElement.dataset.focus;
+    window.setTimeout(() => fieldRef.current?.blur(), 0);
   }
 
   async function submit() {
@@ -189,21 +190,24 @@ export function ProfilePanel({
       >
         Поддержка
       </button>
-      <div className="suggest-host">
-        <button
-          type="button"
-          className={open ? "ghost suggest-entry off" : "ghost suggest-entry"}
-          tabIndex={open ? -1 : 0}
-          aria-hidden={open}
-          onClick={() => {
-            setOpen(true);
-            window.requestAnimationFrame(() => fieldRef.current?.focus({ preventScroll: true }));
-          }}
-        >
-          Написать предложение
-        </button>
+      <div className={open ? "suggest-switch open" : "suggest-switch"}>
+        <div className="suggest-button">
+          <div className="suggest-clip">
+            <button
+              type="button"
+              className="ghost"
+              tabIndex={open ? -1 : 0}
+              onClick={() => {
+                setOpen(true);
+                window.requestAnimationFrame(() => fieldRef.current?.focus({ preventScroll: true }));
+              }}
+            >
+              Написать предложение
+            </button>
+          </div>
+        </div>
         <div className="suggest">
-          <div className={open ? "suggest-body on" : "suggest-body"}>
+          <div className="suggest-body">
             <label className="field-label" htmlFor="suggestion">
               Предложение
             </label>
@@ -216,7 +220,14 @@ export function ProfilePanel({
               onChange={(event) => setText(event.target.value)}
             />
             <div className="suggest-actions">
-              <button type="button" className="back" onClick={closeSuggest}>
+              <button
+                type="button"
+                className="back"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  closeSuggest();
+                }}
+              >
                 Закрыть
               </button>
               <button type="button" className="primary" disabled={text.trim().length < 2 || sending} onClick={() => void submit()}>
