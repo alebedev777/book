@@ -107,6 +107,18 @@ function layoutHeight(typing: boolean): number {
   return stable;
 }
 
+function keyboardOpen(): boolean {
+  const stable = stableHeight();
+  const viewport = window.visualViewport;
+  const vvHeight = viewport && viewport.height >= 80 ? Math.round(viewport.height) : 0;
+  const tg = window.Telegram?.WebApp;
+  const tgHeight =
+    tg && typeof tg.viewportHeight === "number" && tg.viewportHeight >= 80 ? Math.round(tg.viewportHeight) : 0;
+  const seen = [vvHeight, tgHeight].filter((value) => value >= 80);
+  if (seen.length === 0) return false;
+  return Math.min(...seen) < stable - 80;
+}
+
 function setKeyboard(open: boolean): void {
   if (open) document.documentElement.dataset.keyboard = "open";
   else document.documentElement.removeAttribute("data-keyboard");
@@ -126,7 +138,7 @@ function applyLayout(): void {
   if (height >= 80) {
     root.style.setProperty("--app-height", `${height}px`);
   }
-  setKeyboard(typing);
+  setKeyboard(keyboardOpen());
 }
 
 export function bindViewport(): () => void {
@@ -136,7 +148,6 @@ export function bindViewport(): () => void {
   const onViewport = () => applyLayout();
   const onFocusIn = (event: FocusEvent) => {
     if (!isFieldFocus(event.target)) return;
-    setKeyboard(true);
     applyLayout();
   };
   const onFocusOut = () => {

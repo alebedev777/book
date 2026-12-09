@@ -10,6 +10,13 @@ export function ThemeGlyph({ id }: Props) {
 
 function glyph(id: string) {
   switch (id) {
+    case "own":
+      return (
+        <>
+          <path d="M5 18.5 6.2 14 16.2 4.2 19.8 7.8 9.8 17.6 5 18.5z" />
+          <path d="M14.2 6.2 17.8 9.8" />
+        </>
+      );
     case "home":
       return (
         <>

@@ -1,6 +1,7 @@
 import type { Door } from "../api";
 import { doorFace } from "../catalog";
 import { ThemeGlyph } from "../ThemeGlyph";
+import { OWN_DOOR } from "../wizard";
 
 export function DoorStep({
   doors,
@@ -32,6 +33,19 @@ export function DoorStep({
           </button>
         );
       })}
+      <button
+        type="button"
+        className={`door-card ${doorId === OWN_DOOR ? "on" : ""}`}
+        onClick={() => onChoose(OWN_DOOR)}
+      >
+        <span className="theme-mark" style={{ background: doorFace(OWN_DOOR).tint }}>
+          <ThemeGlyph id={OWN_DOOR} />
+        </span>
+        <span className="theme-text">
+          <strong>Своя тема</strong>
+          <em>Напишите сами, о чём книга</em>
+        </span>
+      </button>
     </div>
   );
 }

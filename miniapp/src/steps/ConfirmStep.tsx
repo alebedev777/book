@@ -14,6 +14,7 @@ export function ConfirmStep({
   registerLabel,
   me,
   problem,
+  ownTheme,
   creditsLeft,
   paymentsEnabled,
   offlineCatalog,
@@ -30,6 +31,7 @@ export function ConfirmStep({
   registerLabel: string;
   me: Me | null;
   problem: string;
+  ownTheme?: boolean;
   creditsLeft: boolean;
   paymentsEnabled: boolean;
   offlineCatalog: boolean;
@@ -46,13 +48,15 @@ export function ConfirmStep({
           </strong>
         </li>
         <li>
-          <span>Дверь</span>
-          <strong>{door?.title_ru}</strong>
+          <span>{ownTheme ? "Тема" : "Дверь"}</span>
+          <strong>{ownTheme ? "Своя тема" : door?.title_ru}</strong>
         </li>
-        <li>
-          <span>Ситуация</span>
-          <strong>{classTitle}</strong>
-        </li>
+        {!ownTheme && (
+          <li>
+            <span>Ситуация</span>
+            <strong>{classTitle}</strong>
+          </li>
+        )}
         {whoTitle && (
           <li>
             <span>О ком</span>
@@ -69,10 +73,12 @@ export function ConfirmStep({
           <span>Стиль</span>
           <strong>{styleTitle}</strong>
         </li>
-        <li>
-          <span>Мир</span>
-          <strong>{registerLabel}</strong>
-        </li>
+        {!ownTheme && (
+          <li>
+            <span>Мир</span>
+            <strong>{registerLabel}</strong>
+          </li>
+        )}
         {paymentsEnabled && (
           <li>
             <span>Баланс</span>
@@ -81,7 +87,7 @@ export function ConfirmStep({
         )}
         {problem.trim() && (
           <li className="story">
-            <span>История</span>
+            <span>{ownTheme ? "Текст" : "История"}</span>
             <strong>{problem.trim()}</strong>
           </li>
         )}

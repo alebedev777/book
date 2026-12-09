@@ -29,6 +29,7 @@ import { ConfirmStep } from "./steps/ConfirmStep";
 import { DetailStep } from "./steps/DetailStep";
 import { DoorStep } from "./steps/DoorStep";
 import { HeroStep } from "./steps/HeroStep";
+import { OwnStep } from "./steps/OwnStep";
 import { PhotoStep } from "./steps/PhotoStep";
 import { WaitStep } from "./steps/WaitStep";
 import { StyleGallery } from "./StyleGallery";
@@ -40,6 +41,7 @@ import {
   explain,
   latestReadyLook,
   SCENES,
+  OWN_DOOR,
   STEP_COPY,
   TELEGRAM_HINT,
   type Register,
@@ -63,6 +65,7 @@ export function App() {
   const [sceneId, setSceneId] = useState<Scene | null>(null);
   const [sceneCustom, setSceneCustom] = useState("");
   const [problem, setProblem] = useState("");
+  const [ownTheme, setOwnTheme] = useState("");
   const [register, setRegister] = useState<Register>("life");
   const [styleId, setStyleId] = useState<string | null>(FALLBACK_STYLES[0]?.id ?? null);
   const [childName, setChildName] = useState("");
@@ -283,7 +286,8 @@ export function App() {
 
   const door = doors.find((item) => item.id === doorId) ?? null;
   const storyClass = door?.classes.find((item) => item.id === classId) ?? null;
-  const classTitle = storyClass?.title_ru ?? "";
+  const own = doorId === OWN_DOOR;
+  const classTitle = own ? "Своя тема" : (storyClass?.title_ru ?? "");
   const whoOwn = whoCustom.trim();
   const sceneOwn = sceneCustom.trim();
   const whoTitle = whoOwn || storyClass?.who.find((item) => item.id === whoId)?.title_ru;
@@ -295,7 +299,7 @@ export function App() {
   const hasSaved = savedCharacters.length > 0;
   const showCreateForm = creating || !hasSaved;
   const needsPhoto = showCreateForm;
-  const FLOW = bookFlow(needsPhoto);
+  const FLOW = bookFlow(needsPhoto, own);
   const selectedCharacter = savedCharacters.find((item) => item.id === characterId) ?? null;
   const portraitUrl = coverPortraitUrl(selectedCharacter, photoUrl, creating);
 
@@ -316,6 +320,7 @@ export function App() {
     (step === "door" && canDoorNext) ||
     (step === "class" && canClassNext) ||
     step === "detail" ||
+    (step === "own" && ownTheme.trim().length >= 2) ||
     (step === "style" && canStyleNext) ||
     (step === "confirm" && creditsLeft);
 
@@ -476,12 +481,17 @@ export function App() {
       form.append("init_data", initData);
       form.append("character_id", characterId);
       form.append("style_id", styleId);
-      if (doorId) form.append("door_id", doorId);
-      if (classId) form.append("theme_id", classId);
-      if (whoOwn || whoId) form.append("story_who", whoOwn || whoId || "");
-      if (sceneOwn || sceneId) form.append("story_scene", sceneOwn || sceneId || "");
-      if (problem.trim()) form.append("story_problem", problem.trim());
-      form.append("story_register", register);
+      if (own) {
+        form.append("door_id", OWN_DOOR);
+        form.append("custom_theme", ownTheme.trim());
+      } else {
+        if (doorId) form.append("door_id", doorId);
+        if (classId) form.append("theme_id", classId);
+        if (whoOwn || whoId) form.append("story_who", whoOwn || whoId || "");
+        if (sceneOwn || sceneId) form.append("story_scene", sceneOwn || sceneId || "");
+        if (problem.trim()) form.append("story_problem", problem.trim());
+        form.append("story_register", register);
+      }
 
       const created = await createOrder(form);
       setMe((current) =>
@@ -575,6 +585,7 @@ export function App() {
     setSceneId(null);
     setSceneCustom("");
     setProblem("");
+    setOwnTheme("");
     setRegister("life");
     setCharacterId(null);
     setPickedStyleId(null);
@@ -710,6 +721,8 @@ export function App() {
           />
         )}
 
+        {panel === null && step === "own" && <OwnStep value={ownTheme} onChange={setOwnTheme} />}
+
         {panel === null && step === "detail" && (
           <DetailStep
             problem={problem}
@@ -766,7 +779,8 @@ export function App() {
             styleTitle={styleTitle}
             registerLabel={registerLabel}
             me={me}
-            problem={problem}
+            problem={own ? ownTheme : problem}
+            ownTheme={own}
             creditsLeft={creditsLeft}
             paymentsEnabled={paymentsOn}
             offlineCatalog={offlineCatalog}

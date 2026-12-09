@@ -13,12 +13,17 @@ from app.schemas import StoryBook
 logger = logging.getLogger(__name__)
 
 
-def theme_label(theme_id: str | None, door_id: str | None = None) -> str:
+def theme_label(theme_id: str | None, door_id: str | None = None, custom_theme: str | None = None) -> str:
+    custom = (custom_theme or "").strip()
+    if custom:
+        return custom[:80]
     if theme_id:
         found = get_class(theme_id)
         if found:
             door, item = found
             return f"{door.title_ru}: {item.title_ru}"
+    if door_id == "own":
+        return "Своя тема"
     return theme_id or door_id or "книга"
 
 
@@ -56,7 +61,7 @@ def summarize_story(order: Order, book: StoryBook) -> str:
                 {
                     "role": "user",
                     "content": (
-                        f"Тема: {theme_label(order.theme_id, order.door_id)}\n"
+                        f"Тема: {theme_label(order.theme_id, order.door_id, order.custom_theme)}\n"
                         f"Слова родителя: {order.story_problem or 'не указаны'}\n"
                         f"Заметка книги: {book.adult_note or 'нет'}\n"
                         f"Текст:\n{pages}"
@@ -121,7 +126,7 @@ def refresh_profile(session: Session, telegram_user_id: int) -> ClientProfile:
     for order in orders:
         if order.id in seen_orders:
             continue
-        label = theme_label(order.theme_id, order.door_id)
+        label = theme_label(order.theme_id, order.door_id, order.custom_theme)
         counts[label] = counts.get(label, 0) + 1
         problem = (order.story_problem or "").strip()
         lines.append(f"- {label}" + (f": {problem[:400]}" if problem else ""))

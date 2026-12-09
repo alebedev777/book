@@ -91,8 +91,37 @@ async def create_order(
     if style_id not in style_ids:
         raise ValueError("invalid_style")
 
-    if custom_theme and custom_theme.strip():
-        raise ValueError("theme_conflict")
+    custom = _clip(custom_theme, 500)
+    if custom:
+        if len(custom) < 2:
+            raise ValueError("invalid_theme")
+        if settings.moderate_custom_themes:
+            moderate_text(custom)
+        order = Order(
+            id=order_id,
+            telegram_user_id=telegram_user_id,
+            character_id=character_id,
+            theme_id=None,
+            custom_theme=custom,
+            door_id="own",
+            style_id=style_id,
+            child_name=child_name.strip()[:100],
+            child_age=child_age,
+            photo_key=photo_key,
+            story_problem=custom,
+            story_register=_register(story_register),
+            story_who=None,
+            story_scene=None,
+            locale=(locale or "ru")[:8],
+            prompt_version=settings.prompt_version,
+            expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
+        )
+        session.add(order)
+        await session.flush()
+        await reserve_book(session, telegram_user_id, order_id)
+        await session.commit()
+        await session.refresh(order)
+        return order
 
     found = get_class(theme_id or "")
     if not found:

@@ -1697,6 +1697,12 @@ html[data-keyboard="open"] .dock {
   min-height: 0;
 }
 
+.own-theme {
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+
 .client-text {
   display: flex;
   flex-direction: column;

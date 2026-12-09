@@ -1,14 +1,17 @@
 import type { Character } from "./api";
 
-export type Step = "hero" | "photo" | "door" | "class" | "detail" | "style" | "confirm" | "wait";
+export type Step = "hero" | "photo" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
+
+export const OWN_DOOR = "own";
 export type Register = "life" | "wonder";
 export type Scene = "literal" | "image";
 
 export const TELEGRAM_HINT =
   "Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.";
 
-export function bookFlow(needsPhoto: boolean): Step[] {
-  const themes: Step[] = ["door", "class", "detail", "style", "confirm"];
+export function bookFlow(needsPhoto: boolean, ownTheme: boolean): Step[] {
+  const afterDoor: Step[] = ownTheme ? ["own", "style", "confirm"] : ["class", "detail", "style", "confirm"];
+  const themes: Step[] = ["door", ...afterDoor];
   return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
 }
 
@@ -37,6 +40,10 @@ export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: str
   detail: {
     title: "Как расскажем?",
     lede: "Можно ничего не писать. Если напишете, сказка пойдёт от ваших слов.",
+  },
+  own: {
+    title: "Своя тема",
+    lede: "Напишите, о чём должна быть книга.",
   },
   style: {
     title: "В каком мире?",
