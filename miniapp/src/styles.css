@@ -1476,9 +1476,16 @@ textarea:focus {
   transition: opacity var(--focus-move);
 }
 
+html[data-keyboard="open"] .app {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
 html[data-keyboard="open"] .menu-bar {
-  opacity: 0;
-  pointer-events: none;
+  display: none;
+}
+
+html[data-keyboard="open"] .dock {
+  bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
 .menu-bar button {

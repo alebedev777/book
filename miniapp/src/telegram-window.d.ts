@@ -10,6 +10,7 @@ interface TelegramUser {
 interface TelegramWebApp {
   initData: string;
   initDataUnsafe?: { user?: TelegramUser };
+  viewportHeight?: number;
   viewportStableHeight?: number;
   safeAreaInset?: { top: number; bottom: number; left: number; right: number };
   contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };

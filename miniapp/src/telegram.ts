@@ -73,32 +73,55 @@ function typingNow(): boolean {
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
 }
 
-function stableHeight(): number {
-  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
-  return telegram >= 80 ? Math.round(telegram) : Math.round(window.innerHeight);
+function isFieldFocus(target: EventTarget | null): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (!(target instanceof HTMLInputElement)) return false;
+  return target.type !== "checkbox" && target.type !== "file" && target.type !== "radio";
 }
 
-function layoutSize(): { height: number; offsetTop: number } {
+function stableHeight(): number {
+  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
+  if (telegram >= 80 && telegram < 10000) return Math.round(telegram);
+  return Math.round(window.innerHeight);
+}
+
+function layoutSize(typing: boolean): { height: number; offsetTop: number } {
+  const tg = window.Telegram?.WebApp;
+  const stable = stableHeight();
   const viewport = window.visualViewport;
-  if (viewport && viewport.height >= 80) {
-    return { height: Math.round(viewport.height), offsetTop: Math.round(viewport.offsetTop) };
+  const vvHeight = viewport && viewport.height >= 80 ? Math.round(viewport.height) : 0;
+  const vvOffset = viewport ? Math.round(viewport.offsetTop) : 0;
+  const tgHeight =
+    tg && typeof tg.viewportHeight === "number" && tg.viewportHeight >= 80
+      ? Math.round(tg.viewportHeight)
+      : 0;
+
+  let height = stable;
+  if (typing) {
+    const shrunk = [vvHeight, tgHeight].filter((value) => value >= 80 && value < stable - 24);
+    if (shrunk.length > 0) height = Math.min(...shrunk);
+    else if (vvHeight >= 80) height = vvHeight;
+  } else if (vvHeight >= 80) {
+    height = Math.max(vvHeight, stable);
   }
-  return { height: stableHeight(), offsetTop: 0 };
+
+  return { height, offsetTop: typing ? vvOffset : 0 };
+}
+
+function setKeyboard(open: boolean): void {
+  if (open) document.documentElement.dataset.keyboard = "open";
+  else document.documentElement.removeAttribute("data-keyboard");
 }
 
 function applyLayout(): void {
-  const { height, offsetTop } = layoutSize();
+  const typing = typingNow();
+  const { height, offsetTop } = layoutSize(typing);
   const root = document.documentElement;
   if (height >= 80) {
     root.style.setProperty("--app-height", `${height}px`);
   }
   root.style.setProperty("--viewport-offset", `${offsetTop}px`);
-  const typing = typingNow();
-  if (typing && height < stableHeight() - 48) {
-    root.dataset.keyboard = "open";
-  } else if (!typing) {
-    root.removeAttribute("data-keyboard");
-  }
+  setKeyboard(typing);
 }
 
 export function bindViewport(): () => void {
@@ -107,19 +130,13 @@ export function bindViewport(): () => void {
   let revealTimer = 0;
   const onViewport = () => applyLayout();
   const onFocusIn = (event: FocusEvent) => {
-    const target = event.target;
-    if (target instanceof HTMLTextAreaElement) {
-      applyLayout();
-      return;
-    }
-    if (!(target instanceof HTMLInputElement)) return;
-    if (target.type === "checkbox" || target.type === "file" || target.type === "radio") return;
+    if (!isFieldFocus(event.target)) return;
+    setKeyboard(true);
     applyLayout();
   };
   const onFocusOut = () => {
     window.clearTimeout(revealTimer);
     revealTimer = window.setTimeout(() => {
-      if (typingNow()) return;
       applyLayout();
     }, 320);
   };
