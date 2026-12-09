@@ -142,35 +142,20 @@ export function ProfilePanel({
 
   const closeSuggest = useCallback(() => {
     setOpen(false);
-    delete document.documentElement.dataset.focus;
     window.setTimeout(() => fieldRef.current?.blur(), 0);
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest(".suggest-switch")) return;
-      closeSuggest();
+    const root = document.documentElement;
+    if (!open) {
+      delete root.dataset.focus;
+      return;
+    }
+    root.dataset.focus = "suggest";
+    return () => {
+      delete root.dataset.focus;
     };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [open, closeSuggest]);
-
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!open || !field) return;
-    const onBlur = () => {
-      window.setTimeout(() => {
-        const active = document.activeElement;
-        if (active instanceof Element && active.closest(".suggest-switch")) return;
-        closeSuggest();
-      }, 0);
-    };
-    field.addEventListener("blur", onBlur);
-    return () => field.removeEventListener("blur", onBlur);
-  }, [open, closeSuggest]);
+  }, [open]);
 
   async function submit() {
     if (text.trim().length < 2 || sending) return;

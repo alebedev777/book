@@ -48,25 +48,6 @@ import {
 } from "./wizard";
 import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
-function isTextField(node: EventTarget | null): node is HTMLElement {
-  if (node instanceof HTMLTextAreaElement) return true;
-  if (!(node instanceof HTMLInputElement)) return false;
-  return node.type !== "checkbox" && node.type !== "file" && node.type !== "radio";
-}
-
-function inSuggestField(node: EventTarget | null): boolean {
-  return node instanceof HTMLElement && Boolean(node.closest(".suggest textarea, .suggest input"));
-}
-
-function setSuggestFocus(node: HTMLElement | null): void {
-  const root = document.documentElement;
-  if (node?.isConnected && inSuggestField(node)) {
-    root.dataset.focus = "suggest";
-    return;
-  }
-  delete root.dataset.focus;
-}
-
 export function App() {
   const [step, setStep] = useState<Step>("hero");
   const [me, setMe] = useState<Me | null>(null);
@@ -195,23 +176,6 @@ export function App() {
   }, [initData, demo]);
 
   useEffect(() => {
-    let timer = 0;
-    const onFocusIn = (event: FocusEvent) => {
-      if (!isTextField(event.target)) return;
-      window.clearTimeout(timer);
-      if (inSuggestField(event.target)) {
-        setSuggestFocus(event.target);
-        return;
-      }
-      setSuggestFocus(null);
-    };
-    const onFocusOut = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (inSuggestField(document.activeElement)) return;
-        setSuggestFocus(null);
-      }, 160);
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
       const target = event.target;
@@ -228,15 +192,8 @@ export function App() {
         goNextRef.current();
       }
     };
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKey);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
