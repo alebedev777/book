@@ -1693,8 +1693,14 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
   pointer-events: none;
 }
 
+.suggest-switch:not(.open) .suggest {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
 .suggest-switch:not(.open) .suggest-body {
   opacity: 0;
+  transform: translateY(8px);
 }
 
 .suggest-switch.open .suggest-button {

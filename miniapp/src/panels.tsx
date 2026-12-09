@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { explain } from "./wizard";
 import { openTelegramLink } from "./telegram";
@@ -140,11 +140,37 @@ export function ProfilePanel({
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
 
-  function closeSuggest() {
+  const closeSuggest = useCallback(() => {
     setOpen(false);
     delete document.documentElement.dataset.focus;
     window.setTimeout(() => fieldRef.current?.blur(), 0);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".suggest-switch")) return;
+      closeSuggest();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [open, closeSuggest]);
+
+  useEffect(() => {
+    const field = fieldRef.current;
+    if (!open || !field) return;
+    const onBlur = () => {
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (active instanceof Element && active.closest(".suggest-switch")) return;
+        closeSuggest();
+      }, 0);
+    };
+    field.addEventListener("blur", onBlur);
+    return () => field.removeEventListener("blur", onBlur);
+  }, [open, closeSuggest]);
 
   async function submit() {
     if (text.trim().length < 2 || sending) return;
@@ -154,7 +180,7 @@ export function ProfilePanel({
       await sendSuggestion(initData, text.trim());
       setSent(true);
       setText("");
-      setOpen(false);
+      closeSuggest();
     } catch (reason) {
       setError(explain(reason));
     } finally {
