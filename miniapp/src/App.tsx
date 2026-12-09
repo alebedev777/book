@@ -180,13 +180,13 @@ export function App() {
       if (event.key !== "Enter" || event.shiftKey) return;
       const target = event.target;
       if (!(target instanceof HTMLInputElement)) return;
-      if (target.classList.contains("name-input")) {
+      if (target.classList.contains("hero-form__name")) {
         event.preventDefault();
-        const scope = target.closest(".child") ?? document;
-        scope.querySelector<HTMLInputElement>(".age-input")?.focus();
+        const scope = target.closest(".hero-form") ?? document;
+        scope.querySelector<HTMLInputElement>(".hero-form__age-input")?.focus({ preventScroll: true });
         return;
       }
-      if (target.classList.contains("age-input") && !editingRef.current) {
+      if (target.classList.contains("hero-form__age-input") && !editingRef.current) {
         event.preventDefault();
         target.blur();
         goNextRef.current();

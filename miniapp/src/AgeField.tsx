@@ -1,3 +1,5 @@
+import type { FocusEvent } from "react";
+
 function cleanAge(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 2);
   if (!digits) return "";
@@ -5,37 +7,13 @@ function cleanAge(raw: string): string {
   return digits;
 }
 
-export function AgeField({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  return (
-    <div className="age-line">
-      <label className="field-label" htmlFor={id}>
-        Сколько лет
-        <span>можно пропустить</span>
-      </label>
-      <input
-        id={id}
-        className="age-input"
-        inputMode="numeric"
-        enterKeyHint="go"
-        autoComplete="off"
-        placeholder="6"
-        value={value}
-        maxLength={2}
-        onChange={(event) => onChange(cleanAge(event.target.value))}
-      />
-    </div>
-  );
+function pinStage(event: FocusEvent<HTMLInputElement>) {
+  const stage = event.currentTarget.closest(".stage");
+  if (stage instanceof HTMLElement) stage.scrollTop = 0;
+  window.scrollTo(0, 0);
 }
 
-export function ChildFields({
+export function HeroChildForm({
   nameId,
   ageId,
   name,
@@ -51,21 +29,39 @@ export function ChildFields({
   onAge: (next: string) => void;
 }) {
   return (
-    <>
-      <label className="name-label" htmlFor={nameId}>
+    <div className="hero-form">
+      <label className="hero-form__label" htmlFor={nameId}>
         Имя
       </label>
       <input
         id={nameId}
-        className="name-input"
+        className="hero-form__name"
         value={name}
         placeholder="Имя"
         enterKeyHint="next"
-        onChange={(event) => onName(event.target.value)}
-        maxLength={80}
         autoComplete="off"
+        maxLength={80}
+        onFocus={pinStage}
+        onChange={(event) => onName(event.target.value)}
       />
-      <AgeField id={ageId} value={age} onChange={onAge} />
-    </>
+      <div className="hero-form__age">
+        <label className="hero-form__age-label" htmlFor={ageId}>
+          Сколько лет
+          <span>можно пропустить</span>
+        </label>
+        <input
+          id={ageId}
+          className="hero-form__age-input"
+          inputMode="numeric"
+          enterKeyHint="go"
+          autoComplete="off"
+          placeholder="6"
+          value={age}
+          maxLength={2}
+          onFocus={pinStage}
+          onChange={(event) => onAge(cleanAge(event.target.value))}
+        />
+      </div>
+    </div>
   );
 }

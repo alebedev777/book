@@ -61,6 +61,7 @@ img {
   padding-bottom: calc(148px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
+  transform: translateY(var(--viewport-offset, 0px));
 }
 
 .top {
@@ -357,6 +358,11 @@ h1 {
   overflow: auto;
   padding: 12px 18px 18px;
   scroll-padding-bottom: 24px;
+  overscroll-behavior: contain;
+}
+
+.stage:has(.hero-form) {
+  overflow: hidden;
 }
 
 .stage.waiting .step-pane {
@@ -366,8 +372,8 @@ h1 {
   transition: filter 180ms ease, opacity 180ms ease;
 }
 
-.stage input,
-.stage textarea {
+.stage:not(:has(.hero-form)) input,
+.stage:not(:has(.hero-form)) textarea {
   scroll-margin-top: 16px;
   scroll-margin-bottom: 28px;
 }
@@ -652,8 +658,7 @@ textarea {
   font-size: 16px;
 }
 
-textarea:focus,
-.name-input:focus {
+textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
@@ -891,7 +896,101 @@ textarea:focus,
   color: var(--ink);
 }
 
-.child,
+.hero-form {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.hero-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hero-form__label,
+.hero-form__age-label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a8927c;
+}
+
+.hero-form__name {
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 6px 2px 10px;
+  border: 0;
+  border-bottom: 2px solid #e4d3c0;
+  border-radius: 0;
+  background: transparent;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 2.4rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+.hero-form__name::placeholder {
+  color: #e4d3c2;
+}
+
+.hero-form__name:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+
+.hero-form__age {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hero-form__age-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding-bottom: 10px;
+  margin: 0;
+}
+
+.hero-form__age-label span {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #b5a493;
+}
+
+.hero-form__age-input {
+  width: 4.2rem;
+  flex: none;
+  margin: 0;
+  padding: 4px 0 8px;
+  border: 0;
+  border-bottom: 2px solid #e4d3c0;
+  border-radius: 0;
+  background: transparent;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 2rem;
+  font-weight: 560;
+  text-align: center;
+  letter-spacing: -0.03em;
+}
+
+.hero-form__age-input::placeholder {
+  color: #e4d3c2;
+}
+
+.hero-form__age-input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+
 .detail {
   display: flex;
   flex-direction: column;
@@ -1041,7 +1140,6 @@ textarea:focus,
   color: white;
 }
 
-.name-label,
 .field-label {
   margin: 0;
   font-size: 0.78rem;
@@ -1051,79 +1149,12 @@ textarea:focus,
   color: #a8927c;
 }
 
-.name-input {
-  width: 100%;
-  margin: 4px 0 22px;
-  padding: 8px 2px 10px;
-  border: 0;
-  border-bottom: 2px solid #e4d3c0;
-  border-radius: 0;
-  background: transparent;
-  font-family: Fraunces, Georgia, serif;
-  font-size: 2.4rem;
-  font-weight: 560;
-  letter-spacing: -0.03em;
-}
-
-.name-input::placeholder {
-  color: #e4d3c2;
-}
-
 .field-label span {
   margin-left: 6px;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: #b5a493;
-}
-
-.age-line {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 4px;
-  scroll-margin-bottom: 96px;
-}
-
-.age-line .field-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding-bottom: 10px;
-}
-
-.age-line .field-label span {
-  margin-left: 0;
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-}
-
-.age-input {
-  width: 4.2rem;
-  flex: none;
-  margin: 0;
-  padding: 4px 0 8px;
-  border: 0;
-  border-bottom: 2px solid #e4d3c0;
-  border-radius: 0;
-  background: transparent;
-  font-family: Fraunces, Georgia, serif;
-  font-size: 2rem;
-  font-weight: 560;
-  text-align: center;
-  letter-spacing: -0.03em;
-}
-
-.age-input::placeholder {
-  color: #e4d3c2;
-}
-
-.age-input:focus {
-  outline: none;
-  border-bottom-color: var(--accent);
 }
 
 .photo-step {
@@ -1922,7 +1953,7 @@ a.primary {
 @media (prefers-reduced-motion: reduce) {
   .app,
   .top,
-  .child,
+  .hero-form,
   .menu-bar,
   .panel > *,
   .step-meta,
@@ -1943,7 +1974,7 @@ a.primary {
 
 html[data-motion="off"] .app,
 html[data-motion="off"] .top,
-html[data-motion="off"] .child,
+html[data-motion="off"] .hero-form,
 html[data-motion="off"] .menu-bar,
 html[data-motion="off"] .panel > *,
 html[data-motion="off"] .step-meta,

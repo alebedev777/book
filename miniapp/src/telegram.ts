@@ -68,71 +68,62 @@ function applyChromeTop(): void {
   document.documentElement.style.setProperty("--chrome-top", top > 0 ? `${top}px` : "56px");
 }
 
-function visibleHeight(): number {
-  const viewport = window.visualViewport;
-  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
-  const seen = viewport && viewport.height >= 80 ? viewport.height : telegram;
-  return seen >= 80 ? Math.round(seen) : 0;
-}
-
 function typingNow(): boolean {
   const active = document.activeElement;
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
 }
 
-function hideChrome(): void {
-  document.documentElement.dataset.keyboard = "open";
+function stableHeight(): number {
+  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
+  return telegram >= 80 ? Math.round(telegram) : Math.round(window.innerHeight);
 }
 
-function showChrome(height: number): void {
-  if (height >= 80) {
-    document.documentElement.style.setProperty("--app-height", `${height}px`);
+function layoutSize(): { height: number; offsetTop: number } {
+  const viewport = window.visualViewport;
+  if (viewport && viewport.height >= 80) {
+    return { height: Math.round(viewport.height), offsetTop: Math.round(viewport.offsetTop) };
   }
-  document.documentElement.removeAttribute("data-keyboard");
+  return { height: stableHeight(), offsetTop: 0 };
+}
+
+function applyLayout(): void {
+  const { height, offsetTop } = layoutSize();
+  const root = document.documentElement;
+  if (height >= 80) {
+    root.style.setProperty("--app-height", `${height}px`);
+  }
+  root.style.setProperty("--viewport-offset", `${offsetTop}px`);
+  const typing = typingNow();
+  if (typing && height < stableHeight() - 48) {
+    root.dataset.keyboard = "open";
+  } else if (!typing) {
+    root.removeAttribute("data-keyboard");
+  }
 }
 
 export function bindViewport(): () => void {
   const app = window.Telegram?.WebApp;
   applyChromeTop();
-  let full = 0;
-  let covered = false;
   let revealTimer = 0;
-  const apply = (stable: boolean) => {
-    if (!stable) return;
-    const height = visibleHeight();
-    if (height < 80) return;
-    if (typingNow()) {
-      covered = true;
-      hideChrome();
-      return;
-    }
-    if (covered && full > 0 && height < full - 40) return;
-    window.clearTimeout(revealTimer);
-    full = Math.max(full, height);
-    covered = false;
-    showChrome(full);
-  };
-  const onViewport = () => apply(true);
+  const onViewport = () => applyLayout();
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target;
     if (target instanceof HTMLTextAreaElement) {
-      covered = true;
-      hideChrome();
+      applyLayout();
       return;
     }
     if (!(target instanceof HTMLInputElement)) return;
     if (target.type === "checkbox" || target.type === "file" || target.type === "radio") return;
-    covered = true;
-    hideChrome();
+    applyLayout();
   };
   const onFocusOut = () => {
     window.clearTimeout(revealTimer);
     revealTimer = window.setTimeout(() => {
       if (typingNow()) return;
-      apply(true);
-    }, 420);
+      applyLayout();
+    }, 320);
   };
-  apply(true);
+  applyLayout();
   window.visualViewport?.addEventListener("resize", onViewport);
   window.visualViewport?.addEventListener("scroll", onViewport);
   document.addEventListener("focusin", onFocusIn);
@@ -147,7 +138,7 @@ export function bindViewport(): () => void {
     };
   }
   const onChange = (payload: { isStateStable?: boolean }) => {
-    if (payload?.isStateStable) apply(true);
+    if (payload?.isStateStable) applyLayout();
   };
   app.onEvent("viewportChanged", onChange);
   app.onEvent("safeAreaChanged", applyChromeTop);

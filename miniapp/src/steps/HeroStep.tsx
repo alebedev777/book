@@ -1,5 +1,5 @@
 import type { Character } from "../api";
-import { ChildFields } from "../AgeField";
+import { HeroChildForm } from "../AgeField";
 import { latestReadyLook } from "../wizard";
 
 export function HeroStep({
@@ -51,23 +51,21 @@ export function HeroStep({
 }) {
   if (creating || !hasSaved) {
     return (
-      <div className="child">
-        <ChildFields
-          nameId="child-name"
-          ageId="child-age"
-          name={childName}
-          age={childAge}
-          onName={onChildName}
-          onAge={onChildAge}
-        />
-      </div>
+      <HeroChildForm
+        nameId="child-name"
+        ageId="child-age"
+        name={childName}
+        age={childAge}
+        onName={onChildName}
+        onAge={onChildAge}
+      />
     );
   }
 
   if (editor) {
     return (
-      <div className="child">
-        <ChildFields
+      <div className="hero-edit">
+        <HeroChildForm
           nameId="edit-name"
           ageId="edit-age"
           name={editName}
