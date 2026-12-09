@@ -49,12 +49,8 @@ import {
 import { WizardDock, WizardHeader, type Panel } from "./WizardChrome";
 
 const FIELD_BLOCK = ".suggest, .child, .story-voice, .own-line";
-const FOCUS_GAP = 14;
+const FOCUS_GAP = 12;
 const KEYBOARD_MIN = 48;
-
-let shiftTarget = 0;
-let dockTarget = 0;
-let focusLockedUntil = 0;
 
 function isTextField(node: EventTarget | null): node is HTMLElement {
   if (node instanceof HTMLTextAreaElement) return true;
@@ -74,35 +70,47 @@ function focusKind(block: HTMLElement): "suggest" | "child" | "fields" | "" {
   return "";
 }
 
-function keyboardInset(): number {
-  const viewport = window.visualViewport;
-  const layout = window.innerHeight;
-  const fromViewport =
-    viewport && viewport.height >= 80 ? Math.max(0, layout - viewport.height - viewport.offsetTop) : 0;
-  const full =
-    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-height")) || layout;
-  const telegram = window.Telegram?.WebApp?.viewportStableHeight ?? 0;
-  const fromTelegram = telegram > 80 && full - telegram > KEYBOARD_MIN ? full - telegram : 0;
-  return Math.max(fromViewport, fromTelegram);
+function translateY(node: HTMLElement): number {
+  const transform = getComputedStyle(node).transform;
+  if (!transform || transform === "none") return 0;
+  return new DOMMatrix(transform).m42;
+}
+
+function restingBox(node: HTMLElement): { top: number; bottom: number; height: number } {
+  const rect = node.getBoundingClientRect();
+  const offset = translateY(node);
+  return { top: rect.top - offset, bottom: rect.bottom - offset, height: rect.height };
 }
 
 function keyboardCover(): number {
-  const measured = keyboardInset();
-  if (measured >= KEYBOARD_MIN) return measured;
-  return Math.round(window.innerHeight * 0.48);
+  const layout = window.innerHeight;
+  const viewport = window.visualViewport;
+  const inset =
+    viewport && viewport.height >= 80 ? Math.max(0, layout - viewport.height - viewport.offsetTop) : 0;
+  if (inset >= KEYBOARD_MIN) return Math.min(inset, Math.round(layout * 0.55));
+  const full = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-height")) || 0;
+  if (full >= 80 && layout <= full - KEYBOARD_MIN) return 0;
+  const base = full >= 80 ? full : layout;
+  return Math.round(base * 0.42);
 }
 
 function clearFocus(): void {
-  shiftTarget = 0;
-  dockTarget = 0;
-  focusLockedUntil = 0;
   const root = document.documentElement;
   delete root.dataset.focus;
   root.style.setProperty("--focus-shift", "0px");
   root.style.setProperty("--dock-lift", "0px");
 }
 
-function placeField(node: HTMLElement | null, force = false): void {
+function applyLift(shift: number, dockLift: number): void {
+  const root = document.documentElement;
+  const prevShift = Number.parseFloat(root.style.getPropertyValue("--focus-shift")) || 0;
+  const prevDock = Number.parseFloat(root.style.getPropertyValue("--dock-lift")) || 0;
+  if (Math.abs(shift - prevShift) < 10 && Math.abs(dockLift - prevDock) < 10) return;
+  root.style.setProperty("--focus-shift", `${shift}px`);
+  root.style.setProperty("--dock-lift", `${dockLift}px`);
+}
+
+function placeField(node: HTMLElement | null): void {
   if (!node?.isConnected) {
     clearFocus();
     return;
@@ -110,51 +118,37 @@ function placeField(node: HTMLElement | null, force = false): void {
   const block = fieldBlock(node);
   const kind = focusKind(block);
   if (!kind) return;
+
   const root = document.documentElement;
   root.dataset.focus = kind;
-  if (!force && performance.now() < focusLockedUntil) return;
-
-  const chrome = Number.parseFloat(getComputedStyle(root).getPropertyValue("--chrome-top")) || 56;
   const limit = window.innerHeight - keyboardCover() - FOCUS_GAP;
-  const blockRect = block.getBoundingClientRect();
-  const naturalTop = blockRect.top + shiftTarget;
-  const naturalBottom = blockRect.bottom + shiftTarget;
-  let contentBottom = naturalBottom;
-  let layoutRise = 0;
+  const card = kind === "suggest" ? block.closest(".suggest-switch") : block;
+  const mover = card instanceof HTMLElement ? card : block;
+  const box = restingBox(mover);
+  let bottom = box.bottom;
   if (kind === "suggest") {
     const body = block.querySelector(".suggest-body");
-    const button = block.parentElement?.querySelector(".suggest-button");
-    if (body instanceof HTMLElement) {
-      layoutRise = button instanceof HTMLElement ? button.getBoundingClientRect().height : 0;
-      contentBottom = Math.max(naturalBottom, naturalTop - layoutRise + body.scrollHeight);
-    }
+    if (body instanceof HTMLElement) bottom = box.top + body.scrollHeight;
   }
-  const maxShift = Math.max(0, Math.round(naturalTop - layoutRise - chrome - 8));
+  const maxShift = Math.max(0, Math.round(box.top - 16));
+  let shift = 0;
+  let dockLift = 0;
 
-  let nextShift = 0;
-  let nextDock = 0;
-  if (kind === "suggest") {
-    nextShift = Math.min(maxShift, Math.max(0, Math.round(contentBottom + FOCUS_GAP - limit)));
+  const dock = kind === "suggest" ? null : document.querySelector(".dock");
+  if (dock instanceof HTMLElement && !dock.classList.contains("off")) {
+    const dockBox = restingBox(dock);
+    dockLift = Math.max(0, Math.round(dockBox.bottom - limit));
+    const dockTop = dockBox.bottom - dockLift - dockBox.height;
+    shift = Math.min(maxShift, Math.max(0, Math.round(bottom + FOCUS_GAP - dockTop)));
+    const fieldBottom = bottom - shift;
+    if (dockTop < fieldBottom + FOCUS_GAP) {
+      dockLift = Math.max(0, dockLift - Math.round(fieldBottom + FOCUS_GAP - dockTop));
+    }
   } else {
-    const dock = document.querySelector(".dock");
-    const dockVisible = dock instanceof HTMLElement && !dock.classList.contains("off");
-    if (dockVisible) {
-      const dockRect = dock.getBoundingClientRect();
-      const naturalDockBottom = dockRect.bottom + dockTarget;
-      nextDock = Math.max(0, Math.round(naturalDockBottom - limit));
-      const dockTop = naturalDockBottom - nextDock - dockRect.height;
-      nextShift = Math.min(maxShift, Math.max(0, Math.round(naturalBottom + FOCUS_GAP - dockTop)));
-    } else {
-      nextShift = Math.min(maxShift, Math.max(0, Math.round(naturalBottom + FOCUS_GAP - limit)));
-    }
+    shift = Math.min(maxShift, Math.max(0, Math.round(bottom + FOCUS_GAP - limit)));
   }
 
-  if (Math.abs(nextShift - shiftTarget) < 8 && Math.abs(nextDock - dockTarget) < 8) return;
-  shiftTarget = nextShift;
-  dockTarget = nextDock;
-  focusLockedUntil = performance.now() + 340;
-  root.style.setProperty("--focus-shift", `${nextShift}px`);
-  root.style.setProperty("--dock-lift", `${nextDock}px`);
+  applyLift(shift, dockLift);
 }
 
 export function App() {
@@ -289,53 +283,26 @@ export function App() {
   useEffect(() => {
     let timer = 0;
     let settle = 0;
-    let observer: ResizeObserver | null = null;
-    let stage: HTMLElement | null = null;
-    const sync = () => {
-      const active = document.activeElement;
-      if (!isTextField(active)) {
-        placeField(null);
-        return;
-      }
-      placeField(active);
-    };
-    const followStage = () => {
-      const next = document.querySelector(".stage");
-      if (!(next instanceof HTMLElement) || next === stage) return;
-      stage?.removeEventListener("scroll", sync);
-      stage = next;
-      stage.addEventListener("scroll", sync, { passive: true });
-    };
-    const watch = (node: HTMLElement) => {
-      observer?.disconnect();
-      observer = new ResizeObserver(() => {
-        if (document.activeElement === node) placeField(node);
-      });
-      observer.observe(fieldBlock(node));
-    };
     const onFocusIn = (event: FocusEvent) => {
       if (!isTextField(event.target)) return;
       const target = event.target;
       window.clearTimeout(timer);
       window.clearTimeout(settle);
       setKeyboard(true);
-      followStage();
-      watch(target);
-      placeField(target, true);
+      placeField(target);
       settle = window.setTimeout(() => {
-        if (document.activeElement === target) placeField(target, true);
-      }, 340);
+        if (document.activeElement === target) placeField(target);
+      }, 420);
     };
     const onFocusOut = (event: FocusEvent) => {
       window.clearTimeout(timer);
       window.clearTimeout(settle);
-      const fromSuggest = event.target instanceof Element && Boolean(event.target.closest(".suggest"));
+      const leavingSuggest = event.target instanceof Element && Boolean(event.target.closest(".suggest"));
       timer = window.setTimeout(() => {
         if (isTextField(document.activeElement)) return;
-        observer?.disconnect();
         setKeyboard(false);
         placeField(null);
-      }, fromSuggest ? 200 : 180);
+      }, leavingSuggest ? 0 : 280);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.shiftKey) return;
@@ -356,20 +323,12 @@ export function App() {
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKey);
-    window.visualViewport?.addEventListener("resize", sync);
-    window.visualViewport?.addEventListener("scroll", sync);
-    window.Telegram?.WebApp?.onEvent?.("viewportChanged", sync);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(settle);
-      observer?.disconnect();
-      stage?.removeEventListener("scroll", sync);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
-      window.visualViewport?.removeEventListener("resize", sync);
-      window.visualViewport?.removeEventListener("scroll", sync);
-      window.Telegram?.WebApp?.offEvent?.("viewportChanged", sync);
     };
   }, []);
 

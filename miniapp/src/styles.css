@@ -1476,7 +1476,7 @@ html[data-focus="suggest"] .panel > :not(.suggest-switch) {
 html[data-focus="child"] .child,
 html[data-focus="fields"] .story-voice,
 html[data-focus="fields"] .own-line,
-html[data-focus="suggest"] .suggest {
+html[data-focus="suggest"] .suggest-switch {
   transform: translateY(calc(var(--focus-shift, 0px) * -1));
 }
 
@@ -1680,13 +1680,20 @@ html[data-focus="fields"] .dock {
   word-break: break-all;
 }
 
+.panel > .suggest-switch {
+  transition:
+    opacity 800ms ease,
+    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .suggest-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
   overflow: hidden;
-  transition: opacity 180ms ease;
+  opacity: 1;
+  transition: opacity 800ms ease;
 }
 
 .suggest-switch:not(.open) .suggest-body {
@@ -1698,9 +1705,8 @@ html[data-focus="fields"] .dock {
   display: grid;
   overflow: hidden;
   transition:
-    grid-template-rows var(--focus-move),
-    opacity var(--focus-move),
-    transform var(--focus-move);
+    grid-template-rows 800ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 800ms ease;
 }
 
 .suggest-switch .suggest-button {
@@ -1722,11 +1728,7 @@ html[data-focus="fields"] .dock {
 
 .suggest-switch .suggest {
   grid-template-rows: 0fr;
-  opacity: 0;
   pointer-events: none;
-  transition:
-    grid-template-rows var(--focus-move),
-    opacity 180ms ease;
 }
 
 .suggest-switch.open .suggest-button {
@@ -1737,12 +1739,7 @@ html[data-focus="fields"] .dock {
 
 .suggest-switch.open .suggest {
   grid-template-rows: 1fr;
-  opacity: 1;
   pointer-events: auto;
-  transition:
-    grid-template-rows var(--focus-move),
-    opacity 180ms ease,
-    transform var(--focus-move);
 }
 
 .suggest textarea {
@@ -1944,6 +1941,8 @@ a.primary {
   .dock,
   .back-slot,
   .back-slot .back,
+  .suggest-switch,
+  .suggest-body,
   .suggest-switch .suggest-button,
   .suggest-switch .suggest,
   .cover.working .cover-art::after,
@@ -1965,6 +1964,8 @@ html[data-motion="off"] .step-meta,
 html[data-motion="off"] .dock,
 html[data-motion="off"] .back-slot,
 html[data-motion="off"] .back-slot .back,
+html[data-motion="off"] .suggest-switch,
+html[data-motion="off"] .suggest-body,
 html[data-motion="off"] .suggest-switch .suggest-button,
 html[data-motion="off"] .suggest-switch .suggest,
 html[data-motion="off"] .cover.working .cover-art::after,
