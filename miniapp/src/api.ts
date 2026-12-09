@@ -210,6 +210,30 @@ export async function fetchReferrals(initData: string): Promise<Referrals> {
   return r.json();
 }
 
+export type ThemeChatMessage = { role: "user" | "assistant"; content: string };
+
+const THEME_FALLBACKS = [
+  "Кто в этой истории рядом с ребёнком?",
+  "Что должно остаться правдой, без другого конца?",
+  "Можно оставить в конце одну вещь из этого дня в руках у ребёнка.",
+];
+
+export async function replyTheme(initData: string, messages: ThemeChatMessage[]): Promise<string> {
+  const said = messages.filter((item) => item.role === "user").length;
+  if (isDemo()) return THEME_FALLBACKS[Math.min(said - 1, THEME_FALLBACKS.length - 1)] ?? THEME_FALLBACKS[0];
+  const r = await fetch(`${API}/api/theme-dialog`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ init_data: initData, messages }),
+  });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail || "theme_dialog_failed");
+  }
+  const data = (await r.json()) as { reply?: string };
+  return (data.reply || "").trim();
+}
+
 export async function sendSuggestion(initData: string, text: string, voice?: Blob | null): Promise<void> {
   if (isDemo()) return;
   const form = new FormData();

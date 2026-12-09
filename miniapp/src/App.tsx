@@ -29,6 +29,7 @@ import { ConfirmStep } from "./steps/ConfirmStep";
 import { DetailStep } from "./steps/DetailStep";
 import { DoorStep } from "./steps/DoorStep";
 import { HeroStep } from "./steps/HeroStep";
+import { useOwnTalk } from "./ownTalk";
 import { OwnStep } from "./steps/OwnStep";
 import { PhotoStep } from "./steps/PhotoStep";
 import { WaitStep } from "./steps/WaitStep";
@@ -66,6 +67,7 @@ export function App() {
   const [sceneCustom, setSceneCustom] = useState("");
   const [problem, setProblem] = useState("");
   const [ownTheme, setOwnTheme] = useState("");
+  const ownTalk = useOwnTalk();
   const [register, setRegister] = useState<Register>("life");
   const [styleId, setStyleId] = useState<string | null>(FALLBACK_STYLES[0]?.id ?? null);
   const [childName, setChildName] = useState("");
@@ -320,7 +322,7 @@ export function App() {
     (step === "door" && canDoorNext) ||
     (step === "class" && canClassNext) ||
     step === "detail" ||
-    (step === "own" && ownTheme.trim().length >= 2) ||
+    (step === "own" && ownTalk.canNext) ||
     (step === "style" && canStyleNext) ||
     (step === "confirm" && creditsLeft);
 
@@ -484,6 +486,7 @@ export function App() {
       if (own) {
         form.append("door_id", OWN_DOOR);
         form.append("custom_theme", ownTheme.trim());
+        form.append("story_problem", ownTheme.trim());
       } else {
         if (doorId) form.append("door_id", doorId);
         if (classId) form.append("theme_id", classId);
@@ -569,6 +572,14 @@ export function App() {
       void saveHero();
       return;
     }
+    if (step === "own") {
+      const story = ownTalk.story();
+      if (story.trim().length < 2) return;
+      setOwnTheme(story);
+      const index = FLOW.indexOf("own");
+      if (index >= 0) setStep(FLOW[index + 1]);
+      return;
+    }
     const index = FLOW.indexOf(step);
     if (index >= 0 && canAdvance) setStep(FLOW[index + 1]);
   }
@@ -586,6 +597,7 @@ export function App() {
     setSceneCustom("");
     setProblem("");
     setOwnTheme("");
+    ownTalk.reset();
     setRegister("life");
     setCharacterId(null);
     setPickedStyleId(null);
@@ -721,7 +733,7 @@ export function App() {
           />
         )}
 
-        {panel === null && step === "own" && <OwnStep value={ownTheme} onChange={setOwnTheme} />}
+        {panel === null && step === "own" && <OwnStep talk={ownTalk} initData={initData} />}
 
         {panel === null && step === "detail" && (
           <DetailStep

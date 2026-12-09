@@ -14,6 +14,7 @@ CHAT_PROMPTS: dict[str, tuple[str, str]] = {
     "rewrite": ("rewrite_system.md", "rewrite_user.md"),
     "design": ("design_system.md", "design_user.md"),
     "cast": ("cast_system.md", "cast_user.md"),
+    "theme_chat": ("theme_chat_system.md", "theme_chat_user.md"),
 }
 
 TEXT_PROMPTS: dict[str, str] = {

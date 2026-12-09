@@ -91,12 +91,13 @@ async def create_order(
     if style_id not in style_ids:
         raise ValueError("invalid_style")
 
-    custom = _clip(custom_theme, 500)
-    if custom:
+    spoken = _clip(story_problem, 4000) or _clip(custom_theme, 4000)
+    if (custom_theme or "").strip():
+        custom = (spoken or "")[:500]
         if len(custom) < 2:
             raise ValueError("invalid_theme")
         if settings.moderate_custom_themes:
-            moderate_text(custom)
+            moderate_text(spoken or custom)
         order = Order(
             id=order_id,
             telegram_user_id=telegram_user_id,
@@ -108,7 +109,7 @@ async def create_order(
             child_name=child_name.strip()[:100],
             child_age=child_age,
             photo_key=photo_key,
-            story_problem=custom,
+            story_problem=spoken,
             story_register=_register(story_register),
             story_who=None,
             story_scene=None,
