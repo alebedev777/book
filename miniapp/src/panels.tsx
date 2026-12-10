@@ -205,8 +205,8 @@ export function SuggestPanel({
         value={text}
         onChange={setText}
         autoFocus
-        label="Предложение"
-        placeholder="Что улучшить"
+        label="Предложение или проблема"
+        placeholder="Расскажите подробно, что улучшить или что мешает — можно длинно, текстом или кнопкой микрофона"
       />
       <div className="suggest-actions">
         <button type="button" className="back" onClick={onBack}>

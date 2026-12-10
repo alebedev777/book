@@ -5,7 +5,7 @@ export function ClientText({
   id = "client-text",
   value,
   onChange,
-  placeholder = "Сообщение",
+  placeholder = "Опишите подробно — текстом или голосом",
   maxLength = 1000,
   autoFocus = false,
   withVoice = true,
@@ -30,32 +30,27 @@ export function ClientText({
     fieldRef.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = "0px";
-    field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
-  }, [value]);
-
   return (
-    <div className="client-text">
-      <div className="tg-compose">
-        <textarea
-          ref={fieldRef}
-          id={id}
-          className={speech.listening ? "hearing" : ""}
-          aria-label={label}
-          value={value}
-          maxLength={maxLength}
-          rows={1}
-          placeholder={placeholder}
-          onChange={(event) => {
-            if (speech.listening) speech.stop();
-            onChange(event.target.value);
-          }}
-        />
+    <div className="client-text wide-compose">
+      <div className="story-head">
+        <label className="field-label" htmlFor={id}>
+          {label}
+        </label>
         {showMic ? <MicButton listening={speech.listening} onClick={speech.toggle} /> : null}
       </div>
+      <textarea
+        ref={fieldRef}
+        id={id}
+        className={`wide-field ${speech.listening ? "hearing" : ""}`}
+        value={value}
+        maxLength={maxLength}
+        rows={5}
+        placeholder={placeholder}
+        onChange={(event) => {
+          if (speech.listening) speech.stop();
+          onChange(event.target.value);
+        }}
+      />
       {withVoice ? (
         <p className={speech.listening ? "voice-hint live" : "voice-hint"} aria-live="polite">
           {speech.listening ? "Слушаю — говорите, текст появится здесь" : speech.hint}
