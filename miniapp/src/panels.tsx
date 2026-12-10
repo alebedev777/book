@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
-import { ClientText, type ClientTextHandle, type ClientVoice } from "./ClientText";
+import { ClientText } from "./ClientText";
 import { explain } from "./wizard";
 import { openTelegramLink } from "./telegram";
 
@@ -178,22 +178,19 @@ export function SuggestPanel({
   onBack: () => void;
 }) {
   const [text, setText] = useState("");
-  const fieldRef = useRef<ClientTextHandle>(null);
-  const [voice, setVoice] = useState<ClientVoice>({ blob: null, recording: false, error: null });
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSend = (text.trim().length >= 2 || voice.blob) && !voice.recording;
+  const canSend = text.trim().length >= 2;
 
   async function submit() {
     if (!canSend || sending) return;
     setSending(true);
     setError(null);
     try {
-      await sendSuggestion(initData, text.trim(), voice.blob);
+      await sendSuggestion(initData, text.trim());
       setSent(true);
       setText("");
-      fieldRef.current?.clearVoice();
     } catch (reason) {
       setError(explain(reason));
     } finally {
@@ -204,14 +201,12 @@ export function SuggestPanel({
   return (
     <div className="panel suggest-page">
       <ClientText
-        ref={fieldRef}
         id="suggestion"
         value={text}
         onChange={setText}
-        onVoice={setVoice}
         autoFocus
         label="Предложение"
-        placeholder="Что улучшить — или запишите голосовое ниже"
+        placeholder="Что улучшить"
       />
       <div className="suggest-actions">
         <button type="button" className="back" onClick={onBack}>
@@ -222,7 +217,6 @@ export function SuggestPanel({
         </button>
       </div>
       {sent ? <p className="quiet">Спасибо, мы прочитали.</p> : null}
-      {voice.error ? <p className="error">{voice.error}</p> : null}
       {error ? <p className="error">{error}</p> : null}
     </div>
   );

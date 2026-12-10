@@ -133,6 +133,7 @@ class Order(Base):
     child_name: Mapped[str] = mapped_column(String(100))
     child_age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     story_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    theme_voice_keys: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     story_register: Mapped[str] = mapped_column(String(16), default="life", server_default="life")
     story_who: Mapped[str | None] = mapped_column(String(160), nullable=True)
     story_scene: Mapped[str | None] = mapped_column(String(160), nullable=True)

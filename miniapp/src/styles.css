@@ -1728,6 +1728,9 @@ html[data-keyboard="open"] .dock {
 }
 
 .own-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
   max-width: 88%;
   padding: 10px 12px;
@@ -1741,24 +1744,57 @@ html[data-keyboard="open"] .dock {
   background: #f3e4d4;
 }
 
+.tg-compose,
 .own-compose {
   display: flex;
   gap: 8px;
   align-items: flex-end;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid #e6d5c2;
+  border-radius: 22px;
+  background: #fffdf9;
 }
 
+.tg-compose textarea,
 .own-compose textarea {
   flex: 1;
-  min-height: 52px;
+  min-height: 24px;
   max-height: 120px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   resize: none;
+  line-height: 1.35;
 }
 
-.own-compose .primary {
+.tg-compose textarea:focus,
+.own-compose textarea:focus {
+  outline: none;
+}
+
+.own-send {
+  width: 42px;
+  height: 42px;
   flex: none;
-  width: auto;
-  min-height: 44px;
-  padding: 10px 14px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fffdf9;
+  cursor: pointer;
+}
+
+.own-send svg {
+  width: 18px;
+  height: 18px;
+}
+
+.own-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .client-text {

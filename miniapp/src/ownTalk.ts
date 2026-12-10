@@ -30,15 +30,15 @@ export function useOwnTalk() {
 
   async function send(initData: string) {
     const text = draft.trim();
-    if (text.length < 2 || busy) return;
+    if (text.length < 1 || busy) return;
     const next = [...lines, { role: "user" as const, text }];
     setLines(next);
     setDraft("");
     setBusy(true);
     setError(null);
     const payload: ThemeChatMessage[] = next
-      .filter((line) => line.text !== GREETING)
-      .map((line) => ({ role: line.role, content: line.text }));
+      .filter((line) => line.text !== GREETING && line.text.trim())
+      .map((line) => ({ role: line.role, content: line.text.trim() }));
     try {
       const reply = await replyTheme(initData, payload);
       setLines([...next, { role: "assistant", text: reply || "Можно нажать «Дальше» — в книгу пойдёт ваш текст." }]);

@@ -47,6 +47,7 @@ def apply_schema_patches(connection: Connection) -> None:
     )
 
     connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS cover_key VARCHAR(512)"))
+    connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS theme_voice_keys JSONB"))
     connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_status VARCHAR(16)"))
     connection.execute(
         text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_attempts INTEGER NOT NULL DEFAULT 0")

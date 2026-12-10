@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.characters_service import get_character_for_user
@@ -28,6 +28,7 @@ async def post_order(
     story_register: str | None = Form(None),
     story_who: str | None = Form(None),
     story_scene: str | None = Form(None),
+    voices: list[UploadFile] | None = File(None),
     db: AsyncSession = Depends(get_db),
 ) -> OrderCreateResponse:
     settings = get_settings()
@@ -41,8 +42,18 @@ async def post_order(
     locale = user.locale if user is not None and user.locale else "ru"
 
     order_id = uuid.uuid4()
-    photo_key = f"{new_order_prefix(order_id)}/photo.jpg"
+    prefix = new_order_prefix(order_id)
+    photo_key = f"{prefix}/photo.jpg"
     upload_bytes(download_bytes(character.photo_key), photo_key, "image/jpeg")
+    voice_keys: list[str] = []
+    for index, voice in enumerate(voices or []):
+        raw = await voice.read()
+        if not raw:
+            continue
+        name = voice.filename or f"voice-{index}.webm"
+        key = f"{prefix}/{name}"
+        upload_bytes(raw, key, voice.content_type or "application/octet-stream")
+        voice_keys.append(key)
 
     try:
         order = await create_order(
@@ -58,6 +69,7 @@ async def post_order(
             child_age=character.age,
             photo_key=photo_key,
             story_problem=story_problem,
+            theme_voice_keys=voice_keys or None,
             story_register=story_register,
             story_who=story_who,
             story_scene=story_scene,
