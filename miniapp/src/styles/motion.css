@@ -40,15 +40,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
   .app,
   .top,
   .hero-form,
@@ -87,12 +78,23 @@ html[data-motion="off"] .cover.working .cover-art::after,
 html[data-motion="off"] .progress > span,
 html[data-motion="off"] .meter > span,
 html[data-motion="off"] .arrival img,
-html[data-motion="off"] .mic.live::after,
+html[data-motion="off"] .mic.live::after {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
 html[data-motion="off"] ::view-transition-old(*),
 html[data-motion="off"] ::view-transition-new(*),
 html[data-motion="off"] ::view-transition-group(*) {
-  animation: none;
   animation-duration: 0s !important;
   animation-delay: 0s !important;
-  transition: none;
 }

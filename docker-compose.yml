@@ -140,6 +140,7 @@ services:
       dockerfile: infra/Dockerfile.miniapp
       args:
         VITE_API_URL: ${VITE_API_URL-http://localhost:8000}
+        VITE_THANKS_HOLD_MS: ${VITE_THANKS_HOLD_MS-4000}
     ports:
       - "${BOOK_MINIAPP_PORT:-5173}:80"
     depends_on:

@@ -1,8 +1,7 @@
-import { ViewTransition } from "react";
 import { Arrival } from "./Arrival";
 import { DeleteSheet } from "./DeleteSheet";
-import { ThanksScreen } from "./panels";
-import { useBookWizard } from "./useBookWizard";
+import { SuggestionThanks } from "./ThanksScreen";
+import { useBookWizard, type BookWizard } from "./useBookWizard";
 import { WizardStage } from "./WizardStage";
 import { WizardDock, WizardHeader } from "./WizardChrome";
 
@@ -17,11 +16,13 @@ export function App() {
     );
   }
 
-  const shell = wizard.profileLoaded ? "app" : "app menu-pending";
-
   return (
-    <div className={wizard.suggestionThanks ? `${shell} thanks-open` : shell}>
-      <div className="app-column" inert={wizard.suggestionThanks ? true : undefined} aria-hidden={wizard.suggestionThanks || undefined}>
+    <div className={wizard.profileLoaded ? "app" : "app menu-pending"}>
+      <div
+        className="app-column"
+        inert={wizard.suggestionThanks ? true : undefined}
+        aria-hidden={wizard.suggestionThanks || undefined}
+      >
         {wizard.panel !== "suggest" && (
           <WizardHeader
             title={wizard.copy.title}
@@ -30,7 +31,7 @@ export function App() {
             stepCount={wizard.flow.length}
           />
         )}
-        <main className={wizard.panelWait ? "stage waiting" : wizard.panel === "suggest" ? "stage suggest-stage" : "stage"}>
+        <main ref={wizard.stageRef} className={stageClass(wizard)}>
           <div className="step-pane">
             <WizardStage wizard={wizard} />
           </div>
@@ -67,11 +68,13 @@ export function App() {
           />
         )}
       </div>
-      {wizard.suggestionThanks && (
-        <ViewTransition enter="thanks-in" exit="thanks-out" default="none">
-          <ThanksScreen />
-        </ViewTransition>
-      )}
+      <SuggestionThanks open={wizard.suggestionThanks} />
     </div>
   );
+}
+
+function stageClass(wizard: BookWizard) {
+  if (wizard.panelWait) return "stage waiting";
+  if (wizard.panel === "suggest") return "stage suggest-stage";
+  return "stage";
 }

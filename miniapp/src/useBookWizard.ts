@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Order } from "./api";
 import { useOwnTalk } from "./ownTalk";
 import { screenCopy } from "./screenCopy";
@@ -8,11 +8,10 @@ import { wizardActions } from "./wizardActions";
 import { useHeroDraft } from "./useHeroDraft";
 import { useOrderWatch } from "./useOrderWatch";
 import { useStoryDraft } from "./useStoryDraft";
+import { useSuggestionThanks } from "./useSuggestionThanks";
 import { canMove, storySelection } from "./wizardView";
 import { bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, type Scene, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
-
-const SUGGESTION_THANKS_MS = 4000;
 
 export function useBookWizard() {
   const hero = useHeroDraft();
@@ -27,7 +26,7 @@ export function useBookWizard() {
   const [order, setOrder] = useState<Order | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [panelWait, setPanelWait] = useState<Panel | null>(null);
-  const [suggestionThanks, setSuggestionThanks] = useState(false);
+  const suggestionThanks = useSuggestionThanks(setPanel);
 
   const looksPending = me?.characters.some((character) => character.looks.some((look) => look.status === "pending"));
   useOrderWatch(order, setOrder, initData, Boolean(looksPending), setMe);
@@ -127,19 +126,6 @@ export function useBookWizard() {
   useEnterAdvance(actions.goNext, hero.editor !== null);
 
   useEffect(() => {
-    if (!suggestionThanks) return;
-    const timer = window.setTimeout(() => {
-      const stage = document.querySelector(".stage");
-      if (stage instanceof HTMLElement) stage.scrollTop = 0;
-      startTransition(() => {
-        setSuggestionThanks(false);
-        setPanel("profile");
-      });
-    }, SUGGESTION_THANKS_MS);
-    return () => window.clearTimeout(timer);
-  }, [suggestionThanks]);
-
-  useEffect(() => {
     if (!panelWait) return;
     const ready = panelWait === "referrals" ? session.referrals !== null : session.books !== null;
     if (!ready) return;
@@ -162,7 +148,8 @@ export function useBookWizard() {
     profileLoaded: session.profileLoaded,
     panel,
     panelWait,
-    suggestionThanks,
+    suggestionThanks: suggestionThanks.open,
+    stageRef: suggestionThanks.stageRef,
     step,
     flow,
     stepNumber,
@@ -255,11 +242,7 @@ export function useBookWizard() {
     onStyle: story.setStyleId,
     onSuggest: () => setPanel("suggest"),
     onSuggestBack: () => setPanel("profile"),
-    onSuggestionSent: () => {
-      const active = document.activeElement;
-      if (active instanceof HTMLElement) active.blur();
-      startTransition(() => setSuggestionThanks(true));
-    },
+    onSuggestionSent: suggestionThanks.show,
     onAnother: actions.startAnother,
     closeEditor: actions.closeEditor,
     saveEdit: actions.saveEdit,
