@@ -1,0 +1,43 @@
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .top,
+  .hero-form,
+  .menu-bar,
+  .panel > *,
+  .step-meta,
+  .dock,
+  .back-slot,
+  .back-slot .back,
+  .suggest-page,
+  .client-text,
+  .client-text__field,
+  .cover.working .cover-art::after,
+  .progress > span,
+  .meter > span,
+  .arrival img,
+  .mic.live::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+html[data-motion="off"] .app,
+html[data-motion="off"] .top,
+html[data-motion="off"] .hero-form,
+html[data-motion="off"] .menu-bar,
+html[data-motion="off"] .panel > *,
+html[data-motion="off"] .step-meta,
+html[data-motion="off"] .dock,
+html[data-motion="off"] .back-slot,
+html[data-motion="off"] .back-slot .back,
+html[data-motion="off"] .suggest-page,
+html[data-motion="off"] .client-text,
+html[data-motion="off"] .client-text__field,
+html[data-motion="off"] .cover.working .cover-art::after,
+html[data-motion="off"] .progress > span,
+html[data-motion="off"] .meter > span,
+html[data-motion="off"] .arrival img,
+html[data-motion="off"] .mic.live::after {
+  animation: none;
+  transition: none;
+}

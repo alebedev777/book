@@ -1,0 +1,159 @@
+.confirm,
+.wait {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cover {
+  display: flex;
+  justify-content: center;
+}
+
+.cover-art {
+  width: auto;
+  height: min(32dvh, 380px);
+  max-width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.cover-art > img {
+  position: absolute;
+  inset: 0;
+}
+
+.cover-copy strong {
+  font-size: 1.7rem;
+}
+
+.cover-photo {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 14px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #fffaf3;
+  box-shadow: 0 8px 18px rgba(30, 14, 6, 0.28);
+}
+
+.cover.working .cover-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.35) 48%, transparent 64%);
+  transform: translateX(-120%);
+  animation: sheen 2.6s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 4px 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.facts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts span {
+  color: var(--muted);
+  flex: none;
+}
+
+.facts strong {
+  text-align: right;
+  font-weight: 700;
+}
+
+.facts li.story {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.facts li.story strong {
+  text-align: left;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff4e4;
+  color: #7a5332;
+  font-size: 0.86rem;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 99px;
+  background: #eadfce;
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+
+.wait-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.phases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phases li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #b3a394;
+  font-weight: 650;
+}
+
+.phases li i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #eadfce;
+  flex: none;
+}
+
+.phases li[data-state="now"] {
+  color: var(--ink);
+}
+
+.phases li[data-state="now"] i,
+.phases li[data-state="done"] i {
+  background: var(--accent);
+}
+
+.phases li[data-state="done"] {
+  color: #8a4b2b;
+}

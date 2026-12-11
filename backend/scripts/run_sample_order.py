@@ -13,13 +13,11 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
-from sqlalchemy import select
-
-from app.db import SessionLocal
+from app.db import SessionLocal, SyncSession
 from app.models import Order
 from app.orders_service import create_order
 from app.storage import new_order_prefix, public_url, upload_bytes
-from app.worker.tasks import SyncSession, generate_book_task
+from app.worker.tasks import generate_book_task
 
 
 async def create(

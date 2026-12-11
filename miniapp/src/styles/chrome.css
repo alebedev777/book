@@ -1,0 +1,79 @@
+.app {
+  position: relative;
+  width: min(440px, 100%);
+  height: var(--app-height, var(--tg-viewport-stable-height, 100dvh));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(148px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
+  box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
+}
+
+.top {
+  padding: 4px 18px 0;
+  padding-top: calc(4px + var(--chrome-top, 56px) * 0.5);
+  transition: opacity var(--focus-move);
+}
+
+.client-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.client {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.client img,
+.client .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: #eadfce;
+}
+
+.client .avatar {
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  color: #8a4b2b;
+}
+
+.client strong {
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+.brand {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+}
+
+.balance {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}

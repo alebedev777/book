@@ -7,7 +7,8 @@ from app.characters_service import get_character_for_user
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.orders_service import book_to_out, create_order, get_order_for_user, list_done_books, order_to_out, resend_book
+from app.order_present import book_to_out, get_order_for_user, list_done_books, order_to_out, resend_book
+from app.orders_service import create_order
 from app.schemas import BookOut, OrderCreateResponse, OrderOut
 from app.storage import download_bytes, new_order_prefix, upload_bytes
 from app.telegram_auth import validate_init_data

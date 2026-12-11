@@ -86,10 +86,10 @@ cloudflared tunnel --url http://127.0.0.1:8000
 Проверка промптов и картинок одной командой — ключи из корневого `.env`:
 
 ```bash
-cd backend && uv run python scripts/generate_book_local.py
+cd backend && uv run python scripts/generate_book_local.py /path/to/photo.jpg
 ```
 
-Другой файл/имя/тема:
+Другое имя или тема:
 
 ```bash
 uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андрей --age 10 --door feeling --theme fear --style disney
@@ -105,7 +105,7 @@ uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андр�
    - `LANGFUSE_BASE_URL=http://127.0.0.1:3000` (или `LANGFUSE_HOST` — то же самое)
 3. Перезапусти **worker** и **api** (трассы идут из Celery при генерации книги).
 4. В Langfuse: трасса `generate_book` → вложенные `story_text`, `character_vision`, `cast`, `art_direction`, `hero_reference`, `cast_reference`, `cover_image`, `page_image`, вызовы chat через OpenAI SDK.
-5. Промпт сказки — chat prompt `story` (метка `production`). Файлы `shared/prompts/story_system.md` и `story_user.md` — fallback и исходник для публикации:
+5. Текст сказки — chat prompts `situation`, `spine`, `prose`, `review`, `rewrite` (метка `production`). Файлы в `shared/prompts/` — fallback и исходник для публикации:
 
 ```bash
 cd backend && uv run python scripts/push_prompts.py

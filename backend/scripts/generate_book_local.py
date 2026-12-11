@@ -13,8 +13,7 @@ REPO = BACKEND.parent
 sys.path.insert(0, str(BACKEND))
 
 # --- тестовые данные по умолчанию ---
-DEFAULT_PHOTO = Path("/Users/andrey/Desktop/photo_2026-02-02_14-37-52.jpg")
-DEFAULT_CHILD_NAME = "Андрей"
+DEFAULT_CHILD_NAME = "Герой"
 DEFAULT_CHILD_AGE = 10
 DEFAULT_DOOR_ID = "feeling"
 DEFAULT_THEME_ID = "fear"
@@ -25,7 +24,7 @@ OUTPUT_DIR = REPO / "output"
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Сгенерировать книгу в output/")
-    parser.add_argument("photo", nargs="?", type=Path, default=DEFAULT_PHOTO)
+    parser.add_argument("photo", type=Path)
     parser.add_argument("--name", default=DEFAULT_CHILD_NAME)
     parser.add_argument("--age", type=int, default=DEFAULT_CHILD_AGE)
     parser.add_argument("--door", default=DEFAULT_DOOR_ID)
@@ -54,7 +53,7 @@ def main() -> None:
     )
     from app.observability import flush_langfuse, observe, order_trace
     from app.pdf_builder import build_pdf
-    from app.story_generator import generate_story
+    from app.story import generate_story
 
     def _write_json(path: Path, data: object) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -1,0 +1,211 @@
+import logging
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.art_director import collect_cast, direct_book
+from app.billing import refund_reserved_book
+from app.bot_notify import send_text_sync
+from app.catalog import get_style_illustration_brief, get_theme_learning_goal
+from app.config import get_settings
+from app.image_generator import describe_child_from_photo
+from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus
+from app.observability import observe
+from app.pdf_builder import build_pdf
+from app.storage import upload_bytes
+from app.story import generate_story
+from app.worker.celery_app import celery_app
+from app.worker.demo_book import demo_story
+from app.worker.pictures import load_order_photo, render_book
+from app.worker.portraits import save_character_portrait
+
+settings = get_settings()
+logger = logging.getLogger(__name__)
+
+
+def _resolve_learning_goal(order: Order) -> str:
+    if order.theme_id:
+        goal = get_theme_learning_goal(order.theme_id)
+        if goal:
+            return goal
+    if order.custom_theme:
+        return order.custom_theme
+    return "Доброта и забота о других."
+
+
+def _set_progress(session: Session, order: Order, status: OrderStatus, percent: int) -> None:
+    order.status = status
+    order.progress_percent = percent
+    session.commit()
+
+
+def _reusable_hero(session: Session, order: Order) -> tuple[str, str] | None:
+    if order.character_id is None:
+        return None
+    character = session.get(Character, order.character_id)
+    if character is None or not character.character_bible:
+        return None
+    look = session.scalar(
+        select(CharacterLook).where(
+            CharacterLook.character_id == character.id,
+            CharacterLook.style_id == order.style_id,
+            CharacterLook.status == LookStatus.ready,
+        )
+    )
+    if look is None or not look.image_key:
+        return None
+    return character.character_bible, look.image_key
+
+
+def _resolve_character_bible(
+    session: Session,
+    order: Order,
+    *,
+    photo: bytes | None,
+) -> tuple[str, bytes, tuple[str, str] | None]:
+    """Как generate_book_local: после текста — bible по фото; reuse look / сохранённый bible."""
+    reused = _reusable_hero(session, order)
+    if reused:
+        if photo is None:
+            photo = load_order_photo(session, order)
+        return reused[0], photo, reused
+
+    character = session.get(Character, order.character_id) if order.character_id else None
+    if character and character.character_bible:
+        if photo is None:
+            photo = load_order_photo(session, order)
+        return character.character_bible.strip(), photo, None
+
+    if photo is None:
+        photo = load_order_photo(session, order)
+    bible = describe_child_from_photo(photo, child_age=order.child_age)
+    if character and not character.character_bible:
+        character.character_bible = bible
+    order.character_bible = bible
+    session.flush()
+    return bible, photo, None
+
+
+@observe(name="generate_book")
+def run_book_pipeline(self, order: Order, session: Session) -> None:
+    page_count = settings.mvp_pages
+    learning_goal = _resolve_learning_goal(order)
+    style_prompt = get_style_illustration_brief(order.style_id) or ""
+    order_id = order.id
+    user_id = order.telegram_user_id
+
+    try:
+        _set_progress(session, order, OrderStatus.generating_text, 10)
+
+        photo: bytes | None = None
+        hero_sheet: bytes | None = None
+        reused: tuple[str, str] | None = None
+        if not settings.openai_api_key:
+            book = demo_story(order.child_name, page_count)
+            reused = _reusable_hero(session, order)
+            character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
+        else:
+            # 1/8 текст (generate_book_local)
+            generated = generate_story(
+                child_name=order.child_name,
+                child_age=order.child_age,
+                learning_goal=learning_goal,
+                theme_id=order.theme_id,
+                page_count=page_count,
+                problem=order.story_problem or "",
+                register=order.story_register or "life",
+                who=order.story_who or "",
+                scene=order.story_scene or "",
+            )
+            book = generated.book
+            # 2/8 описание героя по фото
+            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
+            # 3/8–4/8 cast + art direction
+            collect_cast(
+                book,
+                character_bible=character_bible,
+                child_age=order.child_age,
+                situation=generated.situation,
+            )
+            direct_book(
+                book,
+                character_bible=character_bible,
+                style_prompt=style_prompt,
+                child_age=order.child_age,
+                situation=generated.situation,
+            )
+
+        order.story_json = book.model_dump()
+        order.character_bible = character_bible
+        session.commit()
+
+        _set_progress(session, order, OrderStatus.generating_images, 35)
+        page_images, cover_bytes, hero_sheet = render_book(
+            session,
+            order,
+            book,
+            style_prompt=style_prompt,
+            character_bible=character_bible,
+            photo=photo,
+            reused=reused,
+            hero_sheet=hero_sheet,
+        )
+        prefix = f"orders/{order.id}"
+
+        _set_progress(session, order, OrderStatus.building_pdf, 88)
+        pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
+        pdf_key = f"{prefix}/book.pdf"
+        upload_bytes(pdf_bytes, pdf_key, "application/pdf")
+
+        preview_keys = [f"{prefix}/pages/{book.pages[i].page:02d}.jpg" for i in range(min(4, len(book.pages)))]
+        order.pdf_key = pdf_key
+        order.preview_keys = preview_keys
+        order.page_count = len(book.pages)
+        order.status = OrderStatus.done
+        order.delivery_status = DeliveryStatus.pending
+        order.progress_percent = 100
+        order.error_code = None
+        order.error_message = None
+        session.commit()
+
+        if order.character_id:
+            try:
+                save_character_portrait(session, order, character_bible, hero_sheet)
+            except Exception:
+                logger.exception("character portrait failed order=%s", order.id)
+                session.rollback()
+
+        try:
+            from app.insights import record_insight
+
+            record_insight(session, order, book)
+            session.commit()
+        except Exception:
+            logger.exception("client insight failed order=%s", order.id)
+            session.rollback()
+
+        celery_app.send_task("app.worker.tasks.send_book_task", args=[str(order.id)])
+    except Exception as exc:
+        session.rollback()
+        failed = session.get(Order, order_id)
+        if failed is None:
+            raise
+        if failed.status == OrderStatus.done:
+            celery_app.send_task("app.worker.tasks.send_book_task", args=[str(failed.id)])
+            return
+        if self.request.retries >= self.max_retries:
+            failed.status = OrderStatus.failed
+            failed.error_code = "generation_failed"
+            failed.error_message = "Не удалось создать книгу. Попробуйте позже."
+            failed.progress_percent = 0
+            refund_reserved_book(session, user_id, order_id)
+            session.commit()
+            try:
+                send_text_sync(
+                    telegram_user_id=user_id,
+                    text="Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз.",
+                )
+            except Exception:
+                logger.exception("failure notice failed order=%s", order_id)
+            raise RuntimeError("generation_failed") from exc
+        raise self.retry(exc=exc, countdown=30) from exc

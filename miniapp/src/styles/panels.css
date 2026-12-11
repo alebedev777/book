@@ -1,0 +1,152 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.invite-panel:not(.empty) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.invite-panel:not(.empty) .invite-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.invite-scroll {
+  margin-inline: -4px;
+  padding: 0 4px 8px;
+}
+
+.panel .primary {
+  flex: none;
+}
+
+.book-list,
+.invite-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-row,
+.invite-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #e6d5c2;
+  background: var(--card);
+  border-radius: 18px;
+  padding: 10px;
+  color: var(--ink);
+}
+
+.book-row img,
+.book-fallback {
+  width: 64px;
+  height: 80px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+  background: #eadfce;
+}
+
+.invite-list img,
+.invite-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: #eadfce;
+}
+
+.invite-avatar {
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  color: #8a4b2b;
+}
+
+.book-fallback {
+  display: block;
+  background:
+    radial-gradient(circle at 50% 40%, #fff6ea, transparent 46%),
+    linear-gradient(160deg, #f3d7b4, #d7e3cf);
+}
+
+.book-row .theme-text,
+.invite-list .theme-text {
+  min-width: 0;
+}
+
+.invite-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.invite-list strong {
+  min-width: 0;
+}
+
+.invite-list em,
+.book-row em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.82rem;
+}
+
+.book-row {
+  cursor: pointer;
+}
+
+.book-row:disabled {
+  opacity: 0.6;
+}
+
+.book-row .theme-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.book-row em {
+  display: block;
+}
+
+.invite-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.invite-hero strong {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 3rem;
+  font-weight: 560;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.invite-hero span,
+.link-line {
+  color: var(--muted);
+}
+
+.link-line {
+  margin: 0;
+  font-size: 0.82rem;
+  word-break: break-all;
+}

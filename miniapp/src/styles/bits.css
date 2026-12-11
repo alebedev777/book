@@ -1,0 +1,87 @@
+.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dock .primary {
+  border: 1px solid #b85a34;
+  color: #fffaf3;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.dock .primary:active:not(:disabled) {
+  background: #b4562e;
+}
+
+.dock .primary:disabled {
+  opacity: 1;
+  border-color: #e4d5c6;
+  background: #efe4d6;
+  color: #9a8676;
+}
+
+.copy-link {
+  gap: 8px;
+}
+
+.copy-link svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.back {
+  border: 0;
+  background: transparent;
+  color: #8a4b2b;
+  font-weight: 750;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+  color: #5e5146;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.consent input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.error {
+  margin: 0 18px 8px;
+  color: #9d341f;
+  font-size: 0.9rem;
+}
+
+.banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fde8e2;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.preview img {
+  width: 100%;
+  border-radius: 16px;
+}
