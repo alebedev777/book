@@ -141,17 +141,6 @@
 
 .suggest-page .suggest-actions {
   display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.suggest-page .suggest-actions .back {
-  flex-shrink: 0;
-  padding-left: 0;
-}
-
-.suggest-page .suggest-actions .primary {
-  flex: 1;
 }
 
 .thanks-screen {

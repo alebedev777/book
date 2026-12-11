@@ -222,12 +222,12 @@ export function SuggestPanel({
         onChange={setText}
         autoFocus
         label="Предложение или проблема"
-        placeholder="Расскажите подробно, что улучшить или что мешает — можно длинно, текстом или кнопкой микрофона"
+        placeholder="Расскажите подробно, что улучшить или что мешает"
         onSend={() => void submit()}
         sending={sending}
       />
       <div className="suggest-actions">
-        <button type="button" className="back" onClick={onBack}>
+        <button type="button" className="primary" onClick={onBack}>
           Назад
         </button>
       </div>
