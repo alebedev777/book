@@ -223,13 +223,12 @@ export function SuggestPanel({
         autoFocus
         label="Предложение или проблема"
         placeholder="Расскажите подробно, что улучшить или что мешает — можно длинно, текстом или кнопкой микрофона"
+        onSend={() => void submit()}
+        sending={sending}
       />
       <div className="suggest-actions">
         <button type="button" className="back" onClick={onBack}>
           Назад
-        </button>
-        <button type="button" className="primary" disabled={!canSend || sending} onClick={() => void submit()}>
-          {sending ? "Отправляем…" : "Отправить"}
         </button>
       </div>
       {error ? <p className="error">{error}</p> : null}

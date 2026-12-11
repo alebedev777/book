@@ -12,6 +12,8 @@ export function WideComposeField({
   rows = 5,
   autoFocus = false,
   withVoice = true,
+  onSend,
+  sending = false,
 }: {
   className?: string;
   id: string;
@@ -23,10 +25,13 @@ export function WideComposeField({
   rows?: number;
   autoFocus?: boolean;
   withVoice?: boolean;
+  onSend?: () => void;
+  sending?: boolean;
 }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const speech = useSpeechField(value, onChange, maxLength);
-  const showMic = withVoice;
+  const hasText = value.trim().length > 0;
+  const showMic = withVoice && (speech.listening || !hasText || !onSend);
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -53,8 +58,29 @@ export function WideComposeField({
             if (speech.listening) speech.stop();
             onChange(event.target.value);
           }}
+          onKeyDown={(event) => {
+            if (!onSend || event.key !== "Enter" || event.shiftKey) return;
+            event.preventDefault();
+            if (speech.listening) speech.stop();
+            onSend();
+          }}
         />
-        {showMic ? <MicButton listening={speech.listening} onClick={speech.toggle} /> : null}
+        {showMic ? (
+          <MicButton listening={speech.listening} onClick={speech.toggle} />
+        ) : onSend ? (
+          <button
+            type="button"
+            className="own-send"
+            disabled={sending || value.trim().length < 2}
+            aria-label={sending ? "Отправляем…" : "Отправить"}
+            onClick={() => {
+              if (speech.listening) speech.stop();
+              onSend();
+            }}
+          >
+            <SendIcon />
+          </button>
+        ) : null}
       </div>
       {withVoice ? (
         <p className={speech.listening ? "voice-hint live" : "voice-hint"} aria-live="polite">
@@ -62,5 +88,13 @@ export function WideComposeField({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4.5 11.2 19 4.8l-6.2 14.2-2.1-5.6-6.2-2.2Z" fill="currentColor" />
+    </svg>
   );
 }

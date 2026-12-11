@@ -9,6 +9,8 @@ export function ClientText({
   autoFocus = false,
   withVoice = true,
   label = "Сообщение",
+  onSend,
+  sending = false,
 }: {
   id?: string;
   value: string;
@@ -18,6 +20,8 @@ export function ClientText({
   autoFocus?: boolean;
   withVoice?: boolean;
   label?: string;
+  onSend?: () => void;
+  sending?: boolean;
 }) {
   return (
     <WideComposeField
@@ -30,6 +34,8 @@ export function ClientText({
       maxLength={maxLength}
       autoFocus={autoFocus}
       withVoice={withVoice}
+      onSend={onSend}
+      sending={sending}
     />
   );
 }

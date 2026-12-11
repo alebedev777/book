@@ -106,6 +106,13 @@
   cursor: not-allowed;
 }
 
+.wide-field-box .own-send {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+}
+
 .client-text.wide-compose {
   flex: 1;
   min-height: 0;
