@@ -31,6 +31,8 @@ def upgrade() -> None:
         sa.Column("first_name", sa.String(128), nullable=True),
         sa.Column("last_name", sa.String(128), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
+        sa.Column("reported_problem", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("sent_suggestion", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.UniqueConstraint("telegram_user_id", name="uq_client_threads_user"),
         sa.UniqueConstraint("thread_id", name="uq_client_threads_thread"),
     )

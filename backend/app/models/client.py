@@ -62,3 +62,5 @@ class ClientThread(Base):
     first_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    reported_problem: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    sent_suggestion: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

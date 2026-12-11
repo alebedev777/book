@@ -22,6 +22,9 @@ from app.models import ClientThread
 logger = logging.getLogger(__name__)
 
 GENERAL_TOPIC_ID = 1
+TOPIC_NAME_LIMIT = 128
+PROBLEM_MARK = "❗"
+SUGGESTION_MARK = "💡"
 STUB_TEXT = "Напишите, чем можем помочь."
 SUPPORT_NOTE = "Клиент открыл поддержку."
 
@@ -38,8 +41,21 @@ def topic_name(user: dict, user_id: int) -> str:
     last = str(user.get("last_name") or "").strip()
     parts = [part for part in (first, last) if part]
     if parts:
-        return " ".join(parts)[:128]
+        return " ".join(parts)[:TOPIC_NAME_LIMIT]
     return f"user_{user_id}"
+
+
+def topic_title(user: dict, user_id: int, *, problem: bool = False, suggestion: bool = False) -> str:
+    marks = ""
+    if problem:
+        marks += PROBLEM_MARK
+    if suggestion:
+        marks += SUGGESTION_MARK
+    base = topic_name(user, user_id)
+    if not marks:
+        return base[:TOPIC_NAME_LIMIT]
+    prefix = f"{marks} "
+    return prefix + base[: TOPIC_NAME_LIMIT - len(prefix)]
 
 
 def is_from_bot(message: dict) -> bool:
@@ -162,6 +178,51 @@ async def create_forum_topic(chat_id: int, name: str) -> int | None:
     return int(thread_id)
 
 
+async def edit_forum_topic(chat_id: int, thread_id: int, name: str) -> bool:
+    body = await api_call(
+        "editForumTopic",
+        {"chat_id": chat_id, "message_thread_id": thread_id, "name": name[:TOPIC_NAME_LIMIT]},
+    )
+    if not body.get("ok"):
+        logger.error("editForumTopic failed: %s", body.get("description"))
+        return False
+    return True
+
+
+def _marks(row: ClientThread | None, *, problem: bool, suggestion: bool) -> tuple[bool, bool]:
+    return (
+        bool(row and row.reported_problem) or problem,
+        bool(row and row.sent_suggestion) or suggestion,
+    )
+
+
+async def _refresh_title(
+    session: AsyncSession,
+    row: ClientThread,
+    user: dict,
+    *,
+    problem: bool,
+    suggestion: bool,
+) -> ClientThread:
+    next_problem, next_suggestion = _marks(row, problem=problem, suggestion=suggestion)
+    if next_problem == row.reported_problem and next_suggestion == row.sent_suggestion:
+        await session.commit()
+        return row
+    profile = user or _user_from_row(row)
+    name = topic_title(
+        profile,
+        row.telegram_user_id,
+        problem=next_problem,
+        suggestion=next_suggestion,
+    )
+    if await edit_forum_topic(_chat_id(), row.thread_id, name):
+        row.reported_problem = next_problem
+        row.sent_suggestion = next_suggestion
+        _copy_names(row, profile)
+    await session.commit()
+    return row
+
+
 async def _save_row(session: AsyncSession, row: ClientThread, user: dict) -> ClientThread | None:
     thread_id = row.thread_id
     user_id = row.telegram_user_id
@@ -190,24 +251,40 @@ async def _save_row(session: AsyncSession, row: ClientThread, user: dict) -> Cli
     return saved
 
 
-async def get_or_create(session: AsyncSession, user_id: int, user: dict | None = None) -> ClientThread | None:
+async def get_or_create(
+    session: AsyncSession,
+    user_id: int,
+    user: dict | None = None,
+    *,
+    problem: bool = False,
+    suggestion: bool = False,
+) -> ClientThread | None:
     user = user or {}
     chat_id = _chat_id()
     if not chat_id:
         return None
 
-    existing = await _get_active(session, user_id)
-    if existing is not None:
-        await session.commit()
-        return existing
+    if not problem and not suggestion:
+        existing = await _get_active(session, user_id)
+        if existing is not None:
+            await session.commit()
+            return existing
 
     await _lock_user(session, user_id)
     existing = await _get_by_user_id(session, user_id)
     if existing is not None and existing.is_active:
+        if problem or suggestion:
+            return await _refresh_title(
+                session, existing, user, problem=problem, suggestion=suggestion
+            )
         await session.commit()
         return existing
 
-    thread_id = await create_forum_topic(chat_id, topic_name(user, user_id))
+    next_problem, next_suggestion = _marks(existing, problem=problem, suggestion=suggestion)
+    thread_id = await create_forum_topic(
+        chat_id,
+        topic_title(user, user_id, problem=next_problem, suggestion=next_suggestion),
+    )
     if thread_id is None:
         await session.rollback()
         return None
@@ -229,6 +306,8 @@ async def get_or_create(session: AsyncSession, user_id: int, user: dict | None =
         if row.username:
             row.username = row.username.lstrip("@")
         session.add(row)
+    row.reported_problem = next_problem
+    row.sent_suggestion = next_suggestion
     return await _save_row(session, row, user)
 
 
@@ -238,6 +317,8 @@ async def recreate(
     user: dict | None,
     *,
     failed_thread_id: int,
+    problem: bool = False,
+    suggestion: bool = False,
 ) -> ClientThread | None:
     chat_id = _chat_id()
     if not chat_id:
@@ -245,11 +326,17 @@ async def recreate(
     await _lock_user(session, user_id)
     row = await _get_by_user_id(session, user_id)
     if row is not None and row.is_active and row.thread_id != failed_thread_id:
+        if problem or suggestion:
+            return await _refresh_title(session, row, user or {}, problem=problem, suggestion=suggestion)
         await session.commit()
         return row
 
     profile = user or (_user_from_row(row) if row is not None else {"id": user_id})
-    thread_id = await create_forum_topic(chat_id, topic_name(profile, user_id))
+    next_problem, next_suggestion = _marks(row, problem=problem, suggestion=suggestion)
+    thread_id = await create_forum_topic(
+        chat_id,
+        topic_title(profile, user_id, problem=next_problem, suggestion=next_suggestion),
+    )
     if thread_id is None:
         await session.rollback()
         return None
@@ -265,6 +352,8 @@ async def recreate(
         row.thread_id = thread_id
         row.is_active = True
     _copy_names(row, profile)
+    row.reported_problem = next_problem
+    row.sent_suggestion = next_suggestion
     return await _save_row(session, row, profile)
 
 
@@ -273,8 +362,11 @@ async def _send_in_topic(
     user_id: int,
     user: dict | None,
     send: Callable[[int], Awaitable[DeliverResult]],
+    *,
+    problem: bool = False,
+    suggestion: bool = False,
 ) -> bool:
-    row = await get_or_create(session, user_id, user)
+    row = await get_or_create(session, user_id, user, problem=problem, suggestion=suggestion)
     if row is None:
         return False
     used = row.thread_id
@@ -288,6 +380,8 @@ async def _send_in_topic(
         user_id,
         user or _user_from_row(row),
         failed_thread_id=used,
+        problem=problem,
+        suggestion=suggestion,
     )
     if fresh is None:
         return False
@@ -301,6 +395,9 @@ async def send_to_topic(
     method: str,
     payload: dict,
     user: dict | None = None,
+    *,
+    problem: bool = False,
+    suggestion: bool = False,
 ) -> bool:
     chat_id = _chat_id()
     if not chat_id:
@@ -309,7 +406,9 @@ async def send_to_topic(
     async def send(thread_id: int) -> DeliverResult:
         return await deliver(method, chat_id, payload, thread_id=thread_id)
 
-    return await _send_in_topic(session, user_id, user, send)
+    return await _send_in_topic(
+        session, user_id, user, send, problem=problem, suggestion=suggestion
+    )
 
 
 async def send_file_to_topic(
@@ -323,6 +422,8 @@ async def send_file_to_topic(
     mime: str,
     extra: dict | None = None,
     user: dict | None = None,
+    problem: bool = False,
+    suggestion: bool = False,
 ) -> bool:
     chat_id = _chat_id()
     if not chat_id:
@@ -340,7 +441,9 @@ async def send_file_to_topic(
             thread_id=thread_id,
         )
 
-    return await _send_in_topic(session, user_id, user, send)
+    return await _send_in_topic(
+        session, user_id, user, send, problem=problem, suggestion=suggestion
+    )
 
 
 async def notify_client_stub(telegram_user_id: int) -> bool:
@@ -361,6 +464,7 @@ async def open_support(session: AsyncSession, telegram_user_id: int, user: dict)
         "sendMessage",
         {"text": SUPPORT_NOTE},
         user=user,
+        problem=True,
     )
     if not posted:
         raise ThreadError("topic_failed")
@@ -384,6 +488,7 @@ async def deliver_suggestion(
         "sendMessage",
         {"text": label},
         user=user,
+        suggestion=True,
     )
     if not posted:
         logger.error("suggestion topic failed user=%s", telegram_user_id)
@@ -399,6 +504,7 @@ async def deliver_suggestion(
             content=audio_bytes,
             mime=mime or "application/octet-stream",
             user=user,
+            suggestion=True,
         )
         if not voiced:
             logger.error("suggestion voice failed user=%s", telegram_user_id)

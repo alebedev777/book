@@ -1,7 +1,15 @@
 import unittest
 
 from app.bot_notify import thread_missing
-from app.client_threads import GENERAL_TOPIC_ID, is_from_bot, payload_from_message, topic_name
+from app.client_threads import (
+    GENERAL_TOPIC_ID,
+    PROBLEM_MARK,
+    SUGGESTION_MARK,
+    is_from_bot,
+    payload_from_message,
+    topic_name,
+    topic_title,
+)
 
 
 class TopicNameTests(unittest.TestCase):
@@ -22,6 +30,26 @@ class TopicNameTests(unittest.TestCase):
 
     def test_long_name_is_clipped(self) -> None:
         self.assertEqual(len(topic_name({"first_name": "А" * 200}, 1)), 128)
+
+
+class TopicTitleTests(unittest.TestCase):
+    def test_suggestion_mark(self) -> None:
+        self.assertEqual(topic_title({"username": "Ann"}, 1, suggestion=True), f"{SUGGESTION_MARK} @Ann")
+
+    def test_problem_mark(self) -> None:
+        self.assertEqual(topic_title({"username": "Ann"}, 1, problem=True), f"{PROBLEM_MARK} @Ann")
+
+    def test_both_marks_stay(self) -> None:
+        title = topic_title({"username": "Ann"}, 1, problem=True, suggestion=True)
+        self.assertEqual(title, f"{PROBLEM_MARK}{SUGGESTION_MARK} @Ann")
+
+    def test_plain_name_has_no_mark(self) -> None:
+        self.assertEqual(topic_title({"username": "Ann"}, 1), "@Ann")
+
+    def test_marked_name_stays_within_limit(self) -> None:
+        title = topic_title({"first_name": "А" * 200}, 1, problem=True, suggestion=True)
+        self.assertLessEqual(len(title), 128)
+        self.assertTrue(title.startswith(f"{PROBLEM_MARK}{SUGGESTION_MARK} "))
 
 
 class PayloadTests(unittest.TestCase):

@@ -66,3 +66,16 @@ def apply_schema_patches(connection: Connection) -> None:
     )
     connection.execute(text("ALTER TABLE orders ALTER COLUMN delivery_status SET DEFAULT 'pending'"))
     connection.execute(text("ALTER TABLE orders ALTER COLUMN delivery_status SET NOT NULL"))
+
+    threads = connection.execute(text("SELECT to_regclass('public.client_threads')")).scalar()
+    if threads:
+        connection.execute(
+            text(
+                "ALTER TABLE client_threads ADD COLUMN IF NOT EXISTS reported_problem BOOLEAN NOT NULL DEFAULT false"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE client_threads ADD COLUMN IF NOT EXISTS sent_suggestion BOOLEAN NOT NULL DEFAULT false"
+            )
+        )
