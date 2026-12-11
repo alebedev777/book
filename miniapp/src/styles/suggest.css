@@ -10,6 +10,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-bottom: 6px;
 }
 
 .stage:has(.own-theme) > .step-pane {

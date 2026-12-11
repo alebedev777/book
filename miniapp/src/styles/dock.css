@@ -74,12 +74,12 @@
   transition: opacity var(--focus-move);
 }
 
-html[data-keyboard="open"] .app {
-  padding-bottom: 0;
+.app:has(.own-theme) {
+  padding-bottom: calc(132px + env(safe-area-inset-bottom));
 }
 
-html[data-keyboard="open"] .stage:has(.own-theme) {
-  padding-bottom: 6px;
+html[data-keyboard="open"] .app {
+  padding-bottom: 0;
 }
 
 html[data-keyboard="open"] .menu-bar,
