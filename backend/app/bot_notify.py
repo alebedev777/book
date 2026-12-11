@@ -162,7 +162,7 @@ class DeliverResult:
 
 def thread_missing(body: dict) -> bool:
     description = str(body.get("description") or "").lower()
-    return "message thread not found" in description
+    return "message thread not found" in description or "topic_id_invalid" in description
 
 
 async def api_call(method: str, payload: dict, *, timeout: float = 30) -> dict:

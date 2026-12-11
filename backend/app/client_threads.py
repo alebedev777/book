@@ -15,18 +15,19 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import DeliverResult, api_call, deliver, deliver_file, send_text
+from app.bot_notify import DeliverResult, api_call, deliver, deliver_file, send_text, thread_missing
 from app.config import get_settings
-from app.models import ClientThread
+from app.models import ClientThread, User
 
 logger = logging.getLogger(__name__)
 
 GENERAL_TOPIC_ID = 1
 TOPIC_NAME_LIMIT = 128
-PROBLEM_MARK = "❗"
-SUGGESTION_MARK = "💡"
+MARK_PROBLEM = "problem"
+MARK_SUGGESTION = "suggestion"
+SUPPORT_ICON = "5379748062124056162"
+IDEA_ICON = "5312536423851630001"
 STUB_TEXT = "Напишите, чем можем помочь."
-SUPPORT_NOTE = "Клиент открыл поддержку."
 
 
 class ThreadError(Exception):
@@ -45,17 +46,39 @@ def topic_name(user: dict, user_id: int) -> str:
     return f"user_{user_id}"
 
 
-def topic_title(user: dict, user_id: int, *, problem: bool = False, suggestion: bool = False) -> str:
-    marks = ""
+def topic_title(user: dict, user_id: int) -> str:
+    return topic_name(user, user_id)[:TOPIC_NAME_LIMIT]
+
+
+def topic_icon(mark: str | None) -> str | None:
+    if mark == MARK_PROBLEM:
+        return SUPPORT_ICON
+    if mark == MARK_SUGGESTION:
+        return IDEA_ICON
+    return None
+
+
+def action_mark(*, problem: bool, suggestion: bool) -> str | None:
     if problem:
-        marks += PROBLEM_MARK
+        return MARK_PROBLEM
     if suggestion:
-        marks += SUGGESTION_MARK
-    base = topic_name(user, user_id)
-    if not marks:
-        return base[:TOPIC_NAME_LIMIT]
-    prefix = f"{marks} "
-    return prefix + base[: TOPIC_NAME_LIMIT - len(prefix)]
+        return MARK_SUGGESTION
+    return None
+
+
+def fallback_mark(
+    *,
+    topic_mark: str | None,
+    reported_problem: bool,
+    sent_suggestion: bool,
+) -> str | None:
+    if topic_mark in (MARK_PROBLEM, MARK_SUGGESTION):
+        return topic_mark
+    if reported_problem:
+        return MARK_PROBLEM
+    if sent_suggestion:
+        return MARK_SUGGESTION
+    return None
 
 
 def is_from_bot(message: dict) -> bool:
@@ -161,8 +184,11 @@ async def get_by_thread_id(session: AsyncSession, thread_id: int) -> ClientThrea
     return result.scalar_one_or_none()
 
 
-async def create_forum_topic(chat_id: int, name: str) -> int | None:
-    body = await api_call("createForumTopic", {"chat_id": chat_id, "name": name[:128]})
+async def create_forum_topic(chat_id: int, name: str, *, icon: str | None = None) -> int | None:
+    payload: dict = {"chat_id": chat_id, "name": name[:TOPIC_NAME_LIMIT]}
+    if icon:
+        payload["icon_custom_emoji_id"] = icon
+    body = await api_call("createForumTopic", payload)
     if not body.get("ok"):
         logger.error("createForumTopic failed: %s", body.get("description"))
         return None
@@ -178,22 +204,41 @@ async def create_forum_topic(chat_id: int, name: str) -> int | None:
     return int(thread_id)
 
 
-async def edit_forum_topic(chat_id: int, thread_id: int, name: str) -> bool:
-    body = await api_call(
-        "editForumTopic",
-        {"chat_id": chat_id, "message_thread_id": thread_id, "name": name[:TOPIC_NAME_LIMIT]},
-    )
+async def edit_forum_topic(
+    chat_id: int,
+    thread_id: int,
+    name: str,
+    *,
+    icon: str | None = None,
+) -> tuple[bool, str]:
+    payload: dict = {
+        "chat_id": chat_id,
+        "message_thread_id": thread_id,
+        "name": name[:TOPIC_NAME_LIMIT],
+    }
+    if icon:
+        payload["icon_custom_emoji_id"] = icon
+    body = await api_call("editForumTopic", payload)
     if not body.get("ok"):
-        logger.error("editForumTopic failed: %s", body.get("description"))
-        return False
-    return True
+        description = str(body.get("description") or "")
+        if thread_missing({"description": description}):
+            logger.warning("editForumTopic missed: %s", description)
+        else:
+            logger.error("editForumTopic failed: %s", description)
+        return False, description
+    return True, ""
 
 
-def _marks(row: ClientThread | None, *, problem: bool, suggestion: bool) -> tuple[bool, bool]:
-    return (
-        bool(row and row.reported_problem) or problem,
-        bool(row and row.sent_suggestion) or suggestion,
+def _flags(row: ClientThread | None, *, problem: bool, suggestion: bool) -> tuple[bool, bool, str | None]:
+    next_problem = bool(row and row.reported_problem) or problem
+    next_suggestion = bool(row and row.sent_suggestion) or suggestion
+    fresh = action_mark(problem=problem, suggestion=suggestion)
+    mark = fresh or fallback_mark(
+        topic_mark=row.topic_mark if row is not None else None,
+        reported_problem=next_problem,
+        sent_suggestion=next_suggestion,
     )
+    return next_problem, next_suggestion, mark
 
 
 async def _refresh_title(
@@ -204,20 +249,21 @@ async def _refresh_title(
     problem: bool,
     suggestion: bool,
 ) -> ClientThread:
-    next_problem, next_suggestion = _marks(row, problem=problem, suggestion=suggestion)
-    if next_problem == row.reported_problem and next_suggestion == row.sent_suggestion:
+    next_problem, next_suggestion, mark = _flags(row, problem=problem, suggestion=suggestion)
+    if (
+        next_problem == row.reported_problem
+        and next_suggestion == row.sent_suggestion
+        and mark == row.topic_mark
+    ):
         await session.commit()
         return row
     profile = user or _user_from_row(row)
-    name = topic_title(
-        profile,
-        row.telegram_user_id,
-        problem=next_problem,
-        suggestion=next_suggestion,
-    )
-    if await edit_forum_topic(_chat_id(), row.thread_id, name):
+    name = topic_title(profile, row.telegram_user_id)
+    edited, _description = await edit_forum_topic(_chat_id(), row.thread_id, name, icon=topic_icon(mark))
+    if edited:
         row.reported_problem = next_problem
         row.sent_suggestion = next_suggestion
+        row.topic_mark = mark
         _copy_names(row, profile)
     await session.commit()
     return row
@@ -226,6 +272,9 @@ async def _refresh_title(
 async def _save_row(session: AsyncSession, row: ClientThread, user: dict) -> ClientThread | None:
     thread_id = row.thread_id
     user_id = row.telegram_user_id
+    reported_problem = row.reported_problem
+    sent_suggestion = row.sent_suggestion
+    topic_mark = row.topic_mark
     try:
         await session.commit()
         return row
@@ -241,6 +290,9 @@ async def _save_row(session: AsyncSession, row: ClientThread, user: dict) -> Cli
         return saved
     saved.thread_id = thread_id
     saved.is_active = True
+    saved.reported_problem = reported_problem
+    saved.sent_suggestion = sent_suggestion
+    saved.topic_mark = topic_mark
     _copy_names(saved, user)
     try:
         await session.commit()
@@ -269,6 +321,7 @@ async def get_or_create(
         if existing is not None:
             await session.commit()
             return existing
+        return None
 
     await _lock_user(session, user_id)
     existing = await _get_by_user_id(session, user_id)
@@ -280,10 +333,11 @@ async def get_or_create(
         await session.commit()
         return existing
 
-    next_problem, next_suggestion = _marks(existing, problem=problem, suggestion=suggestion)
+    next_problem, next_suggestion, mark = _flags(existing, problem=problem, suggestion=suggestion)
     thread_id = await create_forum_topic(
         chat_id,
-        topic_title(user, user_id, problem=next_problem, suggestion=next_suggestion),
+        topic_title(user, user_id),
+        icon=topic_icon(mark),
     )
     if thread_id is None:
         await session.rollback()
@@ -308,6 +362,7 @@ async def get_or_create(
         session.add(row)
     row.reported_problem = next_problem
     row.sent_suggestion = next_suggestion
+    row.topic_mark = mark
     return await _save_row(session, row, user)
 
 
@@ -332,10 +387,11 @@ async def recreate(
         return row
 
     profile = user or (_user_from_row(row) if row is not None else {"id": user_id})
-    next_problem, next_suggestion = _marks(row, problem=problem, suggestion=suggestion)
+    next_problem, next_suggestion, mark = _flags(row, problem=problem, suggestion=suggestion)
     thread_id = await create_forum_topic(
         chat_id,
-        topic_title(profile, user_id, problem=next_problem, suggestion=next_suggestion),
+        topic_title(profile, user_id),
+        icon=topic_icon(mark),
     )
     if thread_id is None:
         await session.rollback()
@@ -354,6 +410,7 @@ async def recreate(
     _copy_names(row, profile)
     row.reported_problem = next_problem
     row.sent_suggestion = next_suggestion
+    row.topic_mark = mark
     return await _save_row(session, row, profile)
 
 
@@ -455,21 +512,45 @@ async def notify_client_stub(telegram_user_id: int) -> bool:
     return True
 
 
+async def mark_support_pending(session: AsyncSession, telegram_user_id: int, user: dict) -> None:
+    from app.characters_service import upsert_user
+
+    profile = dict(user or {})
+    profile["id"] = telegram_user_id
+    row = await upsert_user(session, profile)
+    row.support_pending = True
+    await session.commit()
+
+
 async def open_support(session: AsyncSession, telegram_user_id: int, user: dict) -> None:
     if not _chat_id():
         raise ThreadError("chat_missing")
-    posted = await send_to_topic(
-        session,
-        telegram_user_id,
-        "sendMessage",
-        {"text": SUPPORT_NOTE},
-        user=user,
-        problem=True,
-    )
-    if not posted:
-        raise ThreadError("topic_failed")
+    await mark_support_pending(session, telegram_user_id, user)
     if not await notify_client_stub(telegram_user_id):
         raise ThreadError("stub_failed")
+
+
+async def sync_topic_icons(session: AsyncSession) -> None:
+    chat_id = _chat_id()
+    if not chat_id:
+        return
+    result = await session.execute(select(ClientThread).where(ClientThread.is_active.is_(True)))
+    for row in result.scalars():
+        mark = fallback_mark(
+            topic_mark=row.topic_mark,
+            reported_problem=row.reported_problem,
+            sent_suggestion=row.sent_suggestion,
+        )
+        if mark is None:
+            continue
+        name = topic_title(_user_from_row(row), row.telegram_user_id)
+        edited, description = await edit_forum_topic(chat_id, row.thread_id, name, icon=topic_icon(mark))
+        if edited:
+            row.topic_mark = mark
+        elif thread_missing({"description": description}):
+            row.is_active = False
+            logger.warning("client topic is gone user=%s thread=%s", row.telegram_user_id, row.thread_id)
+    await session.commit()
 
 
 async def deliver_suggestion(
@@ -524,10 +605,22 @@ async def relay_client_message(session: AsyncSession, message: dict) -> None:
     packed = payload_from_message(message)
     if not packed:
         return
+    user_id = int(user_id)
+    account = await session.get(User, user_id)
+    pending = bool(account is not None and account.support_pending)
+    active = await _get_active(session, user_id)
+    if active is None and not pending:
+        return
     method, payload = packed
-    ok = await send_to_topic(session, int(user_id), method, payload, user=from_user)
+    ok = await send_to_topic(session, user_id, method, payload, user=from_user, problem=pending)
     if not ok:
         logger.error("client -> topic failed user_id=%s", user_id)
+        return
+    if pending:
+        account = await session.get(User, user_id)
+        if account is not None and account.support_pending:
+            account.support_pending = False
+            await session.commit()
 
 
 async def relay_manager_message(session: AsyncSession, message: dict, chat_id: int) -> None:

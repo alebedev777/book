@@ -34,8 +34,8 @@ function ThanksScreen() {
       <h1 tabIndex={-1} ref={title}>
         Спасибо
       </h1>
-      <p>Мы прочитали ваше предложение.</p>
-      <p className="thanks-next">Сейчас откроем профиль.</p>
+      <p>Мы прочитаем ваше предложение.</p>
+      <p className="thanks-next">и обязательно к вам вернемся.</p>
     </div>
   );
 }

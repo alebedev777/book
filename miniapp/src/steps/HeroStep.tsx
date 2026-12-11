@@ -116,7 +116,6 @@ export function HeroStep({
                 <img src={character.photo_url} alt="" />
                 <span className="theme-text">
                   <strong>{character.name}</strong>
-                  <em>Портрет появится после первой книги</em>
                 </span>
               </button>
             )}

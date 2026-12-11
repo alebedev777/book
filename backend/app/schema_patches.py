@@ -20,6 +20,9 @@ def apply_schema_patches(connection: Connection) -> None:
     connection.execute(
         text("ALTER TABLE users ADD COLUMN IF NOT EXISTS amount_paid_minor INTEGER NOT NULL DEFAULT 0")
     )
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS support_pending BOOLEAN NOT NULL DEFAULT false")
+    )
     missing = connection.execute(
         text("SELECT telegram_user_id FROM users WHERE referral_code IS NULL")
     ).fetchall()
@@ -78,4 +81,7 @@ def apply_schema_patches(connection: Connection) -> None:
             text(
                 "ALTER TABLE client_threads ADD COLUMN IF NOT EXISTS sent_suggestion BOOLEAN NOT NULL DEFAULT false"
             )
+        )
+        connection.execute(
+            text("ALTER TABLE client_threads ADD COLUMN IF NOT EXISTS topic_mark VARCHAR(16)")
         )

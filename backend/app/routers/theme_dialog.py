@@ -1,5 +1,7 @@
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+import json
+
+from fastapi import APIRouter, Form, HTTPException, status
+from pydantic import BaseModel
 
 from app.config import get_settings
 from app.telegram_auth import validate_init_data
@@ -8,31 +10,36 @@ from app.theme_dialog import clip_history, reply_theme
 router = APIRouter(prefix="/api", tags=["theme"])
 
 
-class ThemeMessage(BaseModel):
-    role: str
-    content: str = ""
-
-
-class ThemeDialogIn(BaseModel):
-    init_data: str
-    messages: list[ThemeMessage] = Field(default_factory=list)
-
-
 class ThemeDialogOut(BaseModel):
     reply: str
 
 
+def _history(raw: str) -> list[tuple[str, str]]:
+    try:
+        parsed = json.loads(raw or "[]")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Не получилось разобрать историю.") from exc
+    if not isinstance(parsed, list):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Не получилось разобрать историю.")
+    items: list[tuple[str, str]] = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "")
+        content = str(item.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            items.append((role, content))
+    return clip_history(items)
+
+
 @router.post("/theme-dialog", response_model=ThemeDialogOut)
-async def post_theme_dialog(body: ThemeDialogIn) -> ThemeDialogOut:
+async def post_theme_dialog(
+    init_data: str = Form(...),
+    messages: str = Form("[]"),
+) -> ThemeDialogOut:
     settings = get_settings()
-    validate_init_data(body.init_data, settings.bot_token)
-    history = clip_history(
-        [
-            (item.role, item.content.strip())
-            for item in body.messages
-            if item.role in ("user", "assistant") and item.content.strip()
-        ]
-    )
+    validate_init_data(init_data, settings.bot_token)
+    history = _history(messages)
     try:
         return ThemeDialogOut(reply=reply_theme(history))
     except ValueError as exc:

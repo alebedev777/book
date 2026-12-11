@@ -143,11 +143,10 @@ const THEME_FALLBACKS = [
 export async function replyTheme(initData: string, messages: ThemeChatMessage[]): Promise<string> {
   const said = messages.filter((item) => item.role === "user").length;
   if (isDemo()) return THEME_FALLBACKS[Math.min(said - 1, THEME_FALLBACKS.length - 1)] ?? THEME_FALLBACKS[0];
-  const r = await fetch(`${API}/api/theme-dialog`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ init_data: initData, messages }),
-  });
+  const form = new FormData();
+  form.append("init_data", initData);
+  form.append("messages", JSON.stringify(messages));
+  const r = await fetch(`${API}/api/theme-dialog`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     throw new Error(body.detail || "theme_dialog_failed");

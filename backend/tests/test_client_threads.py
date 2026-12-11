@@ -3,10 +3,15 @@ import unittest
 from app.bot_notify import thread_missing
 from app.client_threads import (
     GENERAL_TOPIC_ID,
-    PROBLEM_MARK,
-    SUGGESTION_MARK,
+    IDEA_ICON,
+    MARK_PROBLEM,
+    MARK_SUGGESTION,
+    SUPPORT_ICON,
+    action_mark,
+    fallback_mark,
     is_from_bot,
     payload_from_message,
+    topic_icon,
     topic_name,
     topic_title,
 )
@@ -33,23 +38,35 @@ class TopicNameTests(unittest.TestCase):
 
 
 class TopicTitleTests(unittest.TestCase):
-    def test_suggestion_mark(self) -> None:
-        self.assertEqual(topic_title({"username": "Ann"}, 1, suggestion=True), f"{SUGGESTION_MARK} @Ann")
-
-    def test_problem_mark(self) -> None:
-        self.assertEqual(topic_title({"username": "Ann"}, 1, problem=True), f"{PROBLEM_MARK} @Ann")
-
-    def test_both_marks_stay(self) -> None:
-        title = topic_title({"username": "Ann"}, 1, problem=True, suggestion=True)
-        self.assertEqual(title, f"{PROBLEM_MARK}{SUGGESTION_MARK} @Ann")
-
-    def test_plain_name_has_no_mark(self) -> None:
+    def test_name_has_no_emoji(self) -> None:
         self.assertEqual(topic_title({"username": "Ann"}, 1), "@Ann")
 
-    def test_marked_name_stays_within_limit(self) -> None:
-        title = topic_title({"first_name": "А" * 200}, 1, problem=True, suggestion=True)
-        self.assertLessEqual(len(title), 128)
-        self.assertTrue(title.startswith(f"{PROBLEM_MARK}{SUGGESTION_MARK} "))
+    def test_long_name_is_clipped(self) -> None:
+        self.assertEqual(len(topic_title({"first_name": "А" * 200}, 1)), 128)
+
+    def test_support_icon(self) -> None:
+        self.assertEqual(action_mark(problem=True, suggestion=False), MARK_PROBLEM)
+        self.assertEqual(topic_icon(MARK_PROBLEM), SUPPORT_ICON)
+
+    def test_idea_icon(self) -> None:
+        self.assertEqual(action_mark(problem=False, suggestion=True), MARK_SUGGESTION)
+        self.assertEqual(topic_icon(MARK_SUGGESTION), IDEA_ICON)
+
+    def test_latest_action_replaces_the_other(self) -> None:
+        self.assertEqual(action_mark(problem=True, suggestion=False), MARK_PROBLEM)
+        self.assertEqual(action_mark(problem=False, suggestion=True), MARK_SUGGESTION)
+
+    def test_both_saved_flags_show_support(self) -> None:
+        self.assertEqual(
+            fallback_mark(topic_mark=None, reported_problem=True, sent_suggestion=True),
+            MARK_PROBLEM,
+        )
+
+    def test_saved_mark_wins_over_old_flags(self) -> None:
+        self.assertEqual(
+            fallback_mark(topic_mark=MARK_SUGGESTION, reported_problem=True, sent_suggestion=True),
+            MARK_SUGGESTION,
+        )
 
 
 class PayloadTests(unittest.TestCase):
@@ -98,6 +115,9 @@ class BotMessageTests(unittest.TestCase):
 class ThreadMissingTests(unittest.TestCase):
     def test_detects_deleted_topic(self) -> None:
         self.assertTrue(thread_missing({"description": "Bad Request: message thread not found"}))
+
+    def test_invalid_topic_id_is_a_dead_topic(self) -> None:
+        self.assertTrue(thread_missing({"description": "Bad Request: TOPIC_ID_INVALID"}))
 
     def test_other_errors_are_not_a_dead_topic(self) -> None:
         self.assertFalse(thread_missing({"description": "chat not found"}))

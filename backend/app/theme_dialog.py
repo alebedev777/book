@@ -1,6 +1,5 @@
 from app.config import get_settings
 from app.llm_json import complete_json
-from app.moderation import moderate_text
 
 _FALLBACKS = (
     "Кто в этой истории рядом с ребёнком?",
@@ -21,8 +20,6 @@ def reply_theme(messages: list[tuple[str, str]]) -> str:
     if not users or len(users[-1]) < 2:
         raise ValueError("short_draft")
     settings = get_settings()
-    if settings.moderate_custom_themes:
-        moderate_text("\n".join(users)[: _KEEP_TURNS * _TURN_LIMIT])
     if not settings.openai_api_key:
         return _fallback(len(users))
     data = complete_json("theme_chat", temperature=0.5, transcript=_transcript(messages))

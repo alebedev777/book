@@ -64,3 +64,4 @@ class ClientThread(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     reported_problem: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     sent_suggestion: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    topic_mark: Mapped[str | None] = mapped_column(String(16), nullable=True)

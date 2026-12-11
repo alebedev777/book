@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { startTransition, useRef, useState } from "react";
 import { replyTheme, type ThemeChatMessage } from "./api";
 
 export type ChatLine = { role: "user" | "assistant"; text: string };
 
-const GREETING =
+export const GREETING =
   "Напишите, что случилось. Я задам вопрос или предложу деталь. «Дальше» заберёт в книгу всё, что вы написали.";
 const MIN_MESSAGE = 2;
 
@@ -34,11 +34,16 @@ export function useOwnTalk() {
     const text = draft.trim();
     if (text.length < MIN_MESSAGE || busy || sending.current) return;
     sending.current = true;
-    const next = [...lines, { role: "user" as const, text }];
-    setLines(next);
-    setDraft("");
-    setBusy(true);
-    setError(null);
+    const next = [
+      ...lines.filter((line) => line.text !== GREETING),
+      { role: "user" as const, text },
+    ];
+    startTransition(() => {
+      setLines(next);
+      setDraft("");
+      setBusy(true);
+      setError(null);
+    });
     const payload: ThemeChatMessage[] = next
       .filter((line) => line.text !== GREETING && line.text.trim())
       .map((line) => ({ role: line.role, content: line.text.trim() }));

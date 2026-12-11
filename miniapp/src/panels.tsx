@@ -117,7 +117,7 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
         {copied ? <CopiedIcon /> : null}
         {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
       </button>
-      {link ? <p className="link-line">{link}</p> : <p className="quiet">Ссылка появится, когда у бота будет имя.</p>}
+      {/* {link ? <p className="link-line">{link}</p> : <p className="quiet">Ссылка появится, когда у бота будет имя.</p>} */}
     </div>
   );
 }

@@ -35,6 +35,10 @@
   animation: var(--duration-exit) ease-in both fade reverse;
 }
 
+::view-transition-old(.greeting-out) {
+  animation: 320ms ease-in both fade reverse;
+}
+
 ::view-transition {
   pointer-events: none;
 }

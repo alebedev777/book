@@ -28,7 +28,7 @@ from app.billing import (  # noqa: E402
 )
 from app.bot_notify import send_text  # noqa: E402
 from app.characters_service import upsert_user  # noqa: E402
-from app.client_threads import relay_client_message, relay_manager_message  # noqa: E402
+from app.client_threads import relay_client_message, relay_manager_message, sync_topic_icons  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
 from app.models import User  # noqa: E402
@@ -294,6 +294,8 @@ async def main() -> None:
         raise RuntimeError("BOT_TOKEN is required")
 
     ensure_schema()
+    async with SessionLocal() as session:
+        await sync_topic_icons(session)
     bot = Bot(token=settings.bot_token)
     me = await bot.get_me()
     BOT_USERNAME = (settings.bot_username or me.username or "").lstrip("@")

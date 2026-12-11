@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, ViewTransition } from "react";
 import { MicButton, useSpeechField } from "../MicButton";
-import type { useOwnTalk } from "../ownTalk";
+import { GREETING, type useOwnTalk } from "../ownTalk";
 
 type Talk = ReturnType<typeof useOwnTalk>;
 
@@ -27,11 +27,18 @@ export function OwnStep({ talk, initData }: { talk: Talk; initData: string }) {
   return (
     <div className="own-theme">
       <div className="own-log" ref={logRef}>
-        {talk.lines.map((line, index) => (
-          <p key={`${line.role}-${index}`} className={line.role === "user" ? "own-bubble mine" : "own-bubble"}>
-            {line.text}
-          </p>
-        ))}
+        {talk.lines.some((line) => line.text === GREETING) ? (
+          <ViewTransition exit="greeting-out" default="none">
+            <p className="own-bubble">{GREETING}</p>
+          </ViewTransition>
+        ) : null}
+        {talk.lines
+          .filter((line) => line.text !== GREETING)
+          .map((line, index) => (
+            <p key={`${line.role}-${index}`} className={line.role === "user" ? "own-bubble mine" : "own-bubble"}>
+              {line.text}
+            </p>
+          ))}
         {talk.busy ? <p className="own-bubble">…</p> : null}
       </div>
       <form
