@@ -508,7 +508,6 @@ async def deliver_suggestion(
         )
         if not voiced:
             logger.error("suggestion voice failed user=%s", telegram_user_id)
-    await notify_client_stub(telegram_user_id)
 
 
 async def relay_client_message(session: AsyncSession, message: dict) -> None:

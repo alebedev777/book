@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.account_service import referrals_out, save_suggestion
@@ -12,10 +11,6 @@ from app.telegram_auth import validate_init_data
 router = APIRouter(prefix="/api", tags=["account"])
 
 _SUPPORT_UNAVAILABLE = "Поддержка сейчас недоступна. Попробуйте ещё раз."
-
-
-class SupportIn(BaseModel):
-    init_data: str
 
 
 @router.get("/referrals", response_model=ReferralsOut)
@@ -52,9 +47,12 @@ async def post_feedback(
 
 
 @router.post("/support")
-async def post_support(body: SupportIn, db: AsyncSession = Depends(get_db)) -> dict:
+async def post_support(
+    init_data: str = Form(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
     settings = get_settings()
-    auth = validate_init_data(body.init_data, settings.bot_token)
+    auth = validate_init_data(init_data, settings.bot_token)
     try:
         await open_support(db, auth["telegram_user_id"], auth["user"])
     except ThreadError as exc:

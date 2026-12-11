@@ -158,11 +158,9 @@ export async function replyTheme(initData: string, messages: ThemeChatMessage[])
 
 export async function openSupport(initData: string): Promise<void> {
   if (isDemo()) return;
-  const r = await fetch(`${API}/api/support`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ init_data: initData }),
-  });
+  const form = new FormData();
+  form.append("init_data", initData);
+  const r = await fetch(`${API}/api/support`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     const detail = typeof body.detail === "string" ? body.detail : "";

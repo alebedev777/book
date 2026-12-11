@@ -93,12 +93,13 @@ export function WizardDock({
   const view = face.current;
   const [dockHeld, setDockHeld] = useState(wantDock);
   if (wantDock && !dockHeld) setDockHeld(true);
+  if (panel && dockHeld) setDockHeld(false);
 
   useEffect(() => {
-    if (wantDock) return;
+    if (wantDock || panel) return;
     const timer = window.setTimeout(() => setDockHeld(false), 200);
     return () => window.clearTimeout(timer);
-  }, [wantDock]);
+  }, [wantDock, panel]);
 
   return (
     <>

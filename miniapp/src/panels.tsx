@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { openSupport, sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { ClientText } from "./ClientText";
-import { explain } from "./wizard";
-import { closeMiniApp } from "./telegram";
+import { explain, TELEGRAM_HINT } from "./wizard";
+import { closeMiniApp, getInitData } from "./telegram";
 
 function CopiedIcon() {
   return (
@@ -139,18 +139,22 @@ export function ProfilePanel({
   const photo = me?.user.photo_url;
 
   async function openSupportChat() {
-    if (!initData || opening) return;
+    if (opening) return;
+    const sessionInit = initData || getInitData();
+    if (!sessionInit) {
+      setSupportError(TELEGRAM_HINT);
+      return;
+    }
     setOpening(true);
     setSupportError(null);
     try {
-      await openSupport(initData);
+      await openSupport(sessionInit);
+      closeMiniApp();
     } catch (reason) {
       setSupportError(explain(reason));
-      return;
     } finally {
       setOpening(false);
     }
-    closeMiniApp();
   }
 
   return (
@@ -172,7 +176,7 @@ export function ProfilePanel({
           <span>на балансе</span>
         </div>
       ) : null}
-      <button type="button" className="primary" disabled={!initData || opening} onClick={() => void openSupportChat()}>
+      <button type="button" className="primary" disabled={opening} onClick={() => void openSupportChat()}>
         {opening ? "Открываем…" : "Поддержка"}
       </button>
       <button type="button" className="ghost" onClick={onSuggest}>

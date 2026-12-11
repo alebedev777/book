@@ -20,7 +20,7 @@ const PROFILE_WAIT_MS = 2200;
 const PROFILE_TIMEOUT_MS = 2500;
 
 export function useBookSession(onNeedCreate: () => void) {
-  const initData = useMemo(() => getInitData(), []);
+  const [initData, setInitData] = useState(() => getInitData());
   const telegramUser = useMemo(() => getTelegramUser(), []);
   const demo = useMemo(() => isDemo(), []);
   const [me, setMe] = useState<Me | null>(null);
@@ -34,6 +34,8 @@ export function useBookSession(onNeedCreate: () => void) {
 
   useEffect(() => {
     ready();
+    const fresh = getInitData();
+    if (fresh) setInitData(fresh);
     const unbindViewport = bindViewport();
     if (demo) {
       setMe(DEMO_ME);
