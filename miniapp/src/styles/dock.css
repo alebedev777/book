@@ -75,11 +75,11 @@
 }
 
 html[data-keyboard="open"] .app {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding-bottom: 0;
 }
 
-html[data-keyboard="open"] .app:has(.own-theme) {
-  padding-bottom: 4px;
+html[data-keyboard="open"] .stage:has(.own-theme) {
+  padding-bottom: 6px;
 }
 
 html[data-keyboard="open"] .menu-bar,

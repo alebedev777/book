@@ -85,38 +85,22 @@ function stableHeight(): number {
   return Math.round(window.innerHeight);
 }
 
-function layoutHeight(typing: boolean): number {
-  const tg = window.Telegram?.WebApp;
-  const stable = stableHeight();
-  const viewport = window.visualViewport;
-  const vvHeight = viewport && viewport.height >= 80 ? Math.round(viewport.height) : 0;
-  const vvOffset = viewport ? Math.round(viewport.offsetTop) : 0;
-  const tgHeight =
-    tg && typeof tg.viewportHeight === "number" && tg.viewportHeight >= 80
-      ? Math.round(tg.viewportHeight)
-      : 0;
-
-  // iOS pans the visual viewport to the focused field (offsetTop > 0).
-  // Following that pan, or shrinking the app while it happens, opens a gap.
-  if (vvOffset > 8) return stable;
-
-  if (typing) {
-    const shrunk = [vvHeight, tgHeight].filter((value) => value >= 80 && value < stable - 24);
-    if (shrunk.length > 0) return Math.min(...shrunk);
-  }
-  return stable;
-}
-
-function keyboardOpen(): boolean {
+function viewportSlice(): { height: number; offset: number } | null {
   const stable = stableHeight();
   const viewport = window.visualViewport;
   const vvHeight = viewport && viewport.height >= 80 ? Math.round(viewport.height) : 0;
   const tg = window.Telegram?.WebApp;
   const tgHeight =
     tg && typeof tg.viewportHeight === "number" && tg.viewportHeight >= 80 ? Math.round(tg.viewportHeight) : 0;
-  const seen = [vvHeight, tgHeight].filter((value) => value >= 80);
-  if (seen.length === 0) return false;
-  return Math.min(...seen) < stable - 80;
+  const shrunk = [vvHeight, tgHeight].filter((value) => value >= 80 && value < stable - 24);
+  if (shrunk.length === 0) return null;
+  const offset = viewport ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
+  return { height: Math.min(...shrunk), offset };
+}
+
+function keyboardOpen(): boolean {
+  const slice = viewportSlice();
+  return slice != null && slice.height < stableHeight() - 80;
 }
 
 function setKeyboard(open: boolean): void {
@@ -131,14 +115,14 @@ function pinPage(): void {
 }
 
 function applyLayout(): void {
-  pinPage();
-  const typing = typingNow();
-  const height = layoutHeight(typing);
+  const open = typingNow() || keyboardOpen();
+  const slice = open ? viewportSlice() : null;
+  if (!slice) pinPage();
   const root = document.documentElement;
-  if (height >= 80) {
-    root.style.setProperty("--app-height", `${height}px`);
-  }
-  setKeyboard(typingNow() || keyboardOpen());
+  const height = slice?.height ?? stableHeight();
+  if (height >= 80) root.style.setProperty("--app-height", `${height}px`);
+  root.style.setProperty("--vv-offset", `${slice?.offset ?? 0}px`);
+  setKeyboard(open);
 }
 
 export function bindViewport(): () => void {

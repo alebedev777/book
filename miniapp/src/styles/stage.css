@@ -249,6 +249,10 @@ h1 {
   scroll-margin-bottom: 28px;
 }
 
+html[data-keyboard="open"] .own-theme textarea {
+  scroll-margin-bottom: 0;
+}
+
 
 .step-pane {
   min-height: 0;
