@@ -156,6 +156,20 @@ export async function replyTheme(initData: string, messages: ThemeChatMessage[])
   return (data.reply || "").trim();
 }
 
+export async function openSupport(initData: string): Promise<void> {
+  if (isDemo()) return;
+  const r = await fetch(`${API}/api/support`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ init_data: initData }),
+  });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    const detail = typeof body.detail === "string" ? body.detail : "";
+    throw new Error(detail || "Поддержка сейчас недоступна. Попробуйте ещё раз.");
+  }
+}
+
 export async function sendSuggestion(initData: string, text: string, voice?: Blob | null): Promise<void> {
   if (isDemo()) return;
   const form = new FormData();

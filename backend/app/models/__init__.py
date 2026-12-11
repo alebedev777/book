@@ -1,7 +1,7 @@
 from app.models.base import Base, DeliveryStatus, LedgerReason, LookStatus, OrderStatus, PaymentStatus
 from app.models.billing import CreditLedger, Payment, ReferralReward
 from app.models.character import Character, CharacterLook
-from app.models.client import ClientInsight, ClientMessage, ClientProfile
+from app.models.client import ClientInsight, ClientMessage, ClientProfile, ClientThread
 from app.models.order import Order
 from app.models.user import User
 
@@ -12,6 +12,7 @@ __all__ = [
     "ClientInsight",
     "ClientMessage",
     "ClientProfile",
+    "ClientThread",
     "CreditLedger",
     "DeliveryStatus",
     "LedgerReason",

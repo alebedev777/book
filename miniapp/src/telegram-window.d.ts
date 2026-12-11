@@ -16,6 +16,7 @@ interface TelegramWebApp {
   contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
   ready: () => void;
   expand: () => void;
+  close?: () => void;
   openTelegramLink?: (url: string) => void;
   onEvent?: (event: string, handler: (payload: { isStateStable?: boolean }) => void) => void;
   offEvent?: (event: string, handler: (payload: { isStateStable?: boolean }) => void) => void;

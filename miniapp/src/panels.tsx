@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
+import { openSupport, sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { ClientText } from "./ClientText";
 import { explain } from "./wizard";
-import { openTelegramLink } from "./telegram";
+import { closeMiniApp } from "./telegram";
 
 function CopiedIcon() {
   return (
@@ -125,15 +125,33 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
 export function ProfilePanel({
   me,
   generated,
+  initData,
   onSuggest,
 }: {
   me: Me | null;
   generated: number;
+  initData: string;
   onSuggest: () => void;
 }) {
-  const support = me?.support_username?.replace(/^@/, "") || "";
+  const [opening, setOpening] = useState(false);
+  const [supportError, setSupportError] = useState<string | null>(null);
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
+
+  async function openSupportChat() {
+    if (!initData || opening) return;
+    setOpening(true);
+    setSupportError(null);
+    try {
+      await openSupport(initData);
+    } catch (reason) {
+      setSupportError(explain(reason));
+      return;
+    } finally {
+      setOpening(false);
+    }
+    closeMiniApp();
+  }
 
   return (
     <div className="panel">
@@ -154,18 +172,13 @@ export function ProfilePanel({
           <span>на балансе</span>
         </div>
       ) : null}
-      <button
-        type="button"
-        className="primary"
-        onClick={() => {
-          if (support) openTelegramLink(`https://t.me/${support}`);
-        }}
-      >
-        Поддержка
+      <button type="button" className="primary" disabled={!initData || opening} onClick={() => void openSupportChat()}>
+        {opening ? "Открываем…" : "Поддержка"}
       </button>
       <button type="button" className="ghost" onClick={onSuggest}>
         Написать предложение
       </button>
+      {supportError ? <p className="error">{supportError}</p> : null}
     </div>
   );
 }

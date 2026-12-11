@@ -4,8 +4,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import send_audio, send_text
-from app.config import get_settings
+from app.client_threads import deliver_suggestion
 from app.models import ClientMessage, User
 from app.schemas import InviteeOut, ReferralsOut
 
@@ -57,25 +56,21 @@ async def save_suggestion(
     else:
         stored = cleaned
 
+    user_row = await session.get(User, telegram_user_id)
     session.add(ClientMessage(id=uuid.uuid4(), telegram_user_id=telegram_user_id, text=stored))
     await session.commit()
-    chat_id = get_settings().feedback_chat_id
-    if not chat_id:
-        return
     try:
-        header = f"Предложение от {telegram_user_id}"
-        if cleaned:
-            await send_text(telegram_user_id=chat_id, text=f"{header}:\n{cleaned}")
-        else:
-            await send_text(telegram_user_id=chat_id, text=f"{header}: голосовое сообщение")
-        if has_voice:
-            audio_bytes, filename, mime = voice
-            await send_audio(
-                telegram_user_id=chat_id,
-                audio_bytes=audio_bytes,
-                filename=filename,
-                mime=mime,
-                caption=header if cleaned else None,
-            )
+        await deliver_suggestion(
+            session,
+            telegram_user_id,
+            {
+                "id": telegram_user_id,
+                "username": user_row.username if user_row else None,
+                "first_name": user_row.first_name if user_row else "",
+                "last_name": user_row.last_name if user_row else None,
+            },
+            cleaned,
+            voice if has_voice else None,
+        )
     except Exception:
         logger.exception("suggestion forward failed user=%s", telegram_user_id)

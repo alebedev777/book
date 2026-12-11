@@ -23,7 +23,12 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
         <ReferralsPanel data={props.referrals} link={props.me?.referral_link || ""} />
       )}
       {props.panel === "profile" && props.books && (
-        <ProfilePanel me={props.me} generated={props.books.length} onSuggest={props.onSuggest} />
+        <ProfilePanel
+          me={props.me}
+          generated={props.books.length}
+          initData={props.initData}
+          onSuggest={props.onSuggest}
+        />
       )}
       {props.panel === "suggest" && <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} />}
 

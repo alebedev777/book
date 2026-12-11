@@ -28,6 +28,7 @@ from app.billing import (  # noqa: E402
 )
 from app.bot_notify import send_text  # noqa: E402
 from app.characters_service import upsert_user  # noqa: E402
+from app.client_threads import relay_client_message, relay_manager_message  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
 from app.models import User  # noqa: E402
@@ -64,6 +65,63 @@ def tg_user(user) -> dict:
         "username": user.username,
         "language_code": getattr(user, "language_code", None),
     }
+
+
+def api_message(message: Message) -> dict:
+    data: dict = {
+        "text": message.text,
+        "caption": message.caption,
+        "message_thread_id": message.message_thread_id,
+    }
+    user = message.from_user
+    if user is not None:
+        data["from"] = {
+            "id": user.id,
+            "is_bot": user.is_bot,
+            "username": user.username,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+        }
+    if message.document is not None:
+        data["document"] = {"file_id": message.document.file_id}
+    if message.photo:
+        data["photo"] = [{"file_id": item.file_id} for item in message.photo]
+    if message.video is not None:
+        data["video"] = {"file_id": message.video.file_id}
+    if message.audio is not None:
+        data["audio"] = {"file_id": message.audio.file_id}
+    if message.voice is not None:
+        data["voice"] = {"file_id": message.voice.file_id}
+    origin = message.forward_origin
+    if origin is not None:
+        origin_type = getattr(origin, "type", None)
+        kind = getattr(origin_type, "value", origin_type)
+        sender = getattr(origin, "sender_user", None)
+        if kind == "user":
+            data["forward_origin"] = {
+                "type": "user",
+                "sender_user": {"is_bot": bool(sender and sender.is_bot)},
+            }
+    forward_from = getattr(message, "forward_from", None)
+    if forward_from is not None:
+        data["forward_from"] = {"is_bot": forward_from.is_bot}
+    return data
+
+
+async def relay_private(message: Message) -> None:
+    if message.from_user is None or not get_settings().feedback_chat_id:
+        return
+    text = (message.text or "").strip()
+    caption = (message.caption or "").strip()
+    if text.startswith("/") or caption.startswith("/"):
+        return
+    async with SessionLocal() as session:
+        await relay_client_message(session, api_message(message))
+
+
+async def relay_manager(message: Message) -> None:
+    async with SessionLocal() as session:
+        await relay_manager_message(session, api_message(message), message.chat.id)
 
 
 def start_code(message: Message) -> str | None:
@@ -251,6 +309,12 @@ async def main() -> None:
     @dp.message(F.web_app_data)
     async def on_web_app_data(message: Message) -> None:
         await message.answer("Спасибо! Когда книга будет готова, я пришлю PDF в этот чат.")
+
+    dp.message.register(relay_private, F.chat.type == "private")
+    dp.edited_message.register(relay_private, F.chat.type == "private")
+    if settings.feedback_chat_id:
+        dp.message.register(relay_manager, F.chat.id == settings.feedback_chat_id)
+        dp.edited_message.register(relay_manager, F.chat.id == settings.feedback_chat_id)
 
     await bot.set_my_commands(
         [

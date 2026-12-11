@@ -192,6 +192,10 @@ export function tapHaptic(): void {
   window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
 }
 
+export function closeMiniApp(): void {
+  window.Telegram?.WebApp?.close?.();
+}
+
 export function openTelegramLink(url: string): void {
   const app = window.Telegram?.WebApp;
   if (app?.openTelegramLink) {
