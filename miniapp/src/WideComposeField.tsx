@@ -26,8 +26,7 @@ export function WideComposeField({
 }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const speech = useSpeechField(value, onChange, maxLength);
-  const hasText = value.trim().length > 0;
-  const showMic = withVoice && (speech.listening || !hasText);
+  const showMic = withVoice;
 
   useEffect(() => {
     if (!autoFocus) return;

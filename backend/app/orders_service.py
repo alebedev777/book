@@ -94,37 +94,20 @@ async def create_order(
 
     spoken = _clip(story_problem, 4000) or _clip(custom_theme, 4000)
     if (custom_theme or "").strip():
-        custom = (spoken or "")[:500]
-        if len(custom) < 2:
-            raise ValueError("invalid_theme")
-        if settings.moderate_custom_themes:
-            moderate_text(spoken or custom)
-        order = Order(
-            id=order_id,
+        return await _save_own_order(
+            session,
+            order_id=order_id,
             telegram_user_id=telegram_user_id,
             character_id=character_id,
-            theme_id=None,
-            custom_theme=custom,
-            door_id="own",
             style_id=style_id,
-            child_name=child_name.strip()[:100],
+            child_name=child_name,
             child_age=child_age,
             photo_key=photo_key,
-            story_problem=spoken,
-            theme_voice_keys=theme_voice_keys or None,
-            story_register=_register(story_register),
-            story_who=None,
-            story_scene=None,
-            locale=(locale or "ru")[:8],
-            prompt_version=settings.prompt_version,
-            expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
+            spoken=spoken,
+            theme_voice_keys=theme_voice_keys,
+            story_register=story_register,
+            locale=locale,
         )
-        session.add(order)
-        await session.flush()
-        await reserve_book(session, telegram_user_id, order_id)
-        await session.commit()
-        await session.refresh(order)
-        return order
 
     found = get_class(theme_id or "")
     if not found:
@@ -142,28 +125,113 @@ async def create_order(
     if story_class.ask_scene and scene is None:
         raise ValueError("invalid_scene")
 
-    order = Order(
-        id=order_id,
+    order = _new_order(
+        order_id=order_id,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
         theme_id=story_class.id,
         custom_theme=None,
         door_id=door.id,
         style_id=style_id,
-        child_name=child_name.strip()[:100],
+        child_name=child_name,
         child_age=child_age,
         photo_key=photo_key,
         story_problem=_clip(story_problem, 2000),
         story_register=_register(story_register),
         story_who=who,
         story_scene=scene,
+        locale=locale,
+    )
+    return await _commit_order(session, order, telegram_user_id)
+
+
+async def _save_own_order(
+    session: AsyncSession,
+    *,
+    order_id: uuid.UUID,
+    telegram_user_id: int,
+    character_id: uuid.UUID | None,
+    style_id: str,
+    child_name: str,
+    child_age: int | None,
+    photo_key: str,
+    spoken: str | None,
+    theme_voice_keys: list[str] | None,
+    story_register: str | None,
+    locale: str,
+) -> Order:
+    label = (spoken or "")[:500]
+    if len(label) < 2:
+        raise ValueError("invalid_theme")
+    if get_settings().moderate_custom_themes:
+        moderate_text(spoken or label)
+    order = _new_order(
+        order_id=order_id,
+        telegram_user_id=telegram_user_id,
+        character_id=character_id,
+        theme_id=None,
+        custom_theme=label,
+        door_id="own",
+        style_id=style_id,
+        child_name=child_name,
+        child_age=child_age,
+        photo_key=photo_key,
+        story_problem=spoken,
+        theme_voice_keys=theme_voice_keys or None,
+        story_register=_register(story_register),
+        story_who=None,
+        story_scene=None,
+        locale=locale,
+    )
+    return await _commit_order(session, order, telegram_user_id)
+
+
+def _new_order(
+    *,
+    order_id: uuid.UUID,
+    telegram_user_id: int,
+    character_id: uuid.UUID | None,
+    theme_id: str | None,
+    custom_theme: str | None,
+    door_id: str,
+    style_id: str,
+    child_name: str,
+    child_age: int | None,
+    photo_key: str,
+    story_problem: str | None,
+    story_register: str,
+    story_who: str | None,
+    story_scene: str | None,
+    locale: str,
+    theme_voice_keys: list[str] | None = None,
+) -> Order:
+    settings = get_settings()
+    return Order(
+        id=order_id,
+        telegram_user_id=telegram_user_id,
+        character_id=character_id,
+        theme_id=theme_id,
+        custom_theme=custom_theme,
+        door_id=door_id,
+        style_id=style_id,
+        child_name=child_name.strip()[:100],
+        child_age=child_age,
+        photo_key=photo_key,
+        story_problem=story_problem,
+        theme_voice_keys=theme_voice_keys,
+        story_register=story_register,
+        story_who=story_who,
+        story_scene=story_scene,
         locale=(locale or "ru")[:8],
         prompt_version=settings.prompt_version,
         expires_at=datetime.now(UTC) + timedelta(days=settings.photo_ttl_days),
     )
+
+
+async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: int) -> Order:
     session.add(order)
     await session.flush()
-    await reserve_book(session, telegram_user_id, order_id)
+    await reserve_book(session, telegram_user_id, order.id)
     await session.commit()
     await session.refresh(order)
     return order

@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { replyTheme, type ThemeChatMessage } from "./api";
 
 export type ChatLine = { role: "user" | "assistant"; text: string };
 
 const GREETING =
   "Напишите, что случилось. Я задам вопрос или предложу деталь. «Дальше» заберёт в книгу всё, что вы написали.";
+const MIN_MESSAGE = 2;
 
 export function useOwnTalk() {
   const [lines, setLines] = useState<ChatLine[]>([{ role: "assistant", text: GREETING }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
 
   function story() {
     const said = lines.filter((line) => line.role === "user").map((line) => line.text.trim());
@@ -30,7 +32,8 @@ export function useOwnTalk() {
 
   async function send(initData: string) {
     const text = draft.trim();
-    if (text.length < 1 || busy) return;
+    if (text.length < MIN_MESSAGE || busy || sending.current) return;
+    sending.current = true;
     const next = [...lines, { role: "user" as const, text }];
     setLines(next);
     setDraft("");
@@ -43,8 +46,11 @@ export function useOwnTalk() {
       const reply = await replyTheme(initData, payload);
       setLines([...next, { role: "assistant", text: reply || "Можно нажать «Дальше» — в книгу пойдёт ваш текст." }]);
     } catch (reason) {
+      setLines(lines);
+      setDraft(text);
       setError(reason instanceof Error ? reason.message : "Не получилось ответить.");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

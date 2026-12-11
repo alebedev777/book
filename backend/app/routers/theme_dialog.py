@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.telegram_auth import validate_init_data
-from app.theme_dialog import reply_theme
+from app.theme_dialog import clip_history, reply_theme
 
 router = APIRouter(prefix="/api", tags=["theme"])
 
@@ -26,11 +26,13 @@ class ThemeDialogOut(BaseModel):
 async def post_theme_dialog(body: ThemeDialogIn) -> ThemeDialogOut:
     settings = get_settings()
     validate_init_data(body.init_data, settings.bot_token)
-    history = [
-        (item.role, item.content.strip())
-        for item in body.messages
-        if item.role in ("user", "assistant") and item.content.strip()
-    ]
+    history = clip_history(
+        [
+            (item.role, item.content.strip())
+            for item in body.messages
+            if item.role in ("user", "assistant") and item.content.strip()
+        ]
+    )
     try:
         return ThemeDialogOut(reply=reply_theme(history))
     except ValueError as exc:

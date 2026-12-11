@@ -4,6 +4,8 @@ __pycache__/
 *.pyc
 node_modules/
 miniapp/dist/
+*.tsbuildinfo
+backend/celerybeat-schedule
 .DS_Store
 .cursor/
 output/
