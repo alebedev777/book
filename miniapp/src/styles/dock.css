@@ -79,7 +79,7 @@ html[data-keyboard="open"] .app {
 }
 
 html[data-keyboard="open"] .app:has(.own-theme) {
-  padding-bottom: calc((12px + env(safe-area-inset-bottom)) * 0.25);
+  padding-bottom: 4px;
 }
 
 html[data-keyboard="open"] .menu-bar,

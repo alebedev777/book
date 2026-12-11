@@ -77,9 +77,11 @@ export function OwnStep({ talk, initData }: { talk: Talk; initData: string }) {
           </button>
         )}
       </form>
-      <p className={speech.listening ? "voice-hint live" : "voice-hint"} aria-live="polite">
-        {speech.listening ? "Слушаю — говорите, текст появится здесь" : speech.hint}
-      </p>
+      {speech.listening || speech.hint ? (
+        <p className={speech.listening ? "voice-hint live" : "voice-hint"} aria-live="polite">
+          {speech.listening ? "Слушаю — говорите, текст появится здесь" : speech.hint}
+        </p>
+      ) : null}
       {talk.error ? <p className="error">{talk.error}</p> : null}
     </div>
   );
