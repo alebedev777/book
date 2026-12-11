@@ -52,6 +52,7 @@ export function WizardDock({
   showStepActions,
   onOpenPanel,
   onOpenFlow,
+  showMenu,
 }: {
   editing: boolean;
   loading: boolean;
@@ -70,6 +71,7 @@ export function WizardDock({
   showStepActions: boolean;
   onOpenPanel: (panel: Panel) => void;
   onOpenFlow: () => void;
+  showMenu: boolean;
 }) {
   const label = editing
     ? loading
@@ -130,6 +132,7 @@ export function WizardDock({
           </div>
         )}
       </footer>
+      {showMenu && (
       <nav className="menu-bar" aria-label="Меню">
         <button
           type="button"
@@ -162,6 +165,7 @@ export function WizardDock({
           {clientPhoto ? <img src={clientPhoto} alt="" /> : <span className="menu-avatar">{clientName.slice(0, 1).toUpperCase()}</span>}
         </button>
       </nav>
+      )}
     </>
   );
 }

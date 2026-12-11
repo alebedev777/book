@@ -11,6 +11,13 @@
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
 }
 
+.app-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .top {
   padding: 4px 18px 0;
   padding-top: calc(4px + var(--chrome-top, 56px) * 0.5);

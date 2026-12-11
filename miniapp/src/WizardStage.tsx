@@ -30,7 +30,9 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onSuggest={props.onSuggest}
         />
       )}
-      {props.panel === "suggest" && <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} />}
+      {props.panel === "suggest" && (
+        <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
+      )}
 
       {props.panel === null && props.step === "door" && (
         <DoorStep doors={props.doors} doorId={props.doorId} onChoose={props.onChooseDoor} />

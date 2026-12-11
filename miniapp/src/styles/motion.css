@@ -1,3 +1,53 @@
+:root {
+  --duration-exit: 420ms;
+  --duration-enter: 560ms;
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes thanks-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-new(.thanks-in) {
+  animation: var(--duration-enter) cubic-bezier(0.16, 1, 0.3, 1) both thanks-rise;
+}
+
+::view-transition-old(.thanks-out) {
+  animation: var(--duration-exit) ease-in both fade reverse;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app,
   .top,
@@ -37,7 +87,12 @@ html[data-motion="off"] .cover.working .cover-art::after,
 html[data-motion="off"] .progress > span,
 html[data-motion="off"] .meter > span,
 html[data-motion="off"] .arrival img,
-html[data-motion="off"] .mic.live::after {
+html[data-motion="off"] .mic.live::after,
+html[data-motion="off"] ::view-transition-old(*),
+html[data-motion="off"] ::view-transition-new(*),
+html[data-motion="off"] ::view-transition-group(*) {
   animation: none;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
   transition: none;
 }

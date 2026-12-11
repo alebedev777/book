@@ -147,6 +147,55 @@
   flex: 1;
 }
 
+.thanks-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 28px 18vh;
+  text-align: center;
+  background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
+}
+
+.thanks-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.thanks-mark svg {
+  width: 34px;
+  height: 34px;
+}
+
+.thanks-screen h1 {
+  font-size: 2.4rem;
+}
+
+.thanks-screen h1:focus {
+  outline: none;
+}
+
+.thanks-screen p {
+  margin: 0;
+  max-width: 20rem;
+  color: var(--muted);
+}
+
+.thanks-screen .thanks-next {
+  margin-top: 10px;
+  font-size: 0.86rem;
+}
+
 .voice-note {
   display: flex;
   flex-direction: column;

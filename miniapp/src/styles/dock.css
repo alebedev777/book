@@ -86,6 +86,14 @@ html[data-keyboard="open"] .dock {
   bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
+.app.menu-pending {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+.app.menu-pending .dock {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
 .menu-bar button {
   display: grid;
   place-items: center;

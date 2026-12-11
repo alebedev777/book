@@ -30,6 +30,7 @@ export function useBookSession(onNeedCreate: () => void) {
   const [booksError, setBooksError] = useState<string | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [profileReady, setProfileReady] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [offlineCatalog, setOfflineCatalog] = useState(false);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function useBookSession(onNeedCreate: () => void) {
       setMe(DEMO_ME);
       setBooks(DEMO_BOOKS);
       setReferrals(DEMO_REFERRALS);
+      setProfileLoaded(true);
       setProfileReady(true);
       return () => unbindViewport();
     }
@@ -85,7 +87,11 @@ export function useBookSession(onNeedCreate: () => void) {
 
     if (!initData) {
       onNeedCreate();
-      reveal();
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        setProfileLoaded(true);
+        setProfileReady(true);
+      }, PROFILE_WAIT_MS);
       return () => {
         cancelled = true;
         window.clearTimeout(timer);
@@ -101,11 +107,14 @@ export function useBookSession(onNeedCreate: () => void) {
     ]);
     profileTask
       .then((profile) => {
-        if (!cancelled) setMe(profile);
+        if (cancelled) return;
+        setMe(profile);
+        setProfileLoaded(true);
       })
       .catch(() => {
         if (cancelled) return;
         setOfflineCatalog(true);
+        setProfileLoaded(true);
         onNeedCreate();
       })
       .finally(() => {
@@ -131,6 +140,7 @@ export function useBookSession(onNeedCreate: () => void) {
     booksError,
     referrals,
     profileReady,
+    profileLoaded,
     offlineCatalog,
   };
 }
