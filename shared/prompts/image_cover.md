@@ -18,6 +18,8 @@ PALETTE: {{palette}}
 SCENE:
 {{scene}}
 
+Show the turning point as one readable action with a clear consequence or possibility. The cover should invite a question about what happens next; it must not state the lesson, depict a generic happy pose, or repeat the first page literally. Use only the named objects that carry this turn.
+
 STAGING:
 - The hero lives in a rich environment with depth: foreground, midground figure, distant world.
 - The hero looks at something in the story world, never straight into the camera.

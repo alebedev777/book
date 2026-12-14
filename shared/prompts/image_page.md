@@ -28,10 +28,14 @@ STAGING:
 - The place is real and lived-in, with depth, air, and atmosphere.
 - Fill the frame edge to edge with the scene. Do not leave an empty band, caption box, or title area.
 - Props belong in the world. Do not present objects toward the viewer.
+- Treat the page as an authored editorial illustration, not a child portrait. Keep the hero off-centre whenever the action allows; let the environment occupy at least half the frame. Prefer profile, three-quarter back view, a figure partly occluded by the setting, or a distant small figure when that makes the action clearer. The face may be partly hidden.
+- Never make the hero look at the viewer, pose for a photograph, stand symmetrically in the middle, or float against a decorative background. A readable action, not facial prettiness, is the focal point.
 
 SCENE:
 {{scene}}
 
+This is one causal instant, not a literal storyboard of every sentence. Show the concrete action or consequence that changes the situation, and let the image add one readable detail the words do not state. Do not replace a decision with a generic emotional portrait. Preserve the canonical identity of the place, clothing, and props, while making the page's current state visibly distinct from earlier states described by the art direction.
+
 No text, no captions, no letters, no numbers, no signs, no book covers with writing, no speech bubbles, no watermark. Wholesome, child-safe.
 
-AVOID: front-facing portraits, family-photo posing, symmetrical lineup, holding props out to camera, empty studio lighting, identical medium close-ups, copying the reference sheet pose or plain backdrop, catalog-style product display, any letters, glyphs, or fake writing.
+AVOID: front-facing portraits, direct eye contact with viewer, centered hero with empty space around them, family-photo posing, symmetrical lineup, holding props out to camera, empty studio lighting, identical medium close-ups, copying the reference sheet pose or plain backdrop, catalog-style product display, any letters, glyphs, or fake writing.
