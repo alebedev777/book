@@ -6,6 +6,9 @@ HERO AGE (mandatory): the hero is a child of {{age}} years old. Preschool propor
 
 PROPS (mandatory): {{props}}. Draw these objects exactly as named. Do not add any object, animal, or creature that the scene does not mention. If a named object could be misread, draw the form the scene describes.
 
+LOCATION IDENTITY: {{setting}}
+Keep its layout and distinctive features consistent. The illustration style must not replace this location with a different environment.
+
 PALETTE: {{palette}}
 LIGHT: {{light}}
 PROP STATE THIS PAGE: {{prop_state}}

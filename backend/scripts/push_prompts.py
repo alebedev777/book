@@ -9,7 +9,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 from app.observability import configure_langfuse  # noqa: E402
-from app.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, text_fallback  # noqa: E402
+from app.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, remote_prompt_name, text_fallback  # noqa: E402
 
 
 def main() -> None:
@@ -21,18 +21,18 @@ def main() -> None:
     client = get_client()
     for name in CHAT_PROMPTS:
         prompt = client.create_prompt(
-            name=name,
+            name=remote_prompt_name(name),
             type="chat",
             prompt=chat_fallback(name),
             labels=["production"],
             tags=["book", name],
-            commit_message="Story passes: situation, spine, prose, full-book review, design",
+            commit_message="Book v6: concept selection, causal plan, editorial quality gate",
         )
         print(f"{prompt.name} v{prompt.version} labels={prompt.labels}")
 
     for name in TEXT_PROMPTS:
         prompt = client.create_prompt(
-            name=name,
+            name=remote_prompt_name(name),
             type="text",
             prompt=text_fallback(name),
             labels=["production"],

@@ -1,17 +1,33 @@
 from app.schemas import StoryBook, StoryPage
-from app.story.models import _Prose, _Situation, _Spine
+from app.story.models import (
+    StoryContractError,
+    _Concepts,
+    _Prose,
+    _Selection,
+    _Situation,
+    _Spine,
+)
 
 
-def _book_from_prose(prose: _Prose, adult_note: str) -> StoryBook:
-    pages = [
-        StoryPage(page=page.page, text=page.text.strip())
-        for page in sorted(prose.pages, key=lambda item: item.page)
-    ]
+def _book_from_prose(prose: _Prose, spine: _Spine, situation: _Situation) -> StoryBook:
+    plans = {page.page: page for page in spine.pages}
+    places = {item.id: item for item in situation.places}
+    props = {item.id: item for item in situation.props}
+    pages = []
+    for page in sorted(prose.pages, key=lambda item: item.page):
+        plan = plans[page.page]
+        place = places[plan.location_id]
+        pages.append(
+            StoryPage(
+                page=page.page,
+                text=page.text.strip(),
+                setting=f"{place.name}: {place.appearance}",
+                props="; ".join(props[item].appearance for item in plan.prop_ids),
+                prop_state=plan.prop_state,
+            )
+        )
     return StoryBook(
-        title=prose.title.strip(),
-        hero_name=prose.hero_name.strip(),
-        pages=pages,
-        adult_note=adult_note.strip(),
+        title=prose.title.strip(), hero_name=prose.hero_name.strip(), pages=pages
     )
 
 
@@ -19,50 +35,62 @@ def _require_pages(pages: list, page_count: int, name: str) -> None:
     pages.sort(key=lambda item: item.page)
     numbers = [page.page for page in pages]
     if numbers != list(range(1, page_count + 1)):
-        raise RuntimeError(f"{name}: страницы {numbers}, нужно 1..{page_count}")
+        raise StoryContractError(f"{name}: страницы {numbers}, нужно 1..{page_count}")
 
 
-def _prepare_spine(data: dict) -> dict:
-    for page in data.get("pages") or []:
-        if not isinstance(page, dict):
-            continue
-        names = page.get("names_on_page")
-        if names is None:
-            page["names_on_page"] = []
-        elif isinstance(names, str):
-            page["names_on_page"] = [part.strip() for part in names.split(",") if part.strip()]
-        speech = page.get("speech")
-        if isinstance(speech, str):
-            page["speech"] = speech.strip().lower() in {"true", "1", "yes", "да"}
-    return data
+def _select_concept(concepts: _Concepts, selection: _Selection):
+    ids = [candidate.id for candidate in concepts.candidates]
+    reviewed = [candidate.id for candidate in selection.candidates]
+    if len(set(ids)) != 3 or sorted(ids) != sorted(reviewed):
+        raise StoryContractError(
+            "concept_review: нужны три разных замысла и вердикт по каждому"
+        )
+    if selection.selected_id is None:
+        return None
+    approved = {candidate.id for candidate in selection.candidates if candidate.ok}
+    if selection.selected_id not in approved:
+        raise StoryContractError(
+            "concept_review: выбран отклонённый или неизвестный замысел"
+        )
+    return next(
+        candidate
+        for candidate in concepts.candidates
+        if candidate.id == selection.selected_id
+    )
 
 
-def _ensure_situation(situation: _Situation, move_count: int) -> None:
-    moves = [move.strip() for move in situation.moves]
-    if len(moves) != move_count or any(not move for move in moves):
-        raise RuntimeError(f"situation: ходов {len([move for move in moves if move])}, нужно {move_count}")
-    situation.moves = moves
-    if not situation.speech.strip() or not situation.child_line.strip():
-        raise RuntimeError("situation: пустые speech или child_line")
+def _ensure_situation(situation: _Situation, page_count: int) -> None:
+    minimum = max(2, (page_count + 2) // 3)
+    if not minimum <= len(situation.moves) <= page_count:
+        raise StoryContractError(
+            f"situation: moves содержит {len(situation.moves)} событий; "
+            f"для {page_count} страниц нужно от {minimum} до {page_count}. "
+            "Объедини связанные действия или добавь причинное событие."
+        )
+    for items in (situation.places, situation.props):
+        if len({item.id for item in items}) != len(items):
+            raise StoryContractError("situation: повторяющиеся id мира")
 
 
-def _ensure_spine(spine: _Spine, page_count: int, move_count: int) -> None:
+def _ensure_spine(spine: _Spine, page_count: int, situation: _Situation) -> None:
     _require_pages(spine.pages, page_count, "spine")
-    if not 1 <= spine.pause_page <= page_count:
-        raise RuntimeError(f"spine: pause_page {spine.pause_page}")
-    if not any(page.speech for page in spine.pages):
-        raise RuntimeError("spine: нет страницы, где говорят")
+    if spine.pause_page is not None:
+        if not 2 <= spine.pause_page <= page_count:
+            raise StoryContractError("spine: пауза должна следовать за событием")
+        index = spine.pause_page - 1
+        if spine.pages[index].move != spine.pages[index - 1].move:
+            raise StoryContractError("spine: пауза начинает новый ход")
     moves = [page.move for page in spine.pages]
-    if any(move < 1 or move > move_count for move in moves):
-        raise RuntimeError(f"spine: ход вне 1..{move_count}")
-    if moves != sorted(moves):
-        raise RuntimeError(f"spine: ходы переставлены {moves}")
-    missing = [number for number in range(1, move_count + 1) if number not in moves]
-    if missing:
-        raise RuntimeError(f"spine: нет ходов {missing}")
-    counts: dict[int, int] = {}
-    for move in moves:
-        counts[move] = counts.get(move, 0) + 1
-    stretched = [move for move, count in counts.items() if count > 3]
-    if stretched:
-        raise RuntimeError(f"spine: ход растянут больше чем на три страницы {stretched}")
+    if moves != sorted(moves) or set(moves) != set(range(1, len(situation.moves) + 1)):
+        raise StoryContractError(
+            f"spine: номера move по страницам {moves}; нужно использовать все "
+            f"ходы 1..{len(situation.moves)} по порядку, без пропусков. "
+            "move — номер события из situation.moves, а не номер страницы."
+        )
+    if any(moves.count(move) > 3 for move in set(moves)):
+        raise StoryContractError("spine: один ход растянут больше чем на три страницы")
+    locations = {item.id for item in situation.places}
+    props = {item.id for item in situation.props}
+    for page in spine.pages:
+        if page.location_id not in locations or not set(page.prop_ids) <= props:
+            raise StoryContractError("spine: неизвестное место или предмет")

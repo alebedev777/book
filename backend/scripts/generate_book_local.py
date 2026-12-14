@@ -18,7 +18,6 @@ DEFAULT_CHILD_AGE = 10
 DEFAULT_DOOR_ID = "feeling"
 DEFAULT_THEME_ID = "fear"
 DEFAULT_STYLE_ID = "anime"
-MVP_PAGES = 10
 OUTPUT_DIR = REPO / "output"
 
 
@@ -32,7 +31,7 @@ def main() -> None:
     parser.add_argument("--who", default="", help="parent, grandparent, pet или family")
     parser.add_argument("--scene", choices=["literal", "image"], default="literal")
     parser.add_argument("--style", default=DEFAULT_STYLE_ID)
-    parser.add_argument("--pages", type=int, default=MVP_PAGES, help="число страниц")
+    parser.add_argument("--pages", type=int, help="число страниц; по умолчанию MVP_PAGES из настроек")
     parser.add_argument("--problem", default="", help="история от клиента")
     parser.add_argument("--register", choices=["life", "wonder"], default="life")
     args = parser.parse_args()
@@ -53,14 +52,17 @@ def main() -> None:
     )
     from app.observability import flush_langfuse, observe, order_trace
     from app.pdf_builder import build_pdf
-    from app.story import generate_story
+    from app.story import StoryQualityError, generate_story
 
     def _write_json(path: Path, data: object) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     @observe(name="generate_book")
     def _generate_book_local() -> Path:
-        print("1/8 Текст сказки…", flush=True)
+        print("1/8 Описание героя по фото…", flush=True)
+        character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
+        (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
+        print("2/8 Замысел и текст сказки…", flush=True)
         generated = generate_story(
             child_name=args.name,
             child_age=args.age,
@@ -71,6 +73,7 @@ def main() -> None:
             register=args.register,
             who=args.who,
             scene=args.scene,
+            character_bible=character_bible,
             verbose=True,
         )
         book = generated.book
@@ -78,10 +81,6 @@ def main() -> None:
         _write_json(out / "spine.json", generated.spine)
         _write_json(out / "story_review.json", generated.review)
         print(f"   «{book.title}», {len(book.pages)} стр.", flush=True)
-
-        print("2/8 Описание героя по фото…", flush=True)
-        character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
-        (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
 
         print("3/8 Состав…", flush=True)
         cast = collect_cast(
@@ -101,6 +100,7 @@ def main() -> None:
             style_prompt=style_prompt,
             child_age=args.age,
             situation=generated.situation,
+            spine=generated.spine,
         )
         _write_json(out / "design.json", design)
         (out / "story.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
@@ -159,7 +159,8 @@ def main() -> None:
                 palette=book.palette,
                 light=page.light,
                 prop_state=page.prop_state,
-                props=book.props,
+                props=page.props,
+                setting=page.setting,
             )
             path = pages_dir / f"{page.page:02d}.jpg"
             path.write_bytes(img)
@@ -175,7 +176,9 @@ def main() -> None:
     if not settings.openai_api_key:
         sys.exit("Нужен OPENAI_API_KEY в .env")
 
-    page_count = args.pages
+    page_count = args.pages if args.pages is not None else settings.mvp_pages
+    if not 2 <= page_count <= settings.max_pages:
+        sys.exit(f"Число страниц должно быть от 2 до {settings.max_pages}")
     found = get_class(args.theme)
     if not found or found[0].id != args.door:
         sys.exit(f"Класс «{args.theme}» не входит в дверь «{args.door}»")
@@ -215,6 +218,9 @@ def main() -> None:
             pdf_path = _generate_book_local()
         print(f"\nГотово: {out}")
         print(f"PDF: {pdf_path}")
+    except StoryQualityError as exc:
+        _write_json(out / "story_review.json", exc.audit)
+        sys.exit("История не прошла редакторскую проверку; диагноз сохранён в story_review.json")
     finally:
         flush_langfuse()
 

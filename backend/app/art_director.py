@@ -136,6 +136,7 @@ def direct_book(
     style_prompt: str,
     child_age: int | None,
     situation: dict,
+    spine: dict,
 ) -> dict:
     """Пишет макет книги и заполняет кадры в StoryBook."""
     allowed = {member.id for member in book.cast if member.on_stage}
@@ -159,6 +160,7 @@ def direct_book(
         character_bible=character_bible or "a young child hero",
         cast_json=json.dumps(cast_for_design, ensure_ascii=False, indent=2),
         situation_json=json.dumps(situation, ensure_ascii=False, indent=2),
+        spine_json=json.dumps(spine, ensure_ascii=False, indent=2),
         story_json=json.dumps(_story_pages(book), ensure_ascii=False, indent=2),
     )
     data["palette"] = _as_str_list(data.get("palette"))
@@ -177,6 +179,9 @@ def direct_book(
     expected = list(range(1, len(book.pages) + 1))
     if numbers != expected:
         raise RuntimeError(f"design: страницы {numbers}, нужно {expected}")
+    for frame in [design.cover_in_frame, *[page.in_frame for page in design.pages]]:
+        if frame is None or len(frame) > 3 or len(set(frame)) != len(frame) or not set(frame) <= allowed:
+            raise RuntimeError("design: неверный состав кадра")
 
     lights = list(design.light_by_page)
     if len(lights) < len(book.pages):
@@ -191,9 +196,7 @@ def direct_book(
         page.prop_state = directed.prop_state.strip()
         page.light = lights[page.page - 1]
 
-    thing = str(situation.get("thing_en") or "").strip()
-    other = str(situation.get("other_thing_en") or "").strip()
-    book.props = "; ".join(part for part in (thing, other) if part) or "the objects named in the scene"
+    book.props = "; ".join(item["appearance"] for item in situation.get("props", []))
     book.palette = "; ".join(design.palette)
     book.cover_scene = design.cover_scene.strip()
     book.cover_camera = _camera(design.cover_camera)

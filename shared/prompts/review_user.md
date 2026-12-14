@@ -1,24 +1,52 @@
-Проверь всю книгу. Страниц: {{page_count}}. Возраст: {{age_hint}}.
+Имя героя: {{child_name}}
+Возраст слушателя: {{age_hint}}
+Страниц: {{page_count}}
+Назначение: {{purpose_block}}
+Регистр: {{register_block}}
 
+=== Запрос и обязательные факты ===
+{{client_block}}
+{{narrative_block}}
 {{meaning_block}}
 
-=== Карточка ===
-{{situation_json}}
+=== Внешность и одежда героя ===
+{{character_bible}}
 
-=== План ===
+=== Принятая история и общий мир ===
+{{situation_json}}
+=== План страниц ===
 {{spine_json}}
 
-=== Текст всех страниц ===
+=== Готовый текст ===
 {{prose_json}}
-
-В pages ровно {{page_count}} объектов, по одному на каждую страницу с 1 по {{page_count}}, даже если страница удалась. ok true ставь удачной странице. ok false — странице, где ход сломан, положение не сдвинулось, два события, новая вещь, новое место или новый человек. fix бери по виду дыры из задания, не ставь всем «вычеркни».
-
-Верни только JSON:
+Верни оба независимых блока критериев и вердикт по каждой из {{page_count}} страниц:
 {
-  "ok": true,
-  "book": "диагноз всей истории одним абзацем",
-  "pages": [
-    {"page": 1, "ok": true, "problem": "", "fix": ""}
-  ],
-  "adult_note": "что ребёнок пережил и как разыграть разговор этой книги"
+  "ok":true,"repair":"none","book":"редакторский диагноз с опорой на события",
+  "criteria":{
+    "interest":{"ok":true,"reason":"конкретное основание"},
+    "agency":{"ok":true,"reason":"конкретное основание"},
+    "causality":{"ok":true,"reason":"конкретное основание"},
+    "ending":{"ok":true,"reason":"конкретное основание"},
+    "non_didactic":{"ok":true,"reason":"конкретное основание"},
+    "brief_fidelity":{"ok":true,"reason":"конкретное основание"},
+    "visual_consistency":{"ok":true,"reason":"конкретное основание"}
+  },
+  "child_editor":{
+    "interest":{"ok":true,"reason":"конкретное основание"},
+    "agency":{"ok":true,"reason":"конкретное основание"},
+    "causality":{"ok":true,"reason":"конкретное основание"},
+    "ending":{"ok":true,"reason":"конкретное основание"},
+    "non_didactic":{"ok":true,"reason":"конкретное основание"},
+    "brief_fidelity":{"ok":true,"reason":"конкретное основание"},
+    "visual_consistency":{"ok":true,"reason":"конкретное основание"}
+  },
+  "meaning_editor":{
+    "meaning_in_action":{"ok":true,"reason":"конкретное основание"},
+    "emotional_safety":{"ok":true,"reason":"конкретное основание"},
+    "parent_value":{"ok":true,"reason":"конкретное основание"},
+    "age_fit":{"ok":true,"reason":"конкретное основание"},
+    "conversation_potential":{"ok":true,"reason":"конкретное основание"}
+  },
+  "pages":[{"page":1,"ok":true,"problem":"","fix":""}],
+  "adult_note":""
 }

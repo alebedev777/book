@@ -145,6 +145,8 @@ class StoryPage(BaseModel):
     in_frame: list[str] = Field(default_factory=list)
     light: str = ""
     prop_state: str = ""
+    setting: str = ""
+    props: str = ""
 
 
 class StoryBook(BaseModel):

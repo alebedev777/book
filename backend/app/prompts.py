@@ -1,12 +1,18 @@
 """Промпты генерации: Langfuse (label production), локальные файлы — fallback без ключей."""
 from __future__ import annotations
 
+import hashlib
+import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from app.config import get_settings
 from app.observability import configure_langfuse
 
 CHAT_PROMPTS: dict[str, tuple[str, str]] = {
+    "concepts": ("concepts_system.md", "concepts_user.md"),
+    "concept_review": ("concept_review_system.md", "concept_review_user.md"),
     "situation": ("situation_system.md", "situation_user.md"),
     "spine": ("spine_system.md", "spine_user.md"),
     "prose": ("prose_system.md", "prose_user.md"),
@@ -21,6 +27,35 @@ TEXT_PROMPTS: dict[str, str] = {
     "image_page": "image_page.md",
     "image_cover": "image_cover.md",
 }
+
+GENERATION_PROMPT_REVISION = "v6"
+_prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default=None)
+
+
+def remote_prompt_name(name: str) -> str:
+    return name if name == "theme_chat" else f"book/{GENERATION_PROMPT_REVISION}/{name}"
+
+
+@contextmanager
+def capture_prompts():
+    usage: dict = {}
+    token = _prompt_usage.set(usage)
+    try:
+        yield usage
+    finally:
+        _prompt_usage.reset(token)
+
+
+def _record_prompt(name: str, fallback: Any, prompt: Any | None) -> None:
+    usage = _prompt_usage.get()
+    if usage is None:
+        return
+    template = getattr(prompt, "prompt", fallback) if prompt is not None else fallback
+    digest = hashlib.sha256(json.dumps(template, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    usage[(name, digest)] = {
+        "name": remote_prompt_name(name), "source": "langfuse" if prompt is not None else "local",
+        "version": getattr(prompt, "version", None), "sha256": digest,
+    }
 
 
 def _fill(template: str, **kwargs: object) -> str:
@@ -58,7 +93,7 @@ def _langfuse_prompt(name: str, *, prompt_type: str, fallback: Any) -> Any | Non
     from langfuse import get_client
 
     prompt = get_client().get_prompt(
-        name,
+        remote_prompt_name(name),
         type=prompt_type,
         label="production",
         fallback=fallback,
@@ -73,9 +108,11 @@ def compile_chat(name: str, **kwargs: object) -> tuple[list[dict[str, str]], Any
     fallback = chat_fallback(name)
     variables = _variables(**kwargs)
     if not configure_langfuse():
+        _record_prompt(name, fallback, None)
         return [_fill_message(message, variables) for message in fallback], None
 
     prompt = _langfuse_prompt(name, prompt_type="chat", fallback=fallback)
+    _record_prompt(name, fallback, prompt)
     if prompt is None:
         return [_fill_message(message, variables) for message in fallback], None
     messages = [
@@ -90,8 +127,10 @@ def compile_text(name: str, **kwargs: object) -> str:
     fallback = text_fallback(name)
     variables = _variables(**kwargs)
     if not configure_langfuse():
+        _record_prompt(name, fallback, None)
         return _fill(fallback, **variables)
     prompt = _langfuse_prompt(name, prompt_type="text", fallback=fallback)
+    _record_prompt(name, fallback, prompt)
     if prompt is None:
         return _fill(fallback, **variables)
     return str(prompt.compile(**variables))

@@ -99,7 +99,8 @@ def render_book(
                 palette=book.palette,
                 light=page.light,
                 prop_state=page.prop_state,
-                props=book.props,
+                props=page.props,
+                setting=page.setting,
             )
         else:
             img = demo_image(page.page)

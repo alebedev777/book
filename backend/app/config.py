@@ -61,7 +61,8 @@ class Settings(BaseSettings):
     rate_limit_active_orders: int = 1
 
     shared_dir: Path = _REPO_ROOT / "shared"
-    prompt_version: str = "v5"
+    prompt_version: str = "v6"
+    story_max_attempts: int = Field(default=3, ge=1, le=5)
 
 
 @lru_cache

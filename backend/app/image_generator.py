@@ -149,6 +149,7 @@ def generate_page_image(
     light: str = "",
     prop_state: str = "",
     props: str = "",
+    setting: str = "",
     size: str = "1024x1024",
 ) -> bytes:
     age = child_age if child_age else 5
@@ -163,5 +164,6 @@ def generate_page_image(
         light=light or "soft daylight",
         prop_state=prop_state or "as described in the scene",
         props=props or "the objects named in the scene",
+        setting=setting or "the location described in the scene",
     )
     return _request_image(prompt, references=references, size=size)

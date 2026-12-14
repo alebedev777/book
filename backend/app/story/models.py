@@ -1,49 +1,142 @@
 import json
 from dataclasses import dataclass
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import (
+    BaseModel,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+    ValidationError,
+)
 
 from app.schemas import StoryBook
 
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class _Concept(BaseModel):
+    id: StrictInt
+    premise: Text
+    hero_want: Text
+    obstacle: Text
+    stakes: Text
+    turn: Text
+    ending: Text
+    reader_hook: Text
+
+
+class _Concepts(BaseModel):
+    candidates: list[_Concept] = Field(min_length=3, max_length=3)
+
+
+class _ConceptVerdict(BaseModel):
+    id: StrictInt
+    ok: StrictBool
+    reason: Text
+
+
+class _Selection(BaseModel):
+    selected_id: StrictInt | None
+    candidates: list[_ConceptVerdict] = Field(min_length=3, max_length=3)
+
+
+class _WorldItem(BaseModel):
+    id: Text
+    name: Text
+    appearance: Text  # English visual identity, shared by every illustration.
+
+
+class _Move(BaseModel):
+    action: Text
+    because: Text
+    consequence: Text
+
 
 class _Situation(BaseModel):
-    place: str
-    thing: str
-    thing_en: str
-    other_name: str = ""
-    other_who: str = ""
-    other_thing_en: str = ""
-    moves: list[str]
-    speech: str
-    child_line: str
+    hero_want: Text
+    obstacle: Text
+    stakes: Text
+    turn: Text
+    ending: Text
+    characters: list[Text] = Field(default_factory=list)
+    places: list[_WorldItem] = Field(min_length=1, max_length=4)
+    props: list[_WorldItem] = Field(default_factory=list, max_length=6)
+    moves: list[_Move] = Field(min_length=2)
 
 
 class _SpinePage(BaseModel):
     page: int
     move: int
-    action: str
-    because: str
-    prop_state: str
+    action: Text
+    because: Text
+    change: Text
+    illustration: Text
+    location_id: Text
+    prop_ids: list[str] = Field(default_factory=list)
+    prop_state: str = ""
     names_on_page: list[str]
     speech: bool = False
 
 
 class _Spine(BaseModel):
-    title: str
-    hero_name: str
-    pause_page: int
+    title: Text
+    hero_name: Text
+    pause_page: int | None = None
     pages: list[_SpinePage]
 
 
 class _ProsePage(BaseModel):
     page: int
-    text: str
+    text: Text
 
 
 class _Prose(BaseModel):
-    title: str
-    hero_name: str
+    title: Text
+    hero_name: Text
     pages: list[_ProsePage]
+
+
+class _Verdict(BaseModel):
+    ok: StrictBool
+    reason: Text
+
+
+class _Criteria(BaseModel):
+    interest: _Verdict
+    agency: _Verdict
+    causality: _Verdict
+    ending: _Verdict
+    non_didactic: _Verdict
+    brief_fidelity: _Verdict
+    visual_consistency: _Verdict
+
+
+class _MeaningCriteria(BaseModel):
+    meaning_in_action: _Verdict
+    emotional_safety: _Verdict
+    parent_value: _Verdict
+    age_fit: _Verdict
+    conversation_potential: _Verdict
+
+
+class _ReviewPage(BaseModel):
+    page: StrictInt
+    ok: StrictBool
+    problem: str = ""
+    fix: str = ""
+
+
+class _Review(BaseModel):
+    ok: StrictBool
+    repair: Literal["none", "prose", "plan", "concept"]
+    book: Text
+    criteria: _Criteria
+    child_editor: _Criteria | None = None
+    meaning_editor: _MeaningCriteria | None = None
+    pages: list[_ReviewPage]
+    adult_note: str = ""
 
 
 @dataclass
@@ -54,12 +147,22 @@ class GeneratedStory:
     review: dict
 
 
-def _dump(data: dict) -> str:
+class StoryQualityError(RuntimeError):
+    def __init__(self, audit: dict):
+        super().__init__("story_quality_failed")
+        self.audit = audit
+
+
+class StoryContractError(RuntimeError):
+    """The model response cannot be used as the next editorial artifact."""
+
+
+def _dump(data: object) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
-def _parse(model: type[BaseModel], data: dict, name: str) -> BaseModel:
+def _parse(model: type[BaseModel], data: dict, name: str):
     try:
         return model.model_validate(data)
     except ValidationError as exc:
-        raise RuntimeError(f"{name}_schema: {exc}") from exc
+        raise StoryContractError(f"{name}_schema: {exc}") from exc

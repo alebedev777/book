@@ -1,26 +1,27 @@
-Собери карточку случая.
-Число страниц будущей книги: {{page_count}}
-Число ходов: {{move_count}}
-Имя ребёнка, от которого созвучие героя: {{child_name}}
-Возраст: {{age_hint}}
+Имя героя: {{child_name}}
+Возраст слушателя: {{age_hint}}
+Страниц: {{page_count}}
+Назначение: {{purpose_block}}
+Регистр: {{register_block}}
 
-=== Регистр ===
-{{register_block}}
-
+=== Запрос и обязательные факты ===
 {{client_block}}
-
-=== Тема ===
 {{narrative_block}}
+{{meaning_block}}
 
-Верни только JSON. В moves ровно {{move_count}} ходов, в порядке темы.
+=== Внешность и одежда героя ===
+{{character_bible}}
+
+=== Выбранный замысел ===
+{{concept_json}}
+=== Замечания к предыдущему плану ===
+{{feedback_json}}
+Перед ответом проверь: characters содержит только строки; длина moves от {{min_moves}} до {{page_count}}. Не добавляй отдельные ходы для экспозиции и эпилога сверх этого предела. Верни:
 {
-  "place": "одно место",
-  "thing": "вещь по-русски, однозначно",
-  "thing_en": "the same object, short and unambiguous",
-  "other_name": "",
-  "other_who": "",
-  "other_thing_en": "",
-  "moves": ["ход 1 сегодняшними словами"],
-  "speech": "кто говорит и какого объёма разговор, без номеров страниц",
-  "child_line": "одна фраза героя, которую можно сказать дома"
+  "hero_want":"желание героя", "obstacle":"препятствие", "stakes":"почему ему важно",
+  "turn":"подготовленный поворот", "ending":"завершение личного дела",
+  "characters":["имя и роль"],
+  "places":[{"id":"place_1","name":"место","appearance":"stable English description"}],
+  "props":[{"id":"prop_1","name":"предмет","appearance":"stable English description"}],
+  "moves":[{"action":"событие","because":"почему оно случилось","consequence":"что теперь изменилось"}]
 }

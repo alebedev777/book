@@ -13,7 +13,7 @@ from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Ord
 from app.observability import observe
 from app.pdf_builder import build_pdf
 from app.storage import upload_bytes
-from app.story import generate_story
+from app.story import StoryQualityError, generate_story
 from app.worker.celery_app import celery_app
 from app.worker.demo_book import demo_story
 from app.worker.pictures import load_order_photo, render_book
@@ -63,7 +63,7 @@ def _resolve_character_bible(
     *,
     photo: bytes | None,
 ) -> tuple[str, bytes, tuple[str, str] | None]:
-    """Как generate_book_local: после текста — bible по фото; reuse look / сохранённый bible."""
+    """Общая внешность и одежда для автора и художника; reuse сохранённого образа."""
     reused = _reusable_hero(session, order)
     if reused:
         if photo is None:
@@ -100,12 +100,13 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
         photo: bytes | None = None
         hero_sheet: bytes | None = None
         reused: tuple[str, str] | None = None
+        generated = None
         if not settings.openai_api_key:
             book = demo_story(order.child_name, page_count)
             reused = _reusable_hero(session, order)
             character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
-            # 1/8 текст (generate_book_local)
+            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
             generated = generate_story(
                 child_name=order.child_name,
                 child_age=order.child_age,
@@ -116,11 +117,9 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 register=order.story_register or "life",
                 who=order.story_who or "",
                 scene=order.story_scene or "",
+                character_bible=character_bible,
             )
             book = generated.book
-            # 2/8 описание героя по фото
-            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
-            # 3/8–4/8 cast + art direction
             collect_cast(
                 book,
                 character_bible=character_bible,
@@ -133,9 +132,18 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 style_prompt=style_prompt,
                 child_age=order.child_age,
                 situation=generated.situation,
+                spine=generated.spine,
             )
 
         order.story_json = book.model_dump()
+        if generated is not None:
+            order.story_json = {
+                **order.story_json,
+                "generation": {
+                    "situation": generated.situation, "spine": generated.spine,
+                    "review": generated.review,
+                },
+            }
         order.character_bible = character_bible
         session.commit()
 
@@ -193,9 +201,11 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
         if failed.status == OrderStatus.done:
             celery_app.send_task("app.worker.tasks.send_book_task", args=[str(failed.id)])
             return
-        if self.request.retries >= self.max_retries:
+        if isinstance(exc, StoryQualityError) or self.request.retries >= self.max_retries:
             failed.status = OrderStatus.failed
-            failed.error_code = "generation_failed"
+            failed.error_code = "story_quality_failed" if isinstance(exc, StoryQualityError) else "generation_failed"
+            if isinstance(exc, StoryQualityError):
+                failed.story_json = {**(failed.story_json or {}), "generation": {"review": exc.audit}}
             failed.error_message = "Не удалось создать книгу. Попробуйте позже."
             failed.progress_percent = 0
             refund_reserved_book(session, user_id, order_id)

@@ -11,7 +11,7 @@ LIKENESS:
 {{likeness}}
 The attached images are full-length likeness sheets in this same order. Match face, hair, body, and clothes only. Invent the pose from the scene. Draw only the people listed.
 
-PROPS (mandatory): {{props}}. Draw these objects exactly as named. Do not add any object, animal, or creature that the scene does not mention.
+PROP IDENTITIES: {{props}}. These descriptions fix appearance; show only the objects needed in this cover scene. Do not add any object, animal, or creature that the scene does not mention.
 
 PALETTE: {{palette}}
 

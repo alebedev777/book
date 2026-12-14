@@ -2,11 +2,30 @@ from app.catalog import class_fact_stands, format_class_brief, get_class
 from app.config import get_settings
 from app.moderation import moderate_text
 from app.observability import observe
-from app.story.brief import _PAGE_HI, _PAGE_LO, _PAUSE_HI, _PAUSE_LO, _client_block, _register_block, _world
+from app.prompts import GENERATION_PROMPT_REVISION, capture_prompts
+from app.story.brief import _client_block, _purpose_block, _register_block, _word_budget
 from app.story.checks import _review_for_model
-from app.story.models import GeneratedStory, _dump
-from app.story.shape import _ensure_situation, _ensure_spine, _require_pages
-from app.story.steps import _prose, _reviewed, _rewrite, _situation, _spine
+from app.story.models import (
+    GeneratedStory,
+    StoryContractError,
+    StoryQualityError,
+    _dump,
+)
+from app.story.shape import (
+    _ensure_situation,
+    _ensure_spine,
+    _require_pages,
+    _select_concept,
+)
+from app.story.steps import (
+    _choose,
+    _concepts,
+    _prose,
+    _reviewed,
+    _rewrite,
+    _situation,
+    _spine,
+)
 
 
 def _say(verbose: bool, message: str) -> None:
@@ -26,101 +45,147 @@ def generate_story(
     register: str = "life",
     who: str = "",
     scene: str = "",
+    character_bible: str = "",
     verbose: bool = False,
 ) -> GeneratedStory:
-    age_hint = str(child_age) if child_age else "4–8"
-    words_lo, words_hi = _PAGE_LO, _PAGE_HI
-    found = get_class(theme_id) if theme_id else None
-    move_count = len(found[1].story_beats) if found else 4
-    goal = found[1].learning_goal if found else learning_goal
-    meaning_block = f"Смысл для автора, в тексте не произносить: {goal}"
-    theme_brief = (
-        format_class_brief(theme_id, who=who, scene=scene, child_age=child_age) if theme_id else None
-    )
-    narrative_block = theme_brief or f"Тема для автора (не произносить в сказке): {learning_goal}"
-    shared = {
-        "page_count": page_count,
-        "child_name": child_name,
-        "age_hint": age_hint,
-        "narrative_block": narrative_block,
-    }
-
-    _say(verbose, "   ситуация…")
-    situation = _situation(
-        **shared,
-        move_count=move_count,
-        client_block=_client_block(problem),
-        register_block=_register_block(register, class_fact_stands(theme_id)),
-    )
-    _ensure_situation(situation, move_count)
-    situation_json = _dump(situation.model_dump())
-
-    _say(verbose, "   план страниц…")
-    spine = _spine(**shared, move_count=move_count, situation_json=situation_json)
-    _ensure_spine(spine, page_count, len(situation.moves))
-    spine_json = _dump(spine.model_dump())
-
-    prose_vars = {
-        "page_count": page_count,
-        "child_name": child_name,
-        "age_hint": age_hint,
-        "words_lo": words_lo,
-        "words_hi": words_hi,
-        "pause_lo": _PAUSE_LO,
-        "pause_hi": _PAUSE_HI,
-        "meaning_block": meaning_block,
-        "spine_json": spine_json,
-        "world": _world(situation, spine.hero_name.strip() or child_name),
-    }
-    _say(verbose, "   текст…")
-    prose = _prose(**prose_vars)
-    _require_pages(prose.pages, page_count, "prose")
-
-    _say(verbose, "   проверка всех страниц…")
-    draft, book = _reviewed(
-        prose,
-        situation,
-        spine,
-        page_count=page_count,
-        age_hint=age_hint,
-        meaning_block=meaning_block,
-        situation_json=situation_json,
-        spine_json=spine_json,
-        child_name=child_name,
-    )
-    weak = [page["page"] for page in draft["pages"] if not page["ok"]]
-    _say(verbose, f"   диагноз по всем страницам: {weak or 'без дыр'}")
-    review: dict = {"rewritten": False, "draft": draft, "final": draft}
-
-    if not draft["ok"]:
-        _say(verbose, "   переписываю книгу по диагнозу целиком…")
-        rewritten = _rewrite(
-            **prose_vars,
-            prose_json=_dump(prose.model_dump()),
-            review_json=_dump(_review_for_model(draft)),
-        )
-        _require_pages(rewritten.pages, page_count, "rewrite")
-        _say(verbose, "   проверка переписанной книги…")
-        final, book = _reviewed(
-            rewritten,
-            situation,
-            spine,
-            page_count=page_count,
-            age_hint=age_hint,
-            meaning_block=meaning_block,
-            situation_json=situation_json,
-            spine_json=spine_json,
-            child_name=child_name,
-        )
-        review = {"rewritten": True, "draft": draft, "final": final}
-
     settings = get_settings()
-    if settings.moderate_story_text:
-        moderate_text("\n".join(page.text for page in book.pages))
-
-    return GeneratedStory(
-        book=book,
-        situation=situation.model_dump(),
-        spine=spine.model_dump(),
-        review=review,
+    if not 2 <= page_count <= settings.max_pages:
+        raise ValueError(f"page_count должен быть от 2 до {settings.max_pages}")
+    word_guidance, max_words = _word_budget(child_age)
+    found = get_class(theme_id) if theme_id else None
+    if found and not (found[1].fact_stands or found[1].weight == "adult"):
+        meaning = (
+            f"Тема: {found[1].title_ru}. Это обстоятельство личного дела героя, "
+            "а не задание показать полезное поведение. Герой не обязан назвать чувство, "
+            "освоить приём или продемонстрировать исправление."
+        )
+    else:
+        goal = found[1].learning_goal if found else learning_goal
+        meaning = f"Смысл для автора, не готовая мораль: {goal}"
+    theme_brief = (
+        format_class_brief(theme_id, who=who, scene=scene, child_age=child_age)
+        if theme_id
+        else None
     )
+    common = {
+        "page_count": page_count,
+        "min_moves": max(2, (page_count + 2) // 3),
+        "theme_id": theme_id,
+        "child_name": child_name,
+        "age_hint": str(child_age) if child_age else "4–6",
+        "narrative_block": theme_brief or f"Тема и границы запроса: {learning_goal}",
+        "meaning_block": meaning,
+        "client_block": _client_block(problem),
+        "register_block": _register_block(register, class_fact_stands(theme_id)),
+        "purpose_block": _purpose_block(theme_id),
+        "character_bible": character_bible
+        or "Внешность не задана. Не делай одежду причиной сюжетного действия.",
+        "word_guidance": word_guidance,
+        "max_words": max_words,
+    }
+    audit = {
+        "prompt_version": GENERATION_PROMPT_REVISION,
+        "model": settings.openai_chat_model,
+        "attempts": [],
+        "rewritten": False,
+    }
+    with capture_prompts() as used_prompts:
+        try:
+            generated = _draft_book(common, audit, settings.story_max_attempts, verbose)
+            if settings.moderate_story_text:
+                moderate_text("\n".join(page.text for page in generated.book.pages))
+            return generated
+        finally:
+            audit["prompts"] = list(used_prompts.values())
+
+
+def _draft_book(
+    common: dict, audit: dict, max_attempts: int, verbose: bool
+) -> GeneratedStory:
+    selected = None
+    feedback: dict = {}
+    page_count = common["page_count"]
+    for number in range(1, max_attempts + 1):
+        attempt: dict = {"attempt": number}
+        audit["attempts"].append(attempt)
+        try:
+            if selected is None:
+                _say(verbose, f"   попытка {number}: три замысла и выбор…")
+                concepts = _concepts(**common, feedback_json=_dump(feedback))
+                selection = _choose(
+                    **common, concepts_json=_dump(concepts.model_dump())
+                )
+                attempt["concepts"] = concepts.model_dump()
+                attempt["selection"] = selection.model_dump()
+                selected = _select_concept(concepts, selection)
+                if selected is None:
+                    feedback = {
+                        "rejected_concepts": concepts.model_dump(),
+                        "selection": selection.model_dump(),
+                    }
+                    continue
+            attempt["selected"] = selected.model_dump()
+            _say(verbose, f"   попытка {number}: причинный план и общий мир…")
+            situation = _situation(
+                **common,
+                concept_json=_dump(selected.model_dump()),
+                feedback_json=_dump(feedback),
+            )
+            attempt["situation"] = situation.model_dump()
+            _ensure_situation(situation, page_count)
+            situation_json = _dump(situation.model_dump())
+            spine = _spine(
+                **common, situation_json=situation_json, feedback_json=_dump(feedback)
+            )
+            attempt["spine"] = spine.model_dump()
+            _ensure_spine(spine, page_count, situation)
+            variables = {
+                **common,
+                "situation_json": situation_json,
+                "spine_json": _dump(spine.model_dump()),
+            }
+
+            _say(verbose, "   цельный текст и редакторская проверка…")
+            prose = _prose(**variables)
+            _require_pages(prose.pages, page_count, "prose")
+            draft, book = _reviewed(prose, situation, spine, **variables)
+            attempt["draft"] = draft
+            audit.setdefault("draft", draft)
+            final = draft
+            if not draft["ok"] and draft["repair"] == "prose":
+                _say(verbose, "   правка прозы по замечаниям…")
+                rewritten = _rewrite(
+                    **variables,
+                    prose_json=_dump(prose.model_dump()),
+                    review_json=_dump(_review_for_model(draft)),
+                )
+                _require_pages(rewritten.pages, page_count, "rewrite")
+                final, book = _reviewed(rewritten, situation, spine, **variables)
+                audit["rewritten"] = True
+            attempt["final"] = final
+            audit["final"] = final
+            if final["ok"]:
+                return GeneratedStory(
+                    book=book,
+                    situation=situation.model_dump(),
+                    spine=spine.model_dump(),
+                    review=audit,
+                )
+            feedback = {
+                "previous_concept": selected.model_dump(),
+                "previous_plan": spine.model_dump(),
+                "review": _review_for_model(final),
+            }
+            if final["repair"] == "concept":
+                selected = None
+            _say(verbose, f"   история отклонена: {final['repair']}")
+        except StoryContractError as exc:
+            attempt["contract_error"] = str(exc)
+            feedback = {
+                "previous_concept": selected.model_dump()
+                if selected is not None
+                else None,
+                "contract_error": str(exc),
+            }
+            _say(verbose, f"   invalid artifact: {exc}")
+    raise StoryQualityError(audit)

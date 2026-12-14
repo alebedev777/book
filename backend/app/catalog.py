@@ -115,14 +115,15 @@ def format_class_brief(
     if not found:
         return None
     door, item = found
-    beats = "\n".join(f"  - {beat}" for beat in item.story_beats)
+    supportive = item.fact_stands or item.weight == "adult"
     lines = [
         f"Дверь (не произносить в сказке): {door.title_ru}",
         f"Класс: {item.title_ru}",
-        f"Цель (для автора, не произносить в сказке): {item.learning_goal}",
         f"Пол события: {item.floor}",
         f"Потолок события: {item.ceiling}",
     ]
+    if supportive:
+        lines.append(f"Смысл бережной истории: {item.learning_goal}")
     who_title = next((option.title_ru for option in item.who if option.id == who), "")
     who_text = who.strip()
     if who_title:
@@ -154,11 +155,11 @@ def format_class_brief(
         lines.append(
             "Факт класса для сюжета стоит. Чудо может сменить одежду истории и не отменяет факт."
         )
-    if item.speech.strip():
+    if supportive and item.speech.strip():
         lines.append(f"Как говорят: {item.speech.strip()}")
     lines.append(
-        "Ходы — порядок одной истории. Их меньше, чем страниц. "
-        "Порядок не меняется, план сам раскладывает их по страницам:\n" + beats
+        "Это границы темы, а не готовый сюжет. Придумай собственную причинную цепочку, "
+        "в которой у героя есть личное желание и его решения меняют ситуацию."
     )
     return "\n".join(lines)
 
