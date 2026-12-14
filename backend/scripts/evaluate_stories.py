@@ -132,6 +132,60 @@ def main() -> int:
                     )
                 )
             except StoryQualityError as exc:
+                # Text evaluation prefers a coherent shorter book to padded pages.
+                # If the requested 10-page spine cannot be made causal, retry once
+                # at the supported minimum of 8 pages and record the fallback.
+                if inputs.get("page_count") == 10:
+                    print(f"[{case_id}] retrying coherent 8-page format", flush=True)
+                    fallback_inputs = {**inputs, "page_count": 8}
+                    try:
+                        result = generate_story(**fallback_inputs, verbose=True)
+                        write_json(
+                            folder / "generation.json",
+                            {
+                                "fallback_from_pages": 10,
+                                "situation": result.situation,
+                                "spine": result.spine,
+                                "review": result.review,
+                            },
+                        )
+                        write_json(folder / "story.json", result.book.model_dump())
+                        row.update(
+                            status="accepted",
+                            requested_pages=10,
+                            generated_pages=8,
+                            attempts=len(result.review["attempts"]),
+                        )
+                        versions.append(
+                            (
+                                "editorial",
+                                {
+                                    "title": result.book.title,
+                                    "pages": [
+                                        {"page": page.page, "text": page.text}
+                                        for page in result.book.pages
+                                    ],
+                                },
+                            )
+                        )
+                    except StoryQualityError as fallback_exc:
+                        exc = fallback_exc
+                    except Exception as fallback_exc:
+                        row.update(
+                            status="error",
+                            error=type(fallback_exc).__name__,
+                            status_code=getattr(fallback_exc, "status_code", None),
+                            fallback_pages=8,
+                        )
+                        failures += 1
+                        write_json(
+                            folder / "generation.json",
+                            {
+                                "fallback_from_pages": 10,
+                                "fallback_status": "error",
+                                "error": type(fallback_exc).__name__,
+                            },
+                        )
                 write_json(folder / "generation.json", exc.audit)
                 row["status"] = "rejected"
                 failures += 1

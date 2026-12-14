@@ -1,6 +1,6 @@
 [
-  {"id":"fear","child_name":"Маша","child_age":8,"theme_id":"fear","learning_goal":"Страх","page_count":4,"problem":"Маша боится лифта, но хочет сама отнести приглашение подруге на пятый этаж.","register":"life"},
-  {"id":"sharing","child_name":"Лёва","child_age":5,"theme_id":"things","learning_goal":"Свои вещи","page_count":4,"problem":"Лёва строит гараж из кубиков и не хочет отдавать красную машинку другу.","register":"life"},
-  {"id":"wonder","child_name":"Ася","child_age":7,"theme_id":null,"learning_goal":"Дело, которое ребёнок придумал сам","page_count":6,"problem":"Ася хочет устроить во дворе музей потерянных вещей. Можно немного волшебства.","register":"wonder"},
-  {"id":"grief","child_name":"Нина","child_age":6,"theme_id":"death","learning_goal":"Кто-то умер","page_count":4,"problem":"Кот Барсик умер. Нина спрашивает, зачем теперь стоит его пустая миска. Она хочет сохранить память о нём.","register":"life","who":"pet","scene":"literal"}
+  {"id":"fear","child_name":"Маша","child_age":8,"theme_id":"fear","learning_goal":"Страх","page_count":10,"problem":"Маша боится лифта, но хочет сама отнести приглашение подруге на пятый этаж.","register":"life"},
+  {"id":"sharing","child_name":"Лёва","child_age":5,"theme_id":"things","learning_goal":"Свои вещи","page_count":10,"problem":"Лёва строит гараж из кубиков и не хочет отдавать красную машинку другу.","register":"life"},
+  {"id":"wonder","child_name":"Ася","child_age":7,"theme_id":null,"learning_goal":"Дело, которое ребёнок придумал сам","page_count":10,"problem":"Ася хочет устроить во дворе музей потерянных вещей. Можно немного волшебства.","register":"wonder"},
+  {"id":"grief","child_name":"Нина","child_age":6,"theme_id":"death","learning_goal":"Кто-то умер","page_count":10,"problem":"Кот Барсик умер. Нина спрашивает, зачем теперь стоит его пустая миска. Она хочет сохранить память о нём.","register":"life","who":"pet","scene":"literal"}
 ]
