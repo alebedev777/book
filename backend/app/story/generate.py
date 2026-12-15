@@ -10,7 +10,7 @@ from app.story.brief import (
     _theme_guidance,
     _word_budget,
 )
-from app.story.checks import _review_for_model
+from app.story.checks import _review_for_model, _tokens
 from app.story.models import (
     GeneratedStory,
     StoryContractError,
@@ -142,6 +142,10 @@ def _draft_book(
                 feedback_json=_dump(feedback),
             )
             attempt["situation"] = situation.model_dump()
+            request_words = _tokens(common["parent_request"])
+            if any(not forms or forms[0].casefold().replace("ё", "е") not in request_words
+                   for forms in situation.required_words):
+                raise StoryContractError("situation: ключевое слово должно быть взято из заявки родителя")
             _ensure_situation(situation, page_count)
             situation_json = _dump(situation.model_dump())
             move_count = len(situation.moves)

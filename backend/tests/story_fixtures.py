@@ -22,6 +22,7 @@ SELECTION = {
     ],
 }
 SITUATION = {
+    "required_words": [["лифта", "лифт"]],
     "hero_want": "Deliver an invitation",
     "obstacle": "The lift is frightening",
     "stakes": "A friend is waiting",

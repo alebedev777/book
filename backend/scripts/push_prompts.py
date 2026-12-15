@@ -33,7 +33,7 @@ def main() -> None:
                 mismatches.append(remote_prompt_name(name))
         if mismatches:
             sys.exit("Расхождение production: " + ", ".join(mismatches))
-        print("Все семь текстовых промптов совпадают с production.")
+        print("Все текстовые промпты совпадают с production.")
         return
     for name in CHAT_PROMPTS:
         prompt = client.create_prompt(

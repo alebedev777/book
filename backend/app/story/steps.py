@@ -1,13 +1,14 @@
 from app.llm_json import complete_json
 from app.observability import observe
 from app.schemas import StoryBook
-from app.story.checks import _attach_pages, _code_notes, _normalize_review
+from app.story.checks import _attach_pages, _code_notes, _normalize_review, _tokens
 from app.story.models import (
     _Concepts,
     _Prose,
     _Selection,
     _Situation,
     _Spine,
+    _Verdict,
     _dump,
     _parse,
 )
@@ -113,4 +114,24 @@ def _reviewed(
         whole_code=whole_code,
     )
     book.adult_note = review["adult_note"]
+    words = _tokens(" ".join(page.text for page in book.pages))
+    missing = [forms[0] for forms in situation.required_words
+               if not any(form.casefold().replace("ё", "е") in words for form in forms)]
+    if missing:
+        review.update(ok=False, repair="plan" if review["repair"] == "plan" else "concept",
+                      book=review["book"] + ". В тексте утрачены детали заявки: " + ", ".join(missing))
+    if review["ok"] and parent_request:
+        fidelity = _parse(
+            _Verdict,
+            complete_json(
+                "brief_check",
+                temperature=0,
+                parent_request=parent_request,
+                prose_json=_dump(prose.model_dump()),
+            ),
+            "brief_check",
+        )
+        review["brief_check"] = fidelity.model_dump()
+        if not fidelity.ok:
+            review.update(ok=False, repair="concept", book=fidelity.reason)
     return review, book

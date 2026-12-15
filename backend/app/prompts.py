@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.observability import configure_langfuse
 
 CHAT_PROMPTS: dict[str, tuple[str, str]] = {
+    "brief_check": ("brief_check_system.md", "brief_check_user.md"),
     "concepts": ("concepts_system.md", "concepts_user.md"),
     "concept_review": ("concept_review_system.md", "concept_review_user.md"),
     "situation": ("situation_system.md", "situation_user.md"),

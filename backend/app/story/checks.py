@@ -12,6 +12,10 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower().replace("ё", "е"))
 
 
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"[\w-]+", _norm(text)))
+
+
 _BANNED = ("уроком стало", "теперь он знает", "теперь она знает")
 
 

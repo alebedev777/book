@@ -45,6 +45,7 @@ class PipelineTests(unittest.TestCase):
         if queued:
             return deepcopy(queued.pop(0))
         defaults = {
+            "brief_check": {"ok": True, "reason": "Факты сохранены"},
             "concepts": CONCEPTS,
             "concept_review": SELECTION,
             "situation": SITUATION,
@@ -81,7 +82,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
         self.assertEqual(result.review["prompt_version"], "v8")
-        self.assertEqual(len(result.review["prompts"]), 6)
+        self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
                 item["name"].startswith("book/v8/") for item in result.review["prompts"]
@@ -120,6 +121,10 @@ class PipelineTests(unittest.TestCase):
         self.generate()
         for name, variables in self.calls:
             with self.subTest(stage=name):
+                if name == "brief_check":
+                    self.assertEqual(set(variables), {"parent_request", "prose_json"})
+                    self.assertIn("Боится лифта", variables["parent_request"])
+                    continue
                 self.assertIn("Боится лифта", variables["client_block"])
                 self.assertIn("white T-shirt", variables["character_bible"])
                 self.assertIn("Реалистическая", variables["register_block"])
@@ -129,6 +134,9 @@ class PipelineTests(unittest.TestCase):
         goal = get_class("fear")[1].learning_goal
         for name, variables in self.calls:
             with self.subTest(stage=name):
+                if name == "brief_check":
+                    self.assertNotIn("meaning_block", variables)
+                    continue
                 self.assertNotIn(goal, variables["meaning_block"])
                 self.assertNotIn(goal, variables["narrative_block"])
                 self.assertNotIn("Герой называет страх", variables["narrative_block"])
@@ -188,7 +196,7 @@ class PipelineTests(unittest.TestCase):
     def test_short_pages_are_not_padded_to_a_word_floor(self):
         prose = deepcopy(PROSE)
         for n, page in enumerate(prose["pages"]):
-            page["text"] = ["Тихо.", "Маша отступила.", "Вместе!", "Вот он."][n]
+            page["text"] = ["Лифт.", "Маша отступила.", "Вместе!", "Вот он."][n]
         self.responses["prose"] = [prose]
         self.assertTrue(self.generate().review["final"]["ok"])
         self.assertEqual(self.counts()["rewrite"], 0)
@@ -200,6 +208,20 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(self.generate().review["final"]["ok"])
 
     def test_invented_fact_evidence_requires_revision(self):
+        self.responses["brief_check"] = [{"ok": False, "reason": "Страх зеркала подменил страх лифта"}]
+        result = self.generate()
+        self.assertEqual(result.review["draft"]["repair"], "concept")
+        self.assertEqual(self.counts()["concepts"], 2)
+
+    def test_invented_quote_requires_revision(self):
+        prose = deepcopy(PROSE)
+        prose["pages"][1]["text"] = "Зеркало блеснуло. Маша отступила."
+        self.responses["prose"] = [prose]
+        result = self.generate()
+        self.assertIn("лифта", result.review["draft"]["book"])
+        self.assertFalse(result.review["draft"]["ok"])
+
+    def test_missing_verbatim_quote_requires_revision(self):
         verdict = review()
         verdict["facts"][0]["quote"] = "несуществующая цитата"
         self.responses["review"] = [verdict, verdict]
