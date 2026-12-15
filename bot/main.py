@@ -36,6 +36,7 @@ from app.characters_service import upsert_user  # noqa: E402
 from app.client_threads import relay_client_message, relay_manager_message, sync_topic_icons  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
+from app.idea_schedule import INTERVAL_LABELS, SELECTABLE_INTERVALS  # noqa: E402
 from app.models import User  # noqa: E402
 from app.order_present import book_title, list_done_books, get_order_for_user, resend_book  # noqa: E402
 
@@ -50,7 +51,6 @@ BALANCE = "💳 Баланс"
 INVITE = "🎁 Пригласить"
 IDEAS = "💡 Идеи"
 MENU = "🏠 Меню"
-IDEA_INTERVALS = {7: "Раз в неделю", 14: "Раз в две недели", 30: "Раз в 30 дней"}
 
 
 def navigation_keyboard() -> ReplyKeyboardMarkup:
@@ -113,8 +113,8 @@ def book_word(count: int) -> str:
 def ideas_card(enabled: bool, scheduled: date | None = None, interval: int | None = None) -> tuple[str, InlineKeyboardMarkup]:
     text = "Идеи для книг\n\nПодберём идеи с учётом ваших книг. Выберите, как часто их получать."
     if enabled:
-        if interval in IDEA_INTERVALS:
-            text += f"\n\n{IDEA_INTERVALS[interval]}."
+        if interval in INTERVAL_LABELS:
+            text += f"\n\n{INTERVAL_LABELS[interval]}."
         if scheduled:
             text += f"\n\nСледующая идея {scheduled:%d.%m.%Y}."
     rows = [[InlineKeyboardButton(text="Выбрать интервал", callback_data="ideas:intervals")]]
@@ -124,8 +124,8 @@ def ideas_card(enabled: bool, scheduled: date | None = None, interval: int | Non
 
 
 def ideas_intervals() -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=label, callback_data=f"ideas:interval:{days}")]
-            for days, label in IDEA_INTERVALS.items()]
+    rows = [[InlineKeyboardButton(text=INTERVAL_LABELS[days], callback_data=f"ideas:interval:{days}")]
+            for days in SELECTABLE_INTERVALS]
     rows.append([InlineKeyboardButton(text="Назад", callback_data="ideas:card")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -321,7 +321,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
             interval = int(data.removeprefix("ideas:interval:"))
         except ValueError:
             pass
-        if interval not in IDEA_INTERVALS:
+        if interval not in SELECTABLE_INTERVALS:
             await callback.answer("Интервал недоступен", show_alert=True)
             return
     elif data != "ideas:off":

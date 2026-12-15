@@ -27,13 +27,15 @@ class SuggestionsTests(unittest.TestCase):
 
         tz = ZoneInfo("Europe/Moscow")
         today = datetime.now(tz).date()
-        user = SimpleNamespace(ideas_enabled=True, ideas_date=today, ideas_interval_days=14)
         session = factory.return_value.__enter__.return_value
-        session.get.return_value = user
         refresh.return_value = SimpleNamespace()
         session.scalar.return_value = "Маша"
-        self.assertTrue(_suggest_one(123, tz))
-        self.assertTrue(user.ideas_enabled)
-        self.assertEqual(user.ideas_date, today + timedelta(days=14))
-        send.assert_called_once()
-        session.commit.assert_called_once()
+        for days in (1, 3, 7, 14, 30):
+            with self.subTest(days=days):
+                user = SimpleNamespace(ideas_enabled=True, ideas_date=today, ideas_interval_days=days)
+                session.get.return_value = user
+                self.assertTrue(_suggest_one(123, tz))
+                self.assertTrue(user.ideas_enabled)
+                self.assertEqual(user.ideas_date, today + timedelta(days=days))
+        self.assertEqual(send.call_count, 5)
+        self.assertEqual(session.commit.call_count, 5)

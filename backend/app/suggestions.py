@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.bot_notify import send_text_sync
 from app.config import get_settings
 from app.db import SyncSession
+from app.idea_schedule import INTERVAL_LABELS
 from app.insights import propose_topic, refresh_profile
 from app.models import DeliveryStatus, Order, OrderStatus, User
 
@@ -63,7 +64,7 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         send_text_sync(telegram_user_id=user_id, text=text, reply_markup=markup)
         profile.last_suggestion_at = datetime.now(tz)
         profile.last_suggestion_text = f"{topic}\n{why}"[:2000]
-        if user.ideas_interval_days in (7, 14, 30):
+        if user.ideas_interval_days in INTERVAL_LABELS:
             user.ideas_date = datetime.now(tz).date() + timedelta(days=user.ideas_interval_days)
         else:
             user.ideas_enabled = False

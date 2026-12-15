@@ -23,7 +23,7 @@ class BotMenuTests(unittest.TestCase):
     def test_interval_picker_offers_recurring_options_and_navigation(self):
         rows = ideas_intervals().inline_keyboard
         self.assertEqual([row[0].callback_data for row in rows[:-1]],
-                         ["ideas:interval:7", "ideas:interval:14", "ideas:interval:30"])
+                         ["ideas:interval:1", "ideas:interval:3", "ideas:interval:7"])
         self.assertEqual(rows[-1][0].callback_data, "ideas:card")
         card, markup = ideas_card(True, date(2026, 12, 29), 14)
         self.assertIn("Раз в две недели", card)
