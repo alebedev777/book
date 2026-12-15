@@ -87,6 +87,8 @@ async def create_order(
 
     spoken = _clip(story_problem, 4000) or _clip(custom_theme, 4000)
     if (custom_theme or "").strip():
+        if (door_id or "").strip() != "own":
+            raise ValueError("theme_conflict")
         return await _save_own_order(
             session,
             order_id=order_id,
@@ -105,6 +107,8 @@ async def create_order(
     found = get_class(theme_id or "")
     if not found:
         raise ValueError("invalid_class")
+    if not _clip(story_problem, 2000):
+        raise ValueError("story_required")
     door, story_class = found
     if door.id != (door_id or "").strip():
         raise ValueError("invalid_door")
