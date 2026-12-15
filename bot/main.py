@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand,
@@ -12,6 +13,8 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
     WebAppInfo,
 )
 
@@ -32,29 +35,61 @@ from app.client_threads import relay_client_message, relay_manager_message, sync
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
 from app.models import User  # noqa: E402
+from app.order_present import book_title, list_done_books, get_order_for_user, resend_book  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 BOT_USERNAME = ""
 
+CREATE = "📖 Создать книгу"
+BOOKS = "📚 Мои книги"
+BALANCE = "💳 Баланс"
+INVITE = "🎁 Пригласить"
+MENU = "🏠 Меню"
 
-def main_keyboard(url: str) -> InlineKeyboardMarkup:
-    settings = get_settings()
-    rows: list[list[InlineKeyboardButton]] = [
-        [InlineKeyboardButton(text="Создать книгу", web_app=WebAppInfo(url=url))],
-    ]
-    if settings.payments_enabled:
-        rows.append([InlineKeyboardButton(text="Баланс", callback_data="balance")])
-        rows.append(
-            [
-                InlineKeyboardButton(text="1 книга", callback_data="buy:1"),
-                InlineKeyboardButton(text="5 книг", callback_data="buy:5"),
-                InlineKeyboardButton(text="10 книг", callback_data="buy:10"),
-            ]
-        )
-        rows.append([InlineKeyboardButton(text="Моя ссылка", callback_data="link")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def navigation_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=CREATE), KeyboardButton(text=BOOKS)],
+            [KeyboardButton(text=BALANCE), KeyboardButton(text=INVITE)],
+            [KeyboardButton(text=MENU)],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
+async def show_menu(message: Message, user: User, text: str, markup=None) -> None:
+    """Keep one editable bot card per private chat across restarts."""
+    async with SessionLocal() as session:
+        saved = await session.get(User, user.telegram_user_id)
+        if saved is None:
+            return
+        if saved.bot_menu_message_id:
+            try:
+                await message.bot.edit_message_text(
+                    chat_id=message.chat.id, message_id=saved.bot_menu_message_id,
+                    text=text, reply_markup=markup,
+                )
+                return
+            except TelegramBadRequest as exc:
+                if "message is not modified" in str(exc).lower():
+                    return
+        sent = await message.answer(text, reply_markup=markup)
+        saved.bot_menu_message_id = sent.message_id
+        await session.commit()
+
+
+def home_text(user: User) -> str:
+    return f"Ваши книги\nДоступно для создания: {user.books_balance}"
+
+
+def create_markup() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Открыть редактор книги", web_app=WebAppInfo(url=get_settings().mini_app_url))
+    ]])
 
 
 def tg_user(user) -> dict:
@@ -160,31 +195,97 @@ async def remember_user(telegram_user, code: str | None = None) -> User:
 async def on_start(message: Message) -> None:
     if message.from_user is None:
         return
-    settings = get_settings()
     user = await remember_user(message.from_user, start_code(message))
     await message.answer(
-        "Привет! Я помогу создать персональную детскую книгу с важным жизненным уроком.\n\n"
-        "Откройте мини-приложение, выберите тему, стиль, имя ребёнка и фото — книга придёт сюда в PDF.\n\n"
-        + balance_text(user),
-        reply_markup=main_keyboard(settings.mini_app_url),
+        "Привет! Здесь можно создать книгу для ребёнка и найти готовые книги. Выберите раздел в меню ниже.",
+        reply_markup=navigation_keyboard(),
     )
+    await show_menu(message, user, home_text(user))
 
 
 async def on_balance(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await message.answer(balance_text(user), reply_markup=main_keyboard(get_settings().mini_app_url))
+    markup = None
+    if get_settings().payments_enabled:
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text=f"{size} книг" if size != 1 else "1 книга", callback_data=f"buy:{size}")
+            for size in (1, 5, 10)
+        ]])
+    await show_menu(message, user, balance_text(user), markup)
 
 
 async def on_link(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await message.answer(
-        "Этой ссылкой можно пригласить человека. Когда он впервые оплатит пакет, вам начислится "
+    await show_menu(
+        message, user, "Пригласить друга\n\nПоделитесь ссылкой. После первой оплаты друга вам начислится "
         f"{get_settings().referral_bonus_books} кн.\n\n{link_for(user)}"
     )
+
+
+async def on_navigation(message: Message) -> None:
+    if message.from_user is None:
+        return
+    if message.text == BALANCE:
+        await on_balance(message)
+    elif message.text == INVITE:
+        await on_link(message)
+    else:
+        user = await remember_user(message.from_user)
+        if message.text == CREATE:
+            await show_menu(message, user, "Создайте персональную книгу в редакторе.", create_markup())
+        elif message.text == BOOKS:
+            await show_books(message, user, 0)
+        else:
+            await show_menu(message, user, home_text(user))
+
+
+async def show_books(message: Message, user: User, page: int) -> None:
+    async with SessionLocal() as session:
+        books = await list_done_books(session, user.telegram_user_id)
+    if not books:
+        await show_menu(message, user, "Готовых книг пока нет. Чтобы начать, нажмите «Создать книгу».")
+        return
+    size = 5
+    page = max(0, min(page, (len(books) - 1) // size))
+    rows = [[InlineKeyboardButton(text=book_title(book)[:60], callback_data=f"book:{book.id}")]
+            for book in books[page * size:(page + 1) * size]]
+    nav = []
+    if page:
+        nav.append(InlineKeyboardButton(text="‹ Назад", callback_data=f"books:{page - 1}"))
+    if (page + 1) * size < len(books):
+        nav.append(InlineKeyboardButton(text="Дальше ›", callback_data=f"books:{page + 1}"))
+    if nav:
+        rows.append(nav)
+    await show_menu(message, user, f"Мои книги · {page + 1}/{(len(books) + size - 1) // size}\nВыберите книгу, чтобы получить PDF.",
+                    InlineKeyboardMarkup(inline_keyboard=rows))
+
+
+async def on_book_navigation(callback: CallbackQuery) -> None:
+    if callback.from_user is None or callback.message is None or not callback.data:
+        await callback.answer()
+        return
+    user = await remember_user(callback.from_user)
+    kind, value = callback.data.split(":", 1)
+    if kind == "books":
+        await show_books(callback.message, user, int(value))
+        await callback.answer()
+        return
+    async with SessionLocal() as session:
+        order = await get_order_for_user(session, uuid.UUID(value), user.telegram_user_id)
+        if order is None:
+            await callback.answer("Книга не найдена", show_alert=True)
+            return
+        try:
+            await resend_book(order)
+        except Exception:
+            logger.exception("Book resend failed")
+            await callback.answer("Не удалось отправить книгу. Попробуйте ещё раз.", show_alert=True)
+            return
+    await callback.answer("Книга отправлена в чат")
 
 
 async def on_balance_click(callback: CallbackQuery) -> None:
@@ -192,7 +293,7 @@ async def on_balance_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await callback.message.answer(balance_text(user), reply_markup=main_keyboard(get_settings().mini_app_url))
+    await show_menu(callback.message, user, balance_text(user))
     await callback.answer()
 
 
@@ -201,8 +302,8 @@ async def on_link_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await callback.message.answer(
-        "Этой ссылкой можно пригласить человека. Когда он впервые оплатит пакет, вам начислится "
+    await show_menu(
+        callback.message, user, "Пригласить друга\n\nПоделитесь ссылкой. После первой оплаты друга вам начислится "
         f"{get_settings().referral_bonus_books} кн.\n\n{link_for(user)}"
     )
     await callback.answer()
@@ -269,10 +370,7 @@ async def on_pay(callback: CallbackQuery) -> None:
         await callback.message.answer(billing_message(str(exc)))
         await callback.answer()
         return
-    await callback.message.answer(
-        "Оплата отмечена.\n" + balance_text(user),
-        reply_markup=main_keyboard(settings.mini_app_url),
-    )
+    await show_menu(callback.message, user, "Оплата отмечена.\n" + balance_text(user))
     await callback.answer("Оплата отмечена")
     if referrer_id is not None:
         try:
@@ -303,6 +401,9 @@ async def main() -> None:
     dp.message.register(on_start, CommandStart())
     dp.message.register(on_balance, Command("balance"))
     dp.message.register(on_link, Command("link"))
+    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, INVITE, MENU}))
+    dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
+    dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")
     dp.callback_query.register(on_link_click, F.data == "link")
     dp.callback_query.register(on_buy, F.data.startswith("buy:"))
