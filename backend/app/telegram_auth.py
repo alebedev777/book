@@ -49,7 +49,6 @@ def validate_init_data(init_data: str, bot_token: str, max_age_seconds: int = 86
     if not received_hash:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid init data")
 
-    pairs.pop("signature", None)
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
     secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
