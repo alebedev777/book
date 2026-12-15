@@ -15,6 +15,8 @@ from app.prompts import compile_chat
 FAST_PROMPTS = frozenset(
     {
         "concept_review",
+        "situation",
+        "spine",
         "review",
         "brief_check",
         "theme_chat",
