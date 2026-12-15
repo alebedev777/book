@@ -85,7 +85,7 @@ def main() -> int:
 
     from app.catalog import class_fact_stands, format_class_brief
     from app.config import get_settings
-    from app.llm_json import chat_message_content
+    from app.llm_json import chat_message_content, model_for_prompt
     from app.openai_client import get_openai_client
     from app.prompts import GENERATION_PROMPT_REVISION
     from app.story import StoryQualityError, generate_story
@@ -117,7 +117,10 @@ def main() -> int:
     llm_json.get_openai_client = lambda: client
     appearance = "A child with short brown hair, a white T-shirt and blue trousers. No jacket or bag."
     summary = {
-        "model": settings.openai_chat_model,
+        "models": {
+            "creative": model_for_prompt("prose", settings),
+            "fast": model_for_prompt("review", settings),
+        },
         "prompt_source": "local",
         "prompt_version": GENERATION_PROMPT_REVISION,
         "cases": [],
