@@ -87,7 +87,7 @@ def _reviewed(
 
     model = review_text("")
     code_pages, whole_code = _code_notes(
-        book, spine, max_words=max_words, theme_id=theme_id
+        book, spine, max_words=max_words, theme_id=theme_id, parent_request=parent_request
     )
 
     def missing_evidence(verdict: dict) -> bool:

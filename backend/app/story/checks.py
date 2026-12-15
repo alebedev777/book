@@ -25,6 +25,7 @@ def _code_notes(
     *,
     max_words: int,
     theme_id: str | None = None,
+    parent_request: str = "",
 ) -> tuple[list[list[str]], list[str]]:
     per_page: list[list[str]] = []
     whole: list[str] = []
@@ -40,6 +41,9 @@ def _code_notes(
         if planned.speech and not any(mark in page.text for mark in ("«", "—", '"')):
             notes.append("в запланированном диалоге нет прямой речи")
         lowered = page.text.lower()
+        foreign = set(re.findall(r"\b[a-z]{2,}\b", page.text)) - _tokens(parent_request)
+        if foreign:
+            notes.append("Проверь случайную вставку на латинице в русском тексте: " + ", ".join(sorted(foreign)))
         for phrase in _BANNED:
             if phrase in lowered:
                 notes.append(f"явное нравоучение «{phrase}»")

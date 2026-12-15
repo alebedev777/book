@@ -203,6 +203,14 @@ class PipelineTests(unittest.TestCase):
 
     def test_bed_is_not_flagged_as_blood(self):
         prose = deepcopy(PROSE)
+        prose["pages"][0]["text"] += " Гул echo по лестнице."
+        self.responses["prose"] = [prose]
+        result = self.generate()
+        self.assertIn("echo", result.review["draft"]["pages"][0]["code"][0])
+        self.assertEqual(self.counts()["rewrite"], 1)
+
+    def test_bed_word_is_accepted(self):
+        prose = deepcopy(PROSE)
         prose["pages"][0]["text"] = "Кровать стояла возле окна."
         self.responses["prose"] = [prose]
         self.assertTrue(self.generate().review["final"]["ok"])
