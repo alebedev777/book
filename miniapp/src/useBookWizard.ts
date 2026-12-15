@@ -95,6 +95,7 @@ export function useBookWizard() {
     canPhotoNext: hero.photo !== null && hero.consent,
     canDoorNext: story.doorId !== null,
     canClassNext: facts.canClassNext,
+    canDetailNext: story.problem.trim().length >= 2,
     canOwnNext: ownTalk.canNext,
     canStyleNext: story.styleId !== null,
     creditsLeft,

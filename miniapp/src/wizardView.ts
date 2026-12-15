@@ -41,6 +41,7 @@ export function canMove(input: {
   canPhotoNext: boolean;
   canDoorNext: boolean;
   canClassNext: boolean;
+  canDetailNext: boolean;
   canOwnNext: boolean;
   canStyleNext: boolean;
   creditsLeft: boolean;
@@ -49,7 +50,7 @@ export function canMove(input: {
   if (input.step === "photo") return input.canPhotoNext;
   if (input.step === "door") return input.canDoorNext;
   if (input.step === "class") return input.canClassNext;
-  if (input.step === "detail") return true;
+  if (input.step === "detail") return input.canDetailNext;
   if (input.step === "own") return input.canOwnNext;
   if (input.step === "style") return input.canStyleNext;
   if (input.step === "confirm") return input.creditsLeft;

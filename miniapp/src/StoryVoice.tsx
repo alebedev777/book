@@ -17,7 +17,7 @@ export function StoryVoice({
       id="story-problem"
       label={
         <>
-          История <span>можно пропустить</span>
+          История <span>опишите один конкретный случай</span>
         </>
       }
       value={value}
