@@ -8,6 +8,7 @@ from app.catalog import get_class
 from app.config import get_settings
 from app.models import ClientInsight, ClientProfile, Order, OrderStatus
 from app.openai_client import get_openai_client
+from app.llm_json import model_for_prompt
 from app.schemas import StoryBook
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ def summarize_story(order: Order, book: StoryBook) -> str:
     try:
         client = get_openai_client()
         response = client.chat.completions.create(
-            model=settings.openai_chat_model,
+            model=model_for_prompt("insights", settings),
             temperature=0.2,
             messages=[
                 {
@@ -176,7 +177,7 @@ def propose_topic(profile: ClientProfile, child_name: str) -> tuple[str, str]:
     try:
         client = get_openai_client()
         response = client.chat.completions.create(
-            model=settings.openai_chat_model,
+            model=model_for_prompt("insights", settings),
             temperature=0.5,
             messages=[
                 {

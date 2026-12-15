@@ -9,6 +9,31 @@ from app.openai_client import get_openai_client
 from app.prompts import compile_chat
 
 
+# Keep the prose-producing path on the quality model. These prompts return
+# short, structured judgements; using a cheaper model here has no effect on
+# the wording of the book itself.
+FAST_PROMPTS = frozenset(
+    {
+        "concept_review",
+        "review",
+        "brief_check",
+        "theme_chat",
+        "moderation",
+        "insights",
+    }
+)
+
+
+def model_for_prompt(name: str, settings=None) -> str:
+    """Resolve a model while preserving the old single-model configuration."""
+    settings = settings or get_settings()
+    creative = (settings.openai_creative_model or settings.openai_chat_model).strip()
+    fast = (settings.openai_fast_model or "").strip()
+    if name in FAST_PROMPTS and fast:
+        return fast
+    return creative
+
+
 def _response_choices(response: object) -> list:
     if isinstance(response, dict):
         raw = response.get("choices")
@@ -63,7 +88,7 @@ def complete_json(name: str, *, temperature: float, **variables: object) -> dict
     messages, langfuse_prompt = compile_chat(name, **variables)
     client = get_openai_client()
     request: dict = {
-        "model": settings.openai_chat_model,
+        "model": model_for_prompt(name, settings),
         "messages": messages,
         "response_format": {"type": "json_object"},
         "temperature": temperature,

@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_base_url: str = ""
     openai_chat_model: str = "gpt-4o"
+    # Creative generation stays on the quality model. Empty means the legacy
+    # OPENAI_CHAT_MODEL value, so existing deployments keep their behaviour.
+    openai_creative_model: str = ""
+    # Cheap model for deterministic checks and short auxiliary summaries.
+    # Empty disables model splitting and uses the creative model everywhere.
+    openai_fast_model: str = ""
     openai_vision_model: str = ""
     openai_image_model: str = "gpt-image-1"
     moderate_custom_themes: bool = True

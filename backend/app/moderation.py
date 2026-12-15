@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from app.config import get_settings
-from app.llm_json import chat_message_content
+from app.llm_json import chat_message_content, model_for_prompt
 from app.observability import observe
 from app.openai_client import get_openai_client
 
@@ -47,7 +47,7 @@ def moderate_text(text: str) -> None:
         return
     client = get_openai_client()
     response = client.chat.completions.create(
-        model=settings.openai_chat_model,
+        model=model_for_prompt("moderation", settings),
         messages=[
             {"role": "system", "content": _SYSTEM},
             {"role": "user", "content": cleaned[:12000]},

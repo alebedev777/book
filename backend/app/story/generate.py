@@ -3,6 +3,7 @@ from app.config import get_settings
 from app.moderation import moderate_text
 from app.observability import observe
 from app.prompts import GENERATION_PROMPT_REVISION, capture_prompts
+from app.llm_json import model_for_prompt
 from app.story.brief import (
     _client_block,
     _purpose_block,
@@ -95,7 +96,7 @@ def generate_story(
     }
     audit = {
         "prompt_version": GENERATION_PROMPT_REVISION,
-        "model": settings.openai_chat_model,
+        "model": model_for_prompt("prose", settings),
         "attempts": [],
         "rewritten": False,
     }
