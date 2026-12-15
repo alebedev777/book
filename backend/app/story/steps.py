@@ -64,23 +64,48 @@ def _reviewed(
     *,
     page_count: int,
     max_words: int,
+    parent_request: str,
     theme_id: str | None = None,
     **variables: object,
 ) -> tuple[dict, StoryBook]:
     book = _book_from_prose(prose, spine, situation)
-    model = _normalize_review(
-        complete_json(
-            "review",
-            temperature=0.2,
-            page_count=page_count,
-            prose_json=_dump(prose.model_dump()),
-            **variables,
-        ),
-        page_count,
-    )
+
+    def review_text(feedback: str) -> dict:
+        return _normalize_review(
+            complete_json(
+                "review",
+                temperature=0.2,
+                page_count=page_count,
+                parent_request=parent_request,
+                evidence_feedback=feedback,
+                prose_json=_dump(prose.model_dump()),
+                **variables,
+            ),
+            page_count,
+        )
+
+    model = review_text("")
     code_pages, whole_code = _code_notes(
         book, spine, max_words=max_words, theme_id=theme_id
     )
+
+    def missing_evidence(verdict: dict) -> bool:
+        if not parent_request or not verdict["criteria"]["brief_fidelity"]["ok"]:
+            return False
+        facts = verdict["facts"]
+        return not facts or any(
+            fact["source"] not in parent_request
+            or fact["page"] > len(book.pages)
+            or fact["quote"] not in book.pages[fact["page"] - 1].text
+            for fact in facts
+        )
+
+    if model["ok"] and missing_evidence(model):
+        model = review_text(
+            "Исправь сверку: source копируй только из поля слов родителя, quote со страницы готового текста."
+        )
+    if missing_evidence(model):
+        whole_code.append("Подтверди факты заказа точными цитатами заявки и страницы")
     review = _attach_pages(
         model,
         texts=[page.text for page in book.pages],

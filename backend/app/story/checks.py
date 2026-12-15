@@ -109,10 +109,10 @@ def _attach_pages(
         page["code"] = notes
         if notes:
             page["ok"] = False
-    repeated = any(_norm(a) == _norm(b) for a, b in zip(texts, texts[1:]))
+    repeated = len({_norm(text) for text in texts}) != len(texts)
     if repeated:
         whole_code.append(
-            "соседние страницы дословно повторяются: пересмотри развитие сцены"
+            "страницы дословно повторяются: пересмотри развитие сцены"
         )
         if review["repair"] != "concept":
             review["repair"] = "plan"

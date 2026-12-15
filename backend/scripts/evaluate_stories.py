@@ -25,12 +25,23 @@ def generate_for_length(inputs, folder, row, generate):
 
     requested = inputs["page_count"]
     row["requested_pages"] = requested
-    for length in ((10, 8) if requested == 10 else (requested,)):
+    for length in (10, 8) if requested == 10 else (requested,):
         row["last_requested_pages"] = length
         try:
             result = generate(**{**inputs, "page_count": length}, verbose=True)
         except StoryQualityError as exc:
             write_json(folder / f"rejected-{length}.json", exc.audit)
+            row.setdefault("rejections", []).append(
+                {
+                    "pages": length,
+                    "attempts": [
+                        attempt.get("contract_error")
+                        or attempt.get("final", {}).get("book")
+                        or attempt.get("selection", {})
+                        for attempt in exc.audit.get("attempts", [])
+                    ],
+                }
+            )
             if length != 10:
                 raise
             print("Повтор на 8 страницах", flush=True)
@@ -76,6 +87,7 @@ def main() -> int:
     from app.config import get_settings
     from app.llm_json import chat_message_content
     from app.openai_client import get_openai_client
+    from app.prompts import GENERATION_PROMPT_REVISION
     from app.story import StoryQualityError, generate_story
     from app.story.brief import (
         _client_block,
@@ -107,6 +119,7 @@ def main() -> int:
     summary = {
         "model": settings.openai_chat_model,
         "prompt_source": "local",
+        "prompt_version": GENERATION_PROMPT_REVISION,
         "cases": [],
         "human_evaluation": "pending",
     }
@@ -237,10 +250,10 @@ def main() -> int:
                 except Exception as exc:
                     row["baseline_status"] = type(exc).__name__
                     failures += 1
-            if len(versions) == 2:
+            if versions:
                 random.SystemRandom().shuffle(versions)
                 key = {}
-                for label, (source, story) in zip(("A", "B"), versions, strict=True):
+                for label, (source, story) in zip(("A", "B"), versions):
                     write_json(folder / f"blind_{label}.json", story)
                     key[label] = source
                 write_json(folder / "blind_key.json", key)
@@ -248,10 +261,19 @@ def main() -> int:
                     folder / "human_rating.json",
                     {
                         "preferred": None,
-                        "interest": None,
-                        "naturalness": None,
-                        "non_didactic": None,
-                        "reread": None,
+                        "scale": "1–5 для каждого текста; 5 — наивысшая оценка",
+                        "ratings": {
+                            label: dict.fromkeys(
+                                (
+                                    "interest",
+                                    "naturalness",
+                                    "non_didactic",
+                                    "conversation",
+                                    "reread",
+                                )
+                            )
+                            for label in key
+                        },
                         "comment": "",
                     },
                 )

@@ -133,7 +133,14 @@ class _ReviewPage(BaseModel):
     fix: str = ""
 
 
+class _FactEvidence(BaseModel):
+    source: Text
+    page: StrictInt = Field(ge=1)
+    quote: Text
+
+
 class _Review(BaseModel):
+    facts: list[_FactEvidence]
     ok: StrictBool
     repair: Literal["none", "prose", "plan", "concept"]
     book: Text

@@ -85,6 +85,7 @@ def generate_story(
         ) + _theme_guidance(theme_id),
         "meaning_block": meaning,
         "client_block": _client_block(problem),
+        "parent_request": problem.strip(),
         "register_block": _register_block(register, class_fact_stands(theme_id)),
         "purpose_block": _purpose_block(theme_id),
         "character_bible": character_bible
@@ -152,6 +153,8 @@ def _draft_book(
                 page_moves=page_moves,
             )
             attempt["spine"] = spine.model_dump()
+            if spine.hero_name.casefold() != common["child_name"].strip().casefold():
+                raise StoryContractError("spine: верни имя героя из заказа")
             _ensure_spine(spine, page_count, situation, page_moves)
             variables = {
                 **common,

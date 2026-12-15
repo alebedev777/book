@@ -108,6 +108,7 @@ def review(repair="none", criterion=None):
         "ok": repair == "none",
         "repair": repair,
         "book": "A concrete editorial diagnosis",
+        "facts": [{"source": "Боится лифта", "page": 2, "quote": "Маша отступила"}],
         "sequence_editor": {k: {"ok": True, "reason": "Specific page evidence"} for k in ("continuity", "pacing")},
         "criteria": {
             name: {"ok": True, "reason": "Evidence from a specific scene"}

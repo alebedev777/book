@@ -28,7 +28,7 @@ TEXT_PROMPTS: dict[str, str] = {
     "image_cover": "image_cover.md",
 }
 
-GENERATION_PROMPT_REVISION = "v7"
+GENERATION_PROMPT_REVISION = "v8"
 _prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default=None)
 
 

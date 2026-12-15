@@ -2,6 +2,7 @@
 """Публикует локальные промпты в Langfuse с меткой production."""
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -13,12 +14,27 @@ from app.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, remote_prompt
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-story", action="store_true", help="Сверить текстовые production-промпты без записи")
+    args = parser.parse_args()
     if not configure_langfuse():
         sys.exit("Нужны LANGFUSE_PUBLIC_KEY и LANGFUSE_SECRET_KEY")
 
     from langfuse import get_client
 
     client = get_client()
+    if args.check_story:
+        mismatches = []
+        for name in CHAT_PROMPTS:
+            if name in {"cast", "design", "theme_chat"}:
+                continue
+            remote = client.get_prompt(remote_prompt_name(name), type="chat", label="production")
+            if remote.prompt != chat_fallback(name):
+                mismatches.append(remote_prompt_name(name))
+        if mismatches:
+            sys.exit("Расхождение production: " + ", ".join(mismatches))
+        print("Все семь текстовых промптов совпадают с production.")
+        return
     for name in CHAT_PROMPTS:
         prompt = client.create_prompt(
             name=remote_prompt_name(name),
@@ -26,7 +42,7 @@ def main() -> None:
             prompt=chat_fallback(name),
             labels=["production"],
             tags=["book", name],
-            commit_message="Book v6: concept selection, causal plan, editorial quality gate",
+            commit_message=f"Publish {remote_prompt_name(name)}",
         )
         print(f"{prompt.name} v{prompt.version} labels={prompt.labels}")
 

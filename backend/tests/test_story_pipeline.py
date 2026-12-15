@@ -80,11 +80,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v7")
+        self.assertEqual(result.review["prompt_version"], "v8")
         self.assertEqual(len(result.review["prompts"]), 6)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v7/") for item in result.review["prompts"]
+                item["name"].startswith("book/v8/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -188,7 +188,7 @@ class PipelineTests(unittest.TestCase):
     def test_short_pages_are_not_padded_to_a_word_floor(self):
         prose = deepcopy(PROSE)
         for n, page in enumerate(prose["pages"]):
-            page["text"] = ["Тихо.", "Кто там?", "Вместе!", "Вот он."][n]
+            page["text"] = ["Тихо.", "Маша отступила.", "Вместе!", "Вот он."][n]
         self.responses["prose"] = [prose]
         self.assertTrue(self.generate().review["final"]["ok"])
         self.assertEqual(self.counts()["rewrite"], 0)
@@ -198,6 +198,18 @@ class PipelineTests(unittest.TestCase):
         prose["pages"][0]["text"] = "Кровать стояла возле окна."
         self.responses["prose"] = [prose]
         self.assertTrue(self.generate().review["final"]["ok"])
+
+    def test_invented_fact_evidence_requires_revision(self):
+        verdict = review()
+        verdict["facts"][0]["quote"] = "несуществующая цитата"
+        self.responses["review"] = [verdict, verdict]
+        self.assertFalse(self.generate().review["draft"]["ok"])
+
+    def test_nonadjacent_page_copy_requires_replanning(self):
+        prose = deepcopy(PROSE)
+        prose["pages"][3]["text"] = prose["pages"][0]["text"]
+        self.responses["prose"] = [prose]
+        self.assertEqual(self.generate().review["draft"]["repair"], "plan")
 
     def test_word_overflow_overrules_positive_llm_verdict(self):
         prose = deepcopy(PROSE)
@@ -375,7 +387,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v7/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v8/review")
         self.assertEqual(remote_prompt_name("theme_chat"), "theme_chat")
 
     def test_prompt_capture_resets_after_exception(self):
@@ -388,7 +400,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v7/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v8/review")
 
 
 if __name__ == "__main__":

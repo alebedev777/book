@@ -1,4 +1,10 @@
 [
+  {"id":"friendship","child_name":"Ваня","child_age":7,"theme_id":null,"learning_goal":"Ссора с другом","page_count":10,"problem":"Ваня и Костя рисуют одну карту. Костя стёр мост, который нарисовал Ваня.","register":"life"},
+  {"id":"jealousy","child_name":"Даша","child_age":6,"theme_id":null,"learning_goal":"Ревность","page_count":10,"problem":"Даша ждала, что папа послушает её песню, но проснулся младший брат.","register":"life"},
+  {"id":"transition","child_name":"Мирон","child_age":7,"theme_id":null,"learning_goal":"Новая школа","page_count":10,"problem":"Мирон пришёл в новую школу посреди года и хочет найти компанию на перемене.","register":"life"},
+  {"id":"repair","child_name":"Лида","child_age":8,"theme_id":null,"learning_goal":"Исправить ошибку","page_count":10,"problem":"Лида нечаянно погнула бумажный маяк сестры накануне выставки.","register":"life"},
+  {"id":"help","child_name":"Саша","child_age":5,"theme_id":null,"learning_goal":"Попросить помощь","page_count":10,"problem":"Саша хочет сам застегнуть костюм лисы к началу спектакля.","register":"life"},
+  {"id":"minimal","child_name":"Юля","child_age":4,"theme_id":null,"learning_goal":"Приключение","page_count":10,"problem":"","register":"wonder"},
   {"id":"fear","child_name":"Маша","child_age":8,"theme_id":"fear","learning_goal":"Страх","page_count":10,"problem":"Маша боится лифта, но хочет сама отнести приглашение подруге на пятый этаж.","register":"life"},
   {"id":"sharing","child_name":"Лёва","child_age":5,"theme_id":"things","learning_goal":"Свои вещи","page_count":10,"problem":"Лёва строит гараж из кубиков и не хочет отдавать красную машинку другу.","register":"life"},
   {"id":"wonder","child_name":"Ася","child_age":7,"theme_id":null,"learning_goal":"Дело, которое ребёнок придумал сам","page_count":10,"problem":"Ася хочет устроить во дворе музей потерянных вещей. Можно немного волшебства.","register":"wonder"},
