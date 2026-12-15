@@ -43,7 +43,7 @@ export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: str
   },
   own: {
     title: "Своя тема",
-    lede: "Можно отвечать в чате. «Дальше» заберёт в книгу всё, что вы написали.",
+    lede: "Расскажите случай своими словами. Вопросы помогут собрать основу книги.",
   },
   style: {
     title: "В каком мире?",
