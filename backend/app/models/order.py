@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,6 +21,8 @@ class Order(Base):
         default=OrderStatus.pending,
     )
     progress_percent: Mapped[int] = mapped_column(Integer, default=0)
+    is_gift: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    gift_refunded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     theme_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     custom_theme: Mapped[str | None] = mapped_column(String(500), nullable=True)

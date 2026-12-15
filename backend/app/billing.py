@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import CreditLedger, LedgerReason, Payment, PaymentStatus, ReferralReward, User
+from app.models import CreditLedger, LedgerReason, Order, Payment, PaymentStatus, ReferralReward, User
 
 PACK_SIZES = (1, 5, 10)
 
@@ -172,6 +172,17 @@ async def confirm_stub_payment(
     return payment, user, referrer_id
 
 
+async def reserve_order_book(session: AsyncSession, telegram_user_id: int, order: Order) -> None:
+    user = await session.get(User, telegram_user_id, with_for_update=True)
+    if user is None:
+        raise BillingError("no_credits")
+    if user.gift_available:
+        user.gift_available = False
+        order.is_gift = True
+        return
+    await reserve_book(session, telegram_user_id, order.id)
+
+
 async def reserve_book(session: AsyncSession, telegram_user_id: int, order_id: uuid.UUID) -> None:
     if not get_settings().payments_enabled:
         return
@@ -197,6 +208,20 @@ async def reserve_book(session: AsyncSession, telegram_user_id: int, order_id: u
             order_id=order_id,
         )
     )
+
+
+def refund_order_book(session: Session, order: Order) -> bool:
+    if not order.is_gift:
+        return refund_reserved_book(session, order.telegram_user_id, order.id)
+    locked = session.get(Order, order.id, with_for_update=True, populate_existing=True)
+    if locked is None or locked.gift_refunded:
+        return False
+    user = session.get(User, locked.telegram_user_id, with_for_update=True)
+    if user is None:
+        return False
+    user.gift_available = True
+    locked.gift_refunded = True
+    return True
 
 
 def refund_reserved_book(session: Session, telegram_user_id: int, order_id: uuid.UUID) -> bool:

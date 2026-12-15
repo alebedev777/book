@@ -75,6 +75,7 @@ class MeOut(BaseModel):
     user: UserOut
     characters: list[CharacterOut]
     books_balance: int = 0
+    gift_available: bool = False
     books_purchased: int = 0
     amount_paid_minor: int = 0
     referral_code: str = ""

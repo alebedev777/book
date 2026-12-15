@@ -84,9 +84,10 @@ async def show_menu(message: Message, user: User, text: str, markup=None) -> Non
 
 
 def home_text(user: User) -> str:
+    gift = "\nВам доступна подарочная мини-книга." if user.gift_available else ""
     if not get_settings().payments_enabled:
-        return "Ваши книги\nВыберите раздел на клавиатуре."
-    return f"Ваши книги\nДоступно для создания: {user.books_balance}"
+        return "Ваши книги\nВыберите раздел на клавиатуре." + gift
+    return f"Ваши книги\nДоступно для создания: {user.books_balance}" + gift
 
 
 def invite_text(user: User) -> str:
@@ -229,8 +230,14 @@ async def on_start(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user, start_code(message))
+    greeting = (
+        "🎁 У вас есть подарок — персональная мини-книга для ребёнка! "
+        "Выберите тему, добавьте имя и фото. Готовая история придёт сюда."
+        if user.gift_available else
+        "Привет! Здесь можно создать книгу для ребёнка и найти готовые книги."
+    )
     await message.answer(
-        "Привет! Здесь можно создать книгу для ребёнка и найти готовые книги. Выберите раздел в меню ниже.",
+        greeting,
         reply_markup=navigation_keyboard(),
     )
     await show_menu(message, user, home_text(user))
@@ -266,7 +273,8 @@ async def on_navigation(message: Message) -> None:
     else:
         user = await remember_user(message.from_user)
         if message.text == CREATE:
-            await show_menu(message, user, "Создайте персональную книгу в редакторе.", create_markup())
+            title = "Создать подарочную мини-книгу" if user.gift_available else "Создать полную книгу"
+            await show_menu(message, user, title, create_markup())
         elif message.text == BOOKS:
             await show_books(message, user, 0)
         elif message.text == IDEAS:

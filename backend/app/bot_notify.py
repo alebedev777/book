@@ -138,16 +138,27 @@ def send_book_to_user_sync(
     title: str,
     adult_note: str = "",
     preview_images: list[bytes],
+    gift: bool = False,
 ) -> None:
     settings = get_settings()
     token = settings.bot_token
     base = f"https://api.telegram.org/bot{token}"
     caption = book_delivery_caption(title=title, adult_note=adult_note)
+    if gift:
+        caption = ("Подарочная мини-книга готова! Хотите продолжить? "
+                   "В полной книге можно глубже раскрыть выбранную тему.\n\n" + caption)[:1024]
 
     with httpx.Client(timeout=120) as client:
+        data = {"chat_id": str(telegram_user_id), "caption": caption}
+        if gift:
+            import json
+
+            data["reply_markup"] = json.dumps({"inline_keyboard": [[{
+                "text": "Создать полную книгу", "web_app": {"url": settings.mini_app_url}
+            }]]})
         document = client.post(
             f"{base}/sendDocument",
-            data={"chat_id": str(telegram_user_id), "caption": caption},
+            data=data,
             files={"document": (f"{title}.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
         )
         document.raise_for_status()

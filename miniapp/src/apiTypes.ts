@@ -77,6 +77,7 @@ export type Me = {
   user: MeUser;
   characters: Character[];
   books_balance: number;
+  gift_available?: boolean;
   books_purchased: number;
   amount_paid_minor: number;
   referral_code: string;

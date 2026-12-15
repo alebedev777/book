@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.art_director import collect_cast, direct_book
-from app.billing import refund_reserved_book
+from app.billing import refund_order_book
 from app.bot_notify import send_text_sync
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
@@ -88,7 +88,7 @@ def _resolve_character_bible(
 
 @observe(name="generate_book")
 def run_book_pipeline(self, order: Order, session: Session) -> None:
-    page_count = settings.mvp_pages
+    page_count = 4 if order.is_gift else 10
     learning_goal = _resolve_learning_goal(order)
     style_prompt = get_style_illustration_brief(order.style_id) or ""
     order_id = order.id
@@ -208,12 +208,14 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 failed.story_json = {**(failed.story_json or {}), "generation": {"review": exc.audit}}
             failed.error_message = "Не удалось создать книгу. Попробуйте позже."
             failed.progress_percent = 0
-            refund_reserved_book(session, user_id, order_id)
+            refund_order_book(session, failed)
             session.commit()
             try:
                 send_text_sync(
                     telegram_user_id=user_id,
-                    text="Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз.",
+                    text=("Не удалось создать мини-книгу. Подарок снова доступен, можно попробовать ещё раз."
+                          if failed.is_gift else
+                          "Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз."),
                 )
             except Exception:
                 logger.exception("failure notice failed order=%s", order_id)

@@ -49,6 +49,7 @@ async def upsert_user(
             locale=locale or "ru",
             referral_code=await allocate_referral_code(session),
             referred_by_user_id=referred_by,
+            gift_available=True,
         )
         session.add(user)
     else:
@@ -178,6 +179,7 @@ def me_out(user: User, characters: list[Character]) -> MeOut:
         ),
         characters=[character_to_out(character) for character in characters],
         books_balance=user.books_balance,
+        gift_available=user.gift_available,
         books_purchased=user.books_purchased,
         amount_paid_minor=user.amount_paid_minor,
         referral_code=user.referral_code,

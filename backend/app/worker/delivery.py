@@ -48,6 +48,7 @@ def deliver_book(order_id: str) -> None:
         pdf_key = order.pdf_key
         preview_keys = list(order.preview_keys or [])
         user_id = order.telegram_user_id
+        gift = order.is_gift
     try:
         pdf_bytes = download_bytes(pdf_key)
         previews: list[bytes] = []
@@ -62,6 +63,7 @@ def deliver_book(order_id: str) -> None:
             title=title,
             adult_note=adult_note,
             preview_images=previews,
+            gift=gift,
         )
     except Exception:
         logger.exception("book delivery failed order=%s", order_id)

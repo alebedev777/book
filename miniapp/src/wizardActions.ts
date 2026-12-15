@@ -197,7 +197,9 @@ export function wizardActions(input: {
         }),
       );
       setMe((current) =>
-        current && current.payments_enabled
+        current?.gift_available
+          ? { ...current, gift_available: false }
+          : current && current.payments_enabled
           ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
           : current,
       );

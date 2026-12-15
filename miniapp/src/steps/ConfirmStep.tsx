@@ -40,6 +40,9 @@ export function ConfirmStep({
     <div className="confirm">
       <BookCover image={preview} title={classTitle} photo={portraitUrl} />
       <ul className="facts">
+        {me?.gift_available && (
+          <li><span>Заказ</span><strong>Подарочная мини-книга</strong></li>
+        )}
         <li>
           <span>Имя</span>
           <strong>

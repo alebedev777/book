@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing import reserve_book
+from app.billing import reserve_order_book
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import Order, OrderStatus
@@ -228,7 +228,7 @@ def _new_order(
 async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: int) -> Order:
     session.add(order)
     await session.flush()
-    await reserve_book(session, telegram_user_id, order.id)
+    await reserve_order_book(session, telegram_user_id, order)
     await session.commit()
     await session.refresh(order)
     return order

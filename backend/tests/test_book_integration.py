@@ -55,6 +55,7 @@ class WorkerTests(unittest.TestCase):
             character_id=None,
             story_json=None,
             status=OrderStatus.pending,
+            is_gift=False,
         )
         self.session = Mock()
         self.session.get.return_value = self.order
@@ -69,7 +70,7 @@ class WorkerTests(unittest.TestCase):
             "render_book",
             "build_pdf",
             "upload_bytes",
-            "refund_reserved_book",
+            "refund_order_book",
             "send_text_sync",
         ):
             patcher = patch.object(pipeline, name)
@@ -106,7 +107,7 @@ class WorkerTests(unittest.TestCase):
         self.mocks["render_book"].assert_not_called()
         self.mocks["build_pdf"].assert_not_called()
         self.task.retry.assert_not_called()
-        self.mocks["refund_reserved_book"].assert_called_once()
+        self.mocks["refund_order_book"].assert_called_once()
         self.assertEqual(self.order.status, OrderStatus.failed)
         self.assertEqual(self.order.error_code, "story_quality_failed")
         self.assertEqual(self.order.story_json["generation"]["review"], audit)
@@ -127,10 +128,19 @@ class WorkerTests(unittest.TestCase):
             "white T-shirt",
         )
         self.assertEqual(self.mocks["direct_book"].call_args.kwargs["spine"], SPINE)
+        self.assertEqual(self.mocks["generate_story"].call_args.kwargs["page_count"], 10)
         self.assertEqual(self.order.status, OrderStatus.done)
         self.assertEqual(
             self.order.story_json["generation"]["review"]["prompt_version"], "v6"
         )
+
+    def test_gift_uses_four_pages(self):
+        self.order.is_gift = True
+        self.mocks["generate_story"].return_value = GeneratedStory(
+            book(), SITUATION, SPINE, {"final": review()}
+        )
+        pipeline.run_book_pipeline(self.task, self.order, self.session)
+        self.assertEqual(self.mocks["generate_story"].call_args.kwargs["page_count"], 4)
 
 
 class ArtTests(unittest.TestCase):

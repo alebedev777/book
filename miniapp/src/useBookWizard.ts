@@ -88,7 +88,7 @@ export function useBookWizard() {
   const selectedCharacter = savedCharacters.find((item) => item.id === hero.characterId) ?? null;
   const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
-  const creditsLeft = !paymentsOn || (me?.books_balance ?? 0) > 0;
+  const creditsLeft = !paymentsOn || Boolean(me?.gift_available) || (me?.books_balance ?? 0) > 0;
   const canAdvance = canMove({
     step,
     canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 : hero.characterId !== null,
