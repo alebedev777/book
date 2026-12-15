@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from app.theme_dialog import _fallback, _transcript, clip_history, reply_theme
+from app.theme_dialog import MAX_QUESTIONS, _fallback, _transcript, clip_history, reply_theme
 
 
 class ThemeDialogTests(unittest.TestCase):
@@ -20,6 +20,16 @@ class ThemeDialogTests(unittest.TestCase):
         settings = type("Settings", (), {"openai_api_key": ""})()
         with patch("app.theme_dialog.get_settings", return_value=settings):
             self.assertIn("что именно случилось", reply_theme([("user", "Боюсь")]).lower())
+
+    def test_interview_stops_after_three_questions_without_another_model_call(self):
+        settings = type("Settings", (), {"openai_api_key": "configured"})()
+        messages = [("user", "Случай")]
+        messages.extend(("assistant", f"Вопрос {index}") for index in range(MAX_QUESTIONS))
+        with patch("app.theme_dialog.get_settings", return_value=settings), patch(
+            "app.theme_dialog.complete_json"
+        ) as complete:
+            self.assertIn("фактуры достаточно", reply_theme(messages).lower())
+            complete.assert_not_called()
 
     def test_history_is_limited_to_recent_nonempty_messages(self):
         messages = [("user", "")]
