@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -17,8 +17,8 @@ def suggestion_text(topic: str, why: str) -> str:
     return f"Идея для книги\n\n{topic}\n\n{why}"
 
 
-def suggestion_due(last: datetime | None, now: datetime) -> bool:
-    return last is None or now - last >= timedelta(days=7)
+def suggestion_due(scheduled: date | None, today: date) -> bool:
+    return scheduled is not None and scheduled <= today
 
 
 def run_daily_suggestions() -> int:
@@ -46,12 +46,9 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         user = session.get(User, user_id)
         if user is None or not user.ideas_enabled:
             return False
+        if not suggestion_due(user.ideas_date, datetime.now(tz).date()):
+            return False
         profile = refresh_profile(session, user_id)
-        if profile.last_suggestion_at is not None:
-            local = profile.last_suggestion_at.astimezone(tz)
-            if not suggestion_due(local, datetime.now(tz)):
-                session.rollback()
-                return False
         child_name = session.scalar(
             select(Order.child_name)
             .where(Order.telegram_user_id == user_id, Order.status == OrderStatus.done)
@@ -66,6 +63,8 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         send_text_sync(telegram_user_id=user_id, text=text, reply_markup=markup)
         profile.last_suggestion_at = datetime.now(tz)
         profile.last_suggestion_text = f"{topic}\n{why}"[:2000]
+        user.ideas_enabled = False
+        user.ideas_date = None
         session.commit()
         return True
 

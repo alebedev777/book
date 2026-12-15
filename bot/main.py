@@ -2,10 +2,12 @@ import asyncio
 import logging
 import sys
 import uuid
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand,
@@ -55,7 +57,7 @@ def navigation_keyboard() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text=CREATE), KeyboardButton(text=BOOKS)],
             [KeyboardButton(text=BALANCE), KeyboardButton(text=INVITE)],
-            [KeyboardButton(text=IDEAS), KeyboardButton(text=MENU)],
+            [KeyboardButton(text=IDEAS)],
         ],
         resize_keyboard=True,
         is_persistent=True,
@@ -107,15 +109,32 @@ def book_word(count: int) -> str:
     return {1: "книгу", 2: "книги", 3: "книги", 4: "книги"}.get(count % 10, "книг")
 
 
-def ideas_card(enabled: bool) -> tuple[str, InlineKeyboardMarkup]:
-    text = "Идеи для книг\n\nМожно получать одну идею в неделю на основе ваших книг. Подписку можно отключить в любой момент."
+def ideas_card(enabled: bool, scheduled: date | None = None) -> tuple[str, InlineKeyboardMarkup]:
+    text = "Идеи для книг\n\nВыберите день, когда прислать следующую идею. Мы подберём её с учётом ваших книг."
     if enabled:
-        text += "\n\nПодписка включена."
-    button = InlineKeyboardButton(
-        text="Отключить идеи" if enabled else "Получать идеи",
-        callback_data="ideas:off" if enabled else "ideas:on",
-    )
-    return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
+        if scheduled:
+            text += f"\n\nСледующая идея {scheduled:%d.%m.%Y}."
+    rows = [[InlineKeyboardButton(text="Выбрать дату", callback_data="ideas:dates")]]
+    if enabled:
+        rows.append([InlineKeyboardButton(text="Отключить", callback_data="ideas:off")])
+    return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def ideas_today() -> date:
+    return datetime.now(ZoneInfo(get_settings().suggestion_timezone)).date()
+
+
+def ideas_dates(offset: int = 0) -> InlineKeyboardMarkup:
+    first = ideas_today() + timedelta(days=1 + offset)
+    rows = []
+    for day in range(7):
+        selected = first + timedelta(days=day)
+        rows.append([InlineKeyboardButton(text=selected.strftime("%d.%m.%Y"),
+                                          callback_data=f"ideas:date:{selected.isoformat()}")])
+    if offset < 21:
+        rows.append([InlineKeyboardButton(text="Следующая неделя ›", callback_data=f"ideas:week:{offset + 7}")])
+    rows.append([InlineKeyboardButton(text="Назад", callback_data="ideas:card")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def create_markup() -> InlineKeyboardMarkup:
@@ -231,10 +250,11 @@ async def on_start(message: Message) -> None:
         return
     user = await remember_user(message.from_user, start_code(message))
     greeting = (
-        "🎁 У вас есть подарок — персональная мини-книга для ребёнка! "
-        "Выберите тему, добавьте имя и фото. Готовая история придёт сюда."
+        "🎁 Для вас подарок — персональная мини-книга, где ваш ребёнок станет главным героем. "
+        "Выберите «Создать книгу», чтобы начать."
         if user.gift_available else
-        "Привет! Здесь можно создать книгу для ребёнка и найти готовые книги."
+        "Привет! Здесь рождаются истории, в которых ваш ребёнок — главный герой. "
+        "Выберите нужный раздел на клавиатуре."
     )
     await message.answer(
         greeting,
@@ -266,6 +286,10 @@ async def on_link(message: Message) -> None:
 async def on_navigation(message: Message) -> None:
     if message.from_user is None:
         return
+    try:
+        await message.delete()
+    except TelegramAPIError:
+        logger.warning("Could not remove navigation message")
     if message.text == BALANCE:
         await on_balance(message)
     elif message.text == INVITE:
@@ -278,7 +302,7 @@ async def on_navigation(message: Message) -> None:
         elif message.text == BOOKS:
             await show_books(message, user, 0)
         elif message.text == IDEAS:
-            await show_menu(message, user, *ideas_card(user.ideas_enabled))
+            await show_menu(message, user, *ideas_card(user.ideas_enabled, user.ideas_date))
         else:
             await show_menu(message, user, home_text(user))
 
@@ -287,17 +311,56 @@ async def on_ideas(callback: CallbackQuery) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
         return
+    data = callback.data or ""
+    if data == "ideas:dates" or data.startswith("ideas:week:"):
+        offset = 0
+        if data.startswith("ideas:week:"):
+            try:
+                offset = int(data.rsplit(":", 1)[1])
+            except ValueError:
+                await callback.answer("Дата недоступна", show_alert=True)
+                return
+        if offset not in (0, 7, 14, 21):
+            await callback.answer("Дата недоступна", show_alert=True)
+            return
+        user = await remember_user(callback.from_user)
+        await show_menu(callback.message, user, "Когда прислать идею?", ideas_dates(offset))
+        await callback.answer()
+        return
+    if data == "ideas:card":
+        user = await remember_user(callback.from_user)
+        await show_menu(callback.message, user, *ideas_card(user.ideas_enabled, user.ideas_date))
+        await callback.answer()
+        return
+    selected = None
+    if data.startswith("ideas:date:"):
+        try:
+            selected = date.fromisoformat(data.removeprefix("ideas:date:"))
+        except ValueError:
+            pass
+        if selected is None or not 1 <= (selected - ideas_today()).days <= 28:
+            await callback.answer("Выберите будущую дату", show_alert=True)
+            return
+    elif data not in ("ideas:on", "ideas:off"):
+        await callback.answer()
+        return
+    elif data == "ideas:on":
+        user = await remember_user(callback.from_user)
+        await show_menu(callback.message, user, "Когда прислать идею?", ideas_dates())
+        await callback.answer()
+        return
     async with SessionLocal() as session:
         user = await session.get(User, callback.from_user.id)
         if user is None:
             await callback.answer("Сначала откройте меню", show_alert=True)
             return
-        user.ideas_enabled = callback.data == "ideas:on"
+        user.ideas_enabled = selected is not None
+        user.ideas_date = selected
         enabled = user.ideas_enabled
         await session.commit()
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, *ideas_card(enabled))
-    await callback.answer("Подписка включена" if enabled else "Подписка отключена")
+    await show_menu(callback.message, user, *ideas_card(enabled, selected))
+    await callback.answer(f"Идея запланирована на {selected:%d.%m.%Y}" if enabled else "Отправка отключена")
 
 
 async def show_books(message: Message, user: User, page: int) -> None:
@@ -457,7 +520,7 @@ async def main() -> None:
     dp.message.register(on_balance, Command("balance"))
     dp.message.register(on_link, Command("link"))
     dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, INVITE, IDEAS, MENU}))
-    dp.callback_query.register(on_ideas, F.data.in_({"ideas:on", "ideas:off"}))
+    dp.callback_query.register(on_ideas, F.data.startswith("ideas:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")
