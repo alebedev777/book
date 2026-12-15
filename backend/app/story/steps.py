@@ -1,7 +1,7 @@
 from app.llm_json import complete_json
 from app.observability import observe
 from app.schemas import StoryBook
-from app.story.checks import _attach_pages, _code_notes, _normalize_review, _contains_form
+from app.story.checks import _attach_pages, _code_notes, _normalize_review
 from app.story.models import (
     _Concepts,
     _Prose,
@@ -114,12 +114,6 @@ def _reviewed(
         whole_code=whole_code,
     )
     book.adult_note = review["adult_note"]
-    text = " ".join(page.text for page in book.pages)
-    missing = [forms[0] for forms in situation.required_words
-               if not _contains_form(text, forms)]
-    if missing:
-        review.update(ok=False, repair="plan" if review["repair"] == "plan" else "concept",
-                      book=review["book"] + ". В тексте утрачены детали заявки: " + ", ".join(missing))
     if review["ok"] and parent_request:
         fidelity = _parse(
             _Verdict,

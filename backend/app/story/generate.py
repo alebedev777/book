@@ -10,7 +10,7 @@ from app.story.brief import (
     _theme_guidance,
     _word_budget,
 )
-from app.story.checks import _contains_form, _review_for_model
+from app.story.checks import _review_for_model
 from app.story.models import (
     GeneratedStory,
     StoryContractError,
@@ -141,8 +141,6 @@ def _draft_book(
                 concept_json=_dump(selected.model_dump()),
                 feedback_json=_dump(feedback),
             )
-            situation.required_words = [forms for forms in situation.required_words
-                                        if _contains_form(common["parent_request"], forms)]
             attempt["situation"] = situation.model_dump()
             _ensure_situation(situation, page_count)
             situation_json = _dump(situation.model_dump())

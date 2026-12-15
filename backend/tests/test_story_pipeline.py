@@ -221,13 +221,13 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result.review["draft"]["repair"], "concept")
         self.assertEqual(self.counts()["concepts"], 2)
 
-    def test_invented_quote_requires_revision(self):
+    def test_paraphrase_is_decided_by_semantic_editor(self):
         prose = deepcopy(PROSE)
-        prose["pages"][1]["text"] = "Зеркало блеснуло. Маша отступила."
+        prose["pages"][1]["text"] = "Двери кабины разошлись. Маша отступила."
         self.responses["prose"] = [prose]
         result = self.generate()
-        self.assertIn("лифта", result.review["draft"]["book"])
-        self.assertFalse(result.review["draft"]["ok"])
+        self.assertTrue(result.review["draft"]["brief_check"]["ok"])
+        self.assertEqual(self.counts()["concepts"], 1)
 
     def test_missing_verbatim_quote_requires_revision(self):
         verdict = review()

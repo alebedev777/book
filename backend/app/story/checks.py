@@ -16,11 +16,6 @@ def _tokens(text: str) -> set[str]:
     return set(re.findall(r"[\w-]+", _norm(text)))
 
 
-def _contains_form(text: str, forms: list[str]) -> bool:
-    return any(form.strip() and re.search(r"(?<!\w)" + re.escape(_norm(form)) + r"(?!\w)", _norm(text))
-               for form in forms)
-
-
 _BANNED = ("уроком стало", "теперь он знает", "теперь она знает")
 
 

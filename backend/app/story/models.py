@@ -55,7 +55,6 @@ class _Move(BaseModel):
 
 
 class _Situation(BaseModel):
-    required_words: list[list[Text]]
     hero_want: Text
     obstacle: Text
     stakes: Text
