@@ -66,24 +66,33 @@ def navigation_keyboard() -> ReplyKeyboardMarkup:
 
 
 async def show_menu(message: Message, user: User, text: str, markup=None) -> None:
-    """Keep one editable bot card per private chat across restarts."""
+    """Keep the menu visible at the bottom of the chat."""
     async with SessionLocal() as session:
         saved = await session.get(User, user.telegram_user_id)
         if saved is None:
             return
-        if saved.bot_menu_message_id:
+        previous_id = saved.bot_menu_message_id
+        # Editing an older card does not bring it back into view in Telegram.
+        from_user = message.from_user is not None and not message.from_user.is_bot
+        if previous_id and not from_user:
             try:
                 await message.bot.edit_message_text(
-                    chat_id=message.chat.id, message_id=saved.bot_menu_message_id,
+                    chat_id=message.chat.id, message_id=previous_id,
                     text=text, reply_markup=markup,
                 )
                 return
             except TelegramBadRequest as exc:
                 if "message is not modified" in str(exc).lower():
                     return
+                logger.info("Menu edit failed; replacing card: %s", exc)
         sent = await message.answer(text, reply_markup=markup)
         saved.bot_menu_message_id = sent.message_id
         await session.commit()
+        if previous_id and previous_id != sent.message_id:
+            try:
+                await message.bot.delete_message(chat_id=message.chat.id, message_id=previous_id)
+            except TelegramAPIError:
+                logger.info("Could not remove previous menu card")
 
 
 def home_text(user: User) -> str:
