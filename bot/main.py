@@ -46,6 +46,7 @@ CREATE = "📖 Создать книгу"
 BOOKS = "📚 Мои книги"
 BALANCE = "💳 Баланс"
 INVITE = "🎁 Пригласить"
+IDEAS = "💡 Идеи"
 MENU = "🏠 Меню"
 
 
@@ -54,7 +55,7 @@ def navigation_keyboard() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text=CREATE), KeyboardButton(text=BOOKS)],
             [KeyboardButton(text=BALANCE), KeyboardButton(text=INVITE)],
-            [KeyboardButton(text=MENU)],
+            [KeyboardButton(text=IDEAS), KeyboardButton(text=MENU)],
         ],
         resize_keyboard=True,
         is_persistent=True,
@@ -83,7 +84,37 @@ async def show_menu(message: Message, user: User, text: str, markup=None) -> Non
 
 
 def home_text(user: User) -> str:
+    if not get_settings().payments_enabled:
+        return "Ваши книги\nВыберите раздел на клавиатуре."
     return f"Ваши книги\nДоступно для создания: {user.books_balance}"
+
+
+def invite_text(user: User) -> str:
+    settings = get_settings()
+    explanation = "Поделитесь своей ссылкой с другом."
+    if settings.payments_enabled:
+        explanation += (
+            f" После его первой оплаты вы получите бонус на {settings.referral_bonus_books} "
+            f"{book_word(settings.referral_bonus_books)}."
+        )
+    return f"Пригласить друга\n\n{explanation}\n\n{link_for(user)}"
+
+
+def book_word(count: int) -> str:
+    if 11 <= count % 100 <= 14:
+        return "книг"
+    return {1: "книгу", 2: "книги", 3: "книги", 4: "книги"}.get(count % 10, "книг")
+
+
+def ideas_card(enabled: bool) -> tuple[str, InlineKeyboardMarkup]:
+    text = "Идеи для книг\n\nМожно получать одну идею в неделю на основе ваших книг. Подписку можно отключить в любой момент."
+    if enabled:
+        text += "\n\nПодписка включена."
+    button = InlineKeyboardButton(
+        text="Отключить идеи" if enabled else "Получать идеи",
+        callback_data="ideas:off" if enabled else "ideas:on",
+    )
+    return text, InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
 def create_markup() -> InlineKeyboardMarkup:
@@ -173,6 +204,8 @@ def start_code(message: Message) -> str | None:
 
 
 def balance_text(user: User) -> str:
+    if not get_settings().payments_enabled:
+        return "Баланс\nСоздание книг сейчас доступно без списания баланса."
     return (
         f"Книг сейчас: {user.books_balance}\n"
         f"Куплено книг: {user.books_purchased}\n"
@@ -220,10 +253,7 @@ async def on_link(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await show_menu(
-        message, user, "Пригласить друга\n\nПоделитесь ссылкой. После первой оплаты друга вам начислится "
-        f"{get_settings().referral_bonus_books} кн.\n\n{link_for(user)}"
-    )
+    await show_menu(message, user, invite_text(user))
 
 
 async def on_navigation(message: Message) -> None:
@@ -239,8 +269,27 @@ async def on_navigation(message: Message) -> None:
             await show_menu(message, user, "Создайте персональную книгу в редакторе.", create_markup())
         elif message.text == BOOKS:
             await show_books(message, user, 0)
+        elif message.text == IDEAS:
+            await show_menu(message, user, *ideas_card(user.ideas_enabled))
         else:
             await show_menu(message, user, home_text(user))
+
+
+async def on_ideas(callback: CallbackQuery) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    async with SessionLocal() as session:
+        user = await session.get(User, callback.from_user.id)
+        if user is None:
+            await callback.answer("Сначала откройте меню", show_alert=True)
+            return
+        user.ideas_enabled = callback.data == "ideas:on"
+        enabled = user.ideas_enabled
+        await session.commit()
+    user = await remember_user(callback.from_user)
+    await show_menu(callback.message, user, *ideas_card(enabled))
+    await callback.answer("Подписка включена" if enabled else "Подписка отключена")
 
 
 async def show_books(message: Message, user: User, page: int) -> None:
@@ -302,10 +351,7 @@ async def on_link_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await show_menu(
-        callback.message, user, "Пригласить друга\n\nПоделитесь ссылкой. После первой оплаты друга вам начислится "
-        f"{get_settings().referral_bonus_books} кн.\n\n{link_for(user)}"
-    )
+    await show_menu(callback.message, user, invite_text(user))
     await callback.answer()
 
 
@@ -378,7 +424,8 @@ async def on_pay(callback: CallbackQuery) -> None:
                 telegram_user_id=referrer_id,
                 text=(
                     "По вашей ссылке оплатили пакет. "
-                    f"На баланс начислено {settings.referral_bonus_books} кн."
+                    f"На баланс начислено {settings.referral_bonus_books} "
+                    f"{book_word(settings.referral_bonus_books)}."
                 ),
             )
         except Exception:
@@ -401,7 +448,8 @@ async def main() -> None:
     dp.message.register(on_start, CommandStart())
     dp.message.register(on_balance, Command("balance"))
     dp.message.register(on_link, Command("link"))
-    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, INVITE, MENU}))
+    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, INVITE, IDEAS, MENU}))
+    dp.callback_query.register(on_ideas, F.data.in_({"ideas:on", "ideas:off"}))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")

@@ -24,6 +24,9 @@ def apply_schema_patches(connection: Connection) -> None:
         text("ALTER TABLE users ADD COLUMN IF NOT EXISTS support_pending BOOLEAN NOT NULL DEFAULT false")
     )
     connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bot_menu_message_id BIGINT"))
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS ideas_enabled BOOLEAN NOT NULL DEFAULT false")
+    )
     missing = connection.execute(
         text("SELECT telegram_user_id FROM users WHERE referral_code IS NULL")
     ).fetchall()
