@@ -1,7 +1,10 @@
 import unittest
 from datetime import date, timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
-from app.suggestions import suggestion_due, suggestion_text
+from app.suggestions import _suggest_one, suggestion_due, suggestion_text
 
 
 class SuggestionsTests(unittest.TestCase):
@@ -14,3 +17,23 @@ class SuggestionsTests(unittest.TestCase):
 
     def test_idea_has_no_purchase_pitch(self):
         self.assertEqual(suggestion_text("Лес", "Новая тема"), "Идея для книги\n\nЛес\n\nНовая тема")
+
+    @patch("app.suggestions.send_text_sync")
+    @patch("app.suggestions.propose_topic", return_value=("Лес", "Новая тема"))
+    @patch("app.suggestions.refresh_profile")
+    @patch("app.suggestions.SyncSession")
+    def test_sent_idea_reschedules_recurring_subscription(self, factory, refresh, _propose, send):
+        from datetime import datetime
+
+        tz = ZoneInfo("Europe/Moscow")
+        today = datetime.now(tz).date()
+        user = SimpleNamespace(ideas_enabled=True, ideas_date=today, ideas_interval_days=14)
+        session = factory.return_value.__enter__.return_value
+        session.get.return_value = user
+        refresh.return_value = SimpleNamespace()
+        session.scalar.return_value = "Маша"
+        self.assertTrue(_suggest_one(123, tz))
+        self.assertTrue(user.ideas_enabled)
+        self.assertEqual(user.ideas_date, today + timedelta(days=14))
+        send.assert_called_once()
+        session.commit.assert_called_once()

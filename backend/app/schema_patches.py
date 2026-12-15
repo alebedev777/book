@@ -28,6 +28,7 @@ def apply_schema_patches(connection: Connection) -> None:
         text("ALTER TABLE users ADD COLUMN IF NOT EXISTS ideas_enabled BOOLEAN NOT NULL DEFAULT false")
     )
     connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS ideas_date DATE"))
+    connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS ideas_interval_days INTEGER"))
     connection.execute(text("UPDATE users SET ideas_enabled = false WHERE ideas_enabled AND ideas_date IS NULL"))
     connection.execute(
         text("ALTER TABLE users ADD COLUMN IF NOT EXISTS gift_available BOOLEAN NOT NULL DEFAULT false")

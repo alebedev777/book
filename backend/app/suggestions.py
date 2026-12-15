@@ -1,5 +1,5 @@
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -43,7 +43,7 @@ def run_daily_suggestions() -> int:
 def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
     settings = get_settings()
     with SyncSession() as session:
-        user = session.get(User, user_id)
+        user = session.get(User, user_id, with_for_update={"skip_locked": True})
         if user is None or not user.ideas_enabled:
             return False
         if not suggestion_due(user.ideas_date, datetime.now(tz).date()):
@@ -63,8 +63,11 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         send_text_sync(telegram_user_id=user_id, text=text, reply_markup=markup)
         profile.last_suggestion_at = datetime.now(tz)
         profile.last_suggestion_text = f"{topic}\n{why}"[:2000]
-        user.ideas_enabled = False
-        user.ideas_date = None
+        if user.ideas_interval_days in (7, 14, 30):
+            user.ideas_date = datetime.now(tz).date() + timedelta(days=user.ideas_interval_days)
+        else:
+            user.ideas_enabled = False
+            user.ideas_date = None
         session.commit()
         return True
 

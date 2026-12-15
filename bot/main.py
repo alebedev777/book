@@ -50,6 +50,7 @@ BALANCE = "💳 Баланс"
 INVITE = "🎁 Пригласить"
 IDEAS = "💡 Идеи"
 MENU = "🏠 Меню"
+IDEA_INTERVALS = {7: "Раз в неделю", 14: "Раз в две недели", 30: "Раз в 30 дней"}
 
 
 def navigation_keyboard() -> ReplyKeyboardMarkup:
@@ -109,30 +110,22 @@ def book_word(count: int) -> str:
     return {1: "книгу", 2: "книги", 3: "книги", 4: "книги"}.get(count % 10, "книг")
 
 
-def ideas_card(enabled: bool, scheduled: date | None = None) -> tuple[str, InlineKeyboardMarkup]:
-    text = "Идеи для книг\n\nВыберите день, когда прислать следующую идею. Мы подберём её с учётом ваших книг."
+def ideas_card(enabled: bool, scheduled: date | None = None, interval: int | None = None) -> tuple[str, InlineKeyboardMarkup]:
+    text = "Идеи для книг\n\nПодберём идеи с учётом ваших книг. Выберите, как часто их получать."
     if enabled:
+        if interval in IDEA_INTERVALS:
+            text += f"\n\n{IDEA_INTERVALS[interval]}."
         if scheduled:
             text += f"\n\nСледующая идея {scheduled:%d.%m.%Y}."
-    rows = [[InlineKeyboardButton(text="Выбрать дату", callback_data="ideas:dates")]]
+    rows = [[InlineKeyboardButton(text="Выбрать интервал", callback_data="ideas:intervals")]]
     if enabled:
         rows.append([InlineKeyboardButton(text="Отключить", callback_data="ideas:off")])
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def ideas_today() -> date:
-    return datetime.now(ZoneInfo(get_settings().suggestion_timezone)).date()
-
-
-def ideas_dates(offset: int = 0) -> InlineKeyboardMarkup:
-    first = ideas_today() + timedelta(days=1 + offset)
-    rows = []
-    for day in range(7):
-        selected = first + timedelta(days=day)
-        rows.append([InlineKeyboardButton(text=selected.strftime("%d.%m.%Y"),
-                                          callback_data=f"ideas:date:{selected.isoformat()}")])
-    if offset < 21:
-        rows.append([InlineKeyboardButton(text="Следующая неделя ›", callback_data=f"ideas:week:{offset + 7}")])
+def ideas_intervals() -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=label, callback_data=f"ideas:interval:{days}")]
+            for days, label in IDEA_INTERVALS.items()]
     rows.append([InlineKeyboardButton(text="Назад", callback_data="ideas:card")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -302,7 +295,7 @@ async def on_navigation(message: Message) -> None:
         elif message.text == BOOKS:
             await show_books(message, user, 0)
         elif message.text == IDEAS:
-            await show_menu(message, user, *ideas_card(user.ideas_enabled, user.ideas_date))
+            await show_menu(message, user, *ideas_card(user.ideas_enabled, user.ideas_date, user.ideas_interval_days))
         else:
             await show_menu(message, user, home_text(user))
 
@@ -312,43 +305,29 @@ async def on_ideas(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     data = callback.data or ""
-    if data == "ideas:dates" or data.startswith("ideas:week:"):
-        offset = 0
-        if data.startswith("ideas:week:"):
-            try:
-                offset = int(data.rsplit(":", 1)[1])
-            except ValueError:
-                await callback.answer("Дата недоступна", show_alert=True)
-                return
-        if offset not in (0, 7, 14, 21):
-            await callback.answer("Дата недоступна", show_alert=True)
-            return
+    if data in ("ideas:intervals", "ideas:dates", "ideas:on") or data.startswith(("ideas:week:", "ideas:date:")):
         user = await remember_user(callback.from_user)
-        await show_menu(callback.message, user, "Когда прислать идею?", ideas_dates(offset))
+        await show_menu(callback.message, user, "Как часто присылать идеи? Первая придёт через выбранный интервал.", ideas_intervals())
         await callback.answer()
         return
     if data == "ideas:card":
         user = await remember_user(callback.from_user)
-        await show_menu(callback.message, user, *ideas_card(user.ideas_enabled, user.ideas_date))
+        await show_menu(callback.message, user, *ideas_card(user.ideas_enabled, user.ideas_date, user.ideas_interval_days))
         await callback.answer()
         return
-    selected = None
-    if data.startswith("ideas:date:"):
+    interval = None
+    if data.startswith("ideas:interval:"):
         try:
-            selected = date.fromisoformat(data.removeprefix("ideas:date:"))
+            interval = int(data.removeprefix("ideas:interval:"))
         except ValueError:
             pass
-        if selected is None or not 1 <= (selected - ideas_today()).days <= 28:
-            await callback.answer("Выберите будущую дату", show_alert=True)
+        if interval not in IDEA_INTERVALS:
+            await callback.answer("Интервал недоступен", show_alert=True)
             return
-    elif data not in ("ideas:on", "ideas:off"):
+    elif data != "ideas:off":
         await callback.answer()
         return
-    elif data == "ideas:on":
-        user = await remember_user(callback.from_user)
-        await show_menu(callback.message, user, "Когда прислать идею?", ideas_dates())
-        await callback.answer()
-        return
+    selected = datetime.now(ZoneInfo(get_settings().suggestion_timezone)).date() + timedelta(days=interval) if interval else None
     async with SessionLocal() as session:
         user = await session.get(User, callback.from_user.id)
         if user is None:
@@ -356,11 +335,12 @@ async def on_ideas(callback: CallbackQuery) -> None:
             return
         user.ideas_enabled = selected is not None
         user.ideas_date = selected
+        user.ideas_interval_days = interval
         enabled = user.ideas_enabled
         await session.commit()
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, *ideas_card(enabled, selected))
-    await callback.answer(f"Идея запланирована на {selected:%d.%m.%Y}" if enabled else "Отправка отключена")
+    await show_menu(callback.message, user, *ideas_card(enabled, selected, interval))
+    await callback.answer("Рассылка включена" if enabled else "Рассылка отключена")
 
 
 async def show_books(message: Message, user: User, page: int) -> None:
