@@ -20,6 +20,25 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def generate_for_length(inputs, folder, row, generate):
+    from app.story import StoryQualityError
+
+    requested = inputs["page_count"]
+    row["requested_pages"] = requested
+    for length in ((10, 8) if requested == 10 else (requested,)):
+        row["last_requested_pages"] = length
+        try:
+            result = generate(**{**inputs, "page_count": length}, verbose=True)
+        except StoryQualityError as exc:
+            write_json(folder / f"rejected-{length}.json", exc.audit)
+            if length != 10:
+                raise
+            print("Повтор на 8 страницах", flush=True)
+        else:
+            row["generated_pages"] = len(result.book.pages)
+            return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -107,7 +126,7 @@ def main() -> int:
             started = time.monotonic()
             print(f"[{case_id}] editorial pipeline", flush=True)
             try:
-                result = generate_story(**inputs, verbose=True)
+                result = generate_for_length(inputs, folder, row, generate_story)
                 write_json(
                     folder / "generation.json",
                     {
@@ -132,60 +151,6 @@ def main() -> int:
                     )
                 )
             except StoryQualityError as exc:
-                # Text evaluation prefers a coherent shorter book to padded pages.
-                # If the requested 10-page spine cannot be made causal, retry once
-                # at the supported minimum of 8 pages and record the fallback.
-                if inputs.get("page_count") == 10:
-                    print(f"[{case_id}] retrying coherent 8-page format", flush=True)
-                    fallback_inputs = {**inputs, "page_count": 8}
-                    try:
-                        result = generate_story(**fallback_inputs, verbose=True)
-                        write_json(
-                            folder / "generation.json",
-                            {
-                                "fallback_from_pages": 10,
-                                "situation": result.situation,
-                                "spine": result.spine,
-                                "review": result.review,
-                            },
-                        )
-                        write_json(folder / "story.json", result.book.model_dump())
-                        row.update(
-                            status="accepted",
-                            requested_pages=10,
-                            generated_pages=8,
-                            attempts=len(result.review["attempts"]),
-                        )
-                        versions.append(
-                            (
-                                "editorial",
-                                {
-                                    "title": result.book.title,
-                                    "pages": [
-                                        {"page": page.page, "text": page.text}
-                                        for page in result.book.pages
-                                    ],
-                                },
-                            )
-                        )
-                    except StoryQualityError as fallback_exc:
-                        exc = fallback_exc
-                    except Exception as fallback_exc:
-                        row.update(
-                            status="error",
-                            error=type(fallback_exc).__name__,
-                            status_code=getattr(fallback_exc, "status_code", None),
-                            fallback_pages=8,
-                        )
-                        failures += 1
-                        write_json(
-                            folder / "generation.json",
-                            {
-                                "fallback_from_pages": 10,
-                                "fallback_status": "error",
-                                "error": type(fallback_exc).__name__,
-                            },
-                        )
                 write_json(folder / "generation.json", exc.audit)
                 row["status"] = "rejected"
                 failures += 1
@@ -229,7 +194,7 @@ def main() -> int:
                     ),
                     "child_name": case["child_name"],
                     "age": case["child_age"],
-                    "page_count": case["page_count"],
+                    "page_count": row.get("generated_pages", case["page_count"]),
                     "appearance": appearance,
                     "length": guidance,
                     "max_words_per_page": maximum,
@@ -257,7 +222,7 @@ def main() -> int:
                     baseline = _Prose.model_validate(
                         json.loads(chat_message_content(response))
                     )
-                    _require_pages(baseline.pages, case["page_count"], "baseline")
+                    _require_pages(baseline.pages, prompt["page_count"], "baseline")
                     write_json(folder / "baseline.json", baseline.model_dump())
                     versions.append(
                         (

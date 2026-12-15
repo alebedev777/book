@@ -40,6 +40,7 @@
     "brief_fidelity":{"ok":true,"reason":"конкретное основание"},
     "visual_consistency":{"ok":true,"reason":"конкретное основание"}
   },
+  "sequence_editor":{"continuity":{"ok":true,"reason":"страницы и наблюдение"},"pacing":{"ok":true,"reason":"страницы и наблюдение"}},
   "meaning_editor":{
     "meaning_in_action":{"ok":true,"reason":"конкретное основание"},
     "emotional_safety":{"ok":true,"reason":"конкретное основание"},

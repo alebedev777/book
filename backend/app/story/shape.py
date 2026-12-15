@@ -59,8 +59,13 @@ def _select_concept(concepts: _Concepts, selection: _Selection):
     )
 
 
+def _min_moves(page_count: int) -> int:
+    pages_per_move = 2 if 8 <= page_count <= 10 else 3
+    return max(2, (page_count + pages_per_move - 1) // pages_per_move)
+
+
 def _ensure_situation(situation: _Situation, page_count: int) -> None:
-    minimum = max(2, (page_count + 2) // 3)
+    minimum = _min_moves(page_count)
     if not minimum <= len(situation.moves) <= page_count:
         raise StoryContractError(
             f"situation: moves содержит {len(situation.moves)} событий; "
@@ -72,7 +77,9 @@ def _ensure_situation(situation: _Situation, page_count: int) -> None:
             raise StoryContractError("situation: повторяющиеся id мира")
 
 
-def _ensure_spine(spine: _Spine, page_count: int, situation: _Situation) -> None:
+def _ensure_spine(
+    spine: _Spine, page_count: int, situation: _Situation, page_moves: list[int] | None = None
+) -> None:
     _require_pages(spine.pages, page_count, "spine")
     if spine.pause_page is not None:
         if not 2 <= spine.pause_page <= page_count:
@@ -89,6 +96,8 @@ def _ensure_spine(spine: _Spine, page_count: int, situation: _Situation) -> None
         )
     if any(moves.count(move) > 3 for move in set(moves)):
         raise StoryContractError("spine: один ход растянут больше чем на три страницы")
+    if page_moves is not None and moves != page_moves:
+        raise StoryContractError(f"spine: распределение событий должно быть {page_moves}")
     locations = {item.id for item in situation.places}
     props = {item.id for item in situation.props}
     for page in spine.pages:

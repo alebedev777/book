@@ -108,6 +108,7 @@ def review(repair="none", criterion=None):
         "ok": repair == "none",
         "repair": repair,
         "book": "A concrete editorial diagnosis",
+        "sequence_editor": {k: {"ok": True, "reason": "Specific page evidence"} for k in ("continuity", "pacing")},
         "criteria": {
             name: {"ok": True, "reason": "Evidence from a specific scene"}
             for name in (
@@ -124,6 +125,11 @@ def review(repair="none", criterion=None):
             {"page": n, "ok": True, "problem": "", "fix": ""} for n in range(1, 5)
         ],
         "adult_note": "",
+    }
+    data["child_editor"] = deepcopy(data["criteria"])
+    data["meaning_editor"] = {
+        key: {"ok": True, "reason": "Specific page evidence"}
+        for key in ("meaning_in_action", "emotional_safety", "parent_value", "age_fit", "conversation_potential")
     }
     if criterion:
         data["criteria"][criterion] = {"ok": False, "reason": "A specific defect"}

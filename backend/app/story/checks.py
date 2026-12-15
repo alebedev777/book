@@ -67,29 +67,18 @@ def _normalize_review(data: dict, page_count: int) -> dict:
     failed_criteria = [
         name for name, verdict in review["criteria"].items() if not verdict["ok"]
     ]
-    child_editor = review.get("child_editor") or review["criteria"]
-    meaning_editor = review.get("meaning_editor")
-    if meaning_editor is None:
-        meaning_editor = {
-            key: {"ok": True, "reason": "legacy review fallback"}
-            for key in (
-                "meaning_in_action",
-                "emotional_safety",
-                "parent_value",
-                "age_fit",
-                "conversation_potential",
-            )
-        }
-        review["meaning_editor"] = meaning_editor
-    review["child_editor"] = child_editor
+    failed_criteria.extend(
+        f"sequence_editor.{name}" for name, verdict in review["sequence_editor"].items()
+        if not verdict["ok"]
+    )
     failed_criteria.extend(
         f"child_editor.{name}"
-        for name, verdict in child_editor.items()
+        for name, verdict in review["child_editor"].items()
         if not verdict["ok"]
     )
     failed_criteria.extend(
         f"meaning_editor.{name}"
-        for name, verdict in meaning_editor.items()
+        for name, verdict in review["meaning_editor"].items()
         if not verdict["ok"]
     )
     review["ok"] = (

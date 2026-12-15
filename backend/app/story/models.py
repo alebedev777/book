@@ -113,6 +113,11 @@ class _Criteria(BaseModel):
     visual_consistency: _Verdict
 
 
+class _SequenceCriteria(BaseModel):
+    continuity: _Verdict
+    pacing: _Verdict
+
+
 class _MeaningCriteria(BaseModel):
     meaning_in_action: _Verdict
     emotional_safety: _Verdict
@@ -132,9 +137,10 @@ class _Review(BaseModel):
     ok: StrictBool
     repair: Literal["none", "prose", "plan", "concept"]
     book: Text
+    sequence_editor: _SequenceCriteria
     criteria: _Criteria
-    child_editor: _Criteria | None = None
-    meaning_editor: _MeaningCriteria | None = None
+    child_editor: _Criteria
+    meaning_editor: _MeaningCriteria
     pages: list[_ReviewPage]
     adult_note: str = ""
 

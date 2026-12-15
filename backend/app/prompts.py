@@ -28,12 +28,15 @@ TEXT_PROMPTS: dict[str, str] = {
     "image_cover": "image_cover.md",
 }
 
-GENERATION_PROMPT_REVISION = "v6"
+GENERATION_PROMPT_REVISION = "v7"
 _prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default=None)
 
 
 def remote_prompt_name(name: str) -> str:
-    return name if name == "theme_chat" else f"book/{GENERATION_PROMPT_REVISION}/{name}"
+    if name == "theme_chat":
+        return name
+    revision = "v6" if name in {"cast", "design", *TEXT_PROMPTS} else GENERATION_PROMPT_REVISION
+    return f"book/{revision}/{name}"
 
 
 @contextmanager

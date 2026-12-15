@@ -80,16 +80,40 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v6")
+        self.assertEqual(result.review["prompt_version"], "v7")
         self.assertEqual(len(result.review["prompts"]), 6)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v6/") for item in result.review["prompts"]
+                item["name"].startswith("book/v7/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
             all(len(item["sha256"]) == 64 for item in result.review["prompts"])
         )
+
+    def test_missing_editor_cannot_pass_as_a_positive_review(self):
+        for key in ("child_editor", "sequence_editor", "meaning_editor"):
+            verdict = review()
+            del verdict[key]
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "review_schema"):
+                _normalize_review(verdict, 4)
+
+    def test_sequence_failure_triggers_replanning_before_acceptance(self):
+        verdict = review()
+        verdict["sequence_editor"]["continuity"] = {"ok": False, "reason": "Pages 2 and 3 conflict"}
+        self.responses["review"] = [verdict, review()]
+        result = self.generate()
+        self.assertEqual(self.counts()["spine"], 2)
+        self.assertEqual(result.review["attempts"][0]["final"]["repair"], "plan")
+
+    def test_new_spine_cannot_silently_change_assigned_moves(self):
+        situation = _Situation.model_validate(SITUATION)
+        situation.moves.pop()
+        spine = _Spine.model_validate(SPINE)
+        spine.pages[-1].move = 3
+        with self.assertRaisesRegex(RuntimeError, "распределение"):
+            _ensure_spine(spine, 4, situation, [1, 1, 2, 3])
+        _ensure_spine(spine, 4, situation, [1, 2, 3, 3])
 
     def test_original_facts_and_appearance_reach_every_editorial_step(self):
         self.responses["review"] = [review("prose"), review()]
@@ -330,7 +354,7 @@ class ContractTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "для 2 страниц нужно от 2 до 2"):
             _ensure_situation(situation, 2)
         situation.moves = situation.moves[:2]
-        with self.assertRaisesRegex(RuntimeError, "для 10 страниц нужно от 4 до 10"):
+        with self.assertRaisesRegex(RuntimeError, "для 10 страниц нужно от 5 до 10"):
             _ensure_situation(situation, 10)
         _ensure_situation(situation, 6)
 
@@ -351,7 +375,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v6/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v7/review")
         self.assertEqual(remote_prompt_name("theme_chat"), "theme_chat")
 
     def test_prompt_capture_resets_after_exception(self):
@@ -364,7 +388,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v6/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v7/review")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,13 @@ from app.config import get_settings
 from app.moderation import moderate_text
 from app.observability import observe
 from app.prompts import GENERATION_PROMPT_REVISION, capture_prompts
-from app.story.brief import _client_block, _purpose_block, _register_block, _word_budget
+from app.story.brief import (
+    _client_block,
+    _purpose_block,
+    _register_block,
+    _theme_guidance,
+    _word_budget,
+)
 from app.story.checks import _review_for_model
 from app.story.models import (
     GeneratedStory,
@@ -14,6 +20,7 @@ from app.story.models import (
 from app.story.shape import (
     _ensure_situation,
     _ensure_spine,
+    _min_moves,
     _require_pages,
     _select_concept,
 )
@@ -69,11 +76,13 @@ def generate_story(
     )
     common = {
         "page_count": page_count,
-        "min_moves": max(2, (page_count + 2) // 3),
+        "min_moves": _min_moves(page_count),
         "theme_id": theme_id,
         "child_name": child_name,
         "age_hint": str(child_age) if child_age else "4–6",
-        "narrative_block": theme_brief or f"Тема и границы запроса: {learning_goal}",
+        "narrative_block": (
+            theme_brief or f"Тема и границы запроса: {learning_goal}"
+        ) + _theme_guidance(theme_id),
         "meaning_block": meaning,
         "client_block": _client_block(problem),
         "register_block": _register_block(register, class_fact_stands(theme_id)),
@@ -134,11 +143,16 @@ def _draft_book(
             attempt["situation"] = situation.model_dump()
             _ensure_situation(situation, page_count)
             situation_json = _dump(situation.model_dump())
+            move_count = len(situation.moves)
+            page_moves = [1 + i * move_count // page_count for i in range(page_count)]
             spine = _spine(
-                **common, situation_json=situation_json, feedback_json=_dump(feedback)
+                **common,
+                situation_json=situation_json,
+                feedback_json=_dump(feedback),
+                page_moves=page_moves,
             )
             attempt["spine"] = spine.model_dump()
-            _ensure_spine(spine, page_count, situation)
+            _ensure_spine(spine, page_count, situation, page_moves)
             variables = {
                 **common,
                 "situation_json": situation_json,
