@@ -5,9 +5,15 @@ import os
 from collections.abc import Callable
 from typing import Any, ParamSpec, TypeVar
 
-from langfuse import get_client, propagate_attributes
-
 from app.config import get_settings
+
+try:
+    from langfuse import get_client, propagate_attributes
+except ImportError:  # Langfuse is optional in production.
+    get_client = None
+    propagate_attributes = None
+
+_LANGFUSE_AVAILABLE = get_client is not None and propagate_attributes is not None
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -23,7 +29,11 @@ __all__ = [
 def configure_langfuse() -> bool:
     """Прокидывает ключи из Settings в env (читает SDK)."""
     settings = get_settings()
-    if not settings.langfuse_public_key or not settings.langfuse_secret_key:
+    if (
+        not _LANGFUSE_AVAILABLE
+        or not settings.langfuse_public_key
+        or not settings.langfuse_secret_key
+    ):
         os.environ.pop("LANGFUSE_PUBLIC_KEY", None)
         os.environ.pop("LANGFUSE_SECRET_KEY", None)
         return False
