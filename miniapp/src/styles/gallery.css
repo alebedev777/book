@@ -330,10 +330,19 @@
   margin-bottom: 0;
 }
 
+.story-register {
+  flex: none;
+  margin-bottom: 18px;
+}
+
 .detail .client-text.wide-compose {
   flex: 1;
   min-height: 0;
-  margin-bottom: 18px;
+  margin-bottom: 0;
+}
+
+.detail .wide-compose textarea.wide-field {
+  height: 100%;
 }
 
 .story-head {

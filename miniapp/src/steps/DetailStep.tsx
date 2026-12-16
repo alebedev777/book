@@ -18,6 +18,17 @@ export function DetailStep({
 }) {
   return (
     <div className="detail">
+      <div className="story-register">
+        <p className="field-label">Как рассказать историю?</p>
+        <div className="register">
+          <button type="button" className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
+            Как в жизни
+          </button>
+          <button type="button" className={register === "wonder" ? "on" : ""} onClick={() => onRegister("wonder")}>
+            Волшебство
+          </button>
+        </div>
+      </div>
       <ClientText
         id="story-problem"
         value={problem}
@@ -27,15 +38,6 @@ export function DetailStep({
         label="Ваш пример"
         onSend={onSend}
       />
-      <p className="field-label">Как рассказать историю?</p>
-      <div className="register">
-        <button type="button" className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
-          Как в жизни
-        </button>
-        <button type="button" className={register === "wonder" ? "on" : ""} onClick={() => onRegister("wonder")}>
-          Волшебство
-        </button>
-      </div>
     </div>
   );
 }
