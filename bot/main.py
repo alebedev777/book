@@ -103,13 +103,19 @@ def home_text(user: User) -> str:
 
 def invite_text(user: User) -> str:
     settings = get_settings()
-    explanation = "Поделитесь своей ссылкой с другом."
-    if settings.payments_enabled:
-        explanation += (
-            f" После его первой оплаты вы получите бонус на {settings.referral_bonus_books} "
-            f"{book_word(settings.referral_bonus_books)}."
-        )
-    return f"Пригласить друга\n\n{explanation}\n\n{link_for(user)}"
+    bonus = settings.referral_bonus_books
+    title = "🎁 Подарите другу мини-книгу"
+    reward = ""
+    if settings.payments_enabled and bonus > 0:
+        title = "🎁 Другу — мини-книга, вам — бонус"
+        reward = f"После первой оплаты друга начислим вам {bonus} {book_word(bonus)}.\n\n"
+    return (
+        f"{title}\n\n"
+        "Отправьте ссылку другу, который ещё не пользовался ботом. "
+        "Открыв бота по вашей ссылке, он получит в подарок мини-книгу, "
+        "где главный герой — его ребёнок.\n\n"
+        f"{reward}{link_for(user)}"
+    )
 
 
 def book_word(count: int) -> str:
@@ -119,13 +125,24 @@ def book_word(count: int) -> str:
 
 
 def ideas_card(enabled: bool, scheduled: date | None = None, interval: int | None = None) -> tuple[str, InlineKeyboardMarkup]:
-    text = "Идеи для книг\n\nПодберём идеи с учётом ваших книг. Выберите, как часто их получать."
     if enabled:
+        text = "💡 Идеи для книг включены"
         if interval in INTERVAL_LABELS:
-            text += f"\n\n{INTERVAL_LABELS[interval]}."
+            text += f"\n{INTERVAL_LABELS[interval]}"
         if scheduled:
-            text += f"\n\nСледующая идея {scheduled:%d.%m.%Y}."
-    rows = [[InlineKeyboardButton(text="Выбрать интервал", callback_data="ideas:intervals")]]
+            text += f"\nСледующая идея — {scheduled:%d.%m.%Y}."
+        text += "\n\nЧастоту можно изменить в любой момент."
+    else:
+        text = (
+            "💡 О чём почитать вместе?\n\n"
+            "Лисёнок взял на прогулку два мелка, "
+            "но стеснялся позвать кого-нибудь рисовать.\n\n"
+            "Спросите ребёнка: «Как лисёнку начать разговор?»\n\n"
+            "Будем бесплатно присылать в этот чат идею для книги и вопрос для разговора с ребёнком. "
+            "Отключить можно в любой момент."
+        )
+    label = "Изменить частоту" if enabled else "Получать идеи"
+    rows = [[InlineKeyboardButton(text=label, callback_data="ideas:intervals")]]
     if enabled:
         rows.append([InlineKeyboardButton(text="Отключить", callback_data="ideas:off")])
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
@@ -326,7 +343,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
     data = callback.data or ""
     if data in ("ideas:intervals", "ideas:dates", "ideas:on") or data.startswith(("ideas:week:", "ideas:date:")):
         user = await remember_user(callback.from_user)
-        await show_menu(callback.message, user, "Как часто присылать идеи? Первая придёт через выбранный интервал.", ideas_intervals())
+        await show_menu(callback.message, user, "Как часто присылать идеи?\n\nЕсли выберете «Каждый день», начнём завтра.", ideas_intervals())
         await callback.answer()
         return
     if data == "ideas:card":

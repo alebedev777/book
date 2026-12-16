@@ -162,14 +162,11 @@ def parse_suggestion(raw: str) -> tuple[str, str] | None:
 
 
 def propose_topic(profile: ClientProfile, child_name: str) -> tuple[str, str]:
-    themes = profile.themes or []
-    last_title = ""
-    if themes and isinstance(themes[-1], dict):
-        last_title = str(themes[-1].get("title") or "")
-    fallback_topic = f"Рядом с темой «{last_title}»" if last_title else "Спокойный вечер дома"
-    if profile.last_suggestion_text and fallback_topic in profile.last_suggestion_text:
-        fallback_topic = "Новый поворот знакомой истории"
-    fallback_why = "Можно взять знакомую домашнюю ситуацию и посмотреть её с другой стороны."
+    fallback_topic = "Белочка придумала игру для двоих, а в гости пришли сразу трое друзей."
+    fallback_why = "Как изменить игру, чтобы все могли участвовать?"
+    if fallback_topic in (profile.last_suggestion_text or ""):
+        fallback_topic = "У медвежонка рухнула башня. Он хотел всё убрать, а потом заметил, что кубики легли в длинную извилистую линию."
+        fallback_why = "Что бы ты построил из этих кубиков теперь?"
 
     settings = get_settings()
     if not settings.openai_api_key or not (profile.summary or "").strip():
@@ -185,8 +182,8 @@ def propose_topic(profile: ClientProfile, child_name: str) -> tuple[str, str]:
                     "content": (
                         "Ты предлагаешь родителю одну тему следующей детской книги. "
                         "Ответь JSON-объектом с полями topic и why. "
-                        "topic — короткая конкретная тема по-русски. "
-                        "why — одно предложение, зачем она этому ребёнку. "
+                        "topic — завязка истории в одном-двух коротких предложениях по-русски. Покажи героя и его выбор. "
+                        "why — один простой открытый вопрос ребёнку о поступке героя. Без морали и подсказки ответа. "
                         "Не повторяй прошлую формулировку. Не предлагай купить подписку."
                     ),
                 },
@@ -201,7 +198,7 @@ def propose_topic(profile: ClientProfile, child_name: str) -> tuple[str, str]:
             ],
         )
         parsed = parse_suggestion(response.choices[0].message.content or "")
-        if parsed:
+        if parsed and parsed[1].endswith("?"):
             return parsed
     except Exception:
         logger.exception("topic proposal failed user=%s", profile.telegram_user_id)

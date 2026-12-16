@@ -58,7 +58,7 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         topic, why = propose_topic(profile, child_name or "")
         text = suggestion_text(topic, why)
         markup = {"inline_keyboard": [[
-            {"text": "Открыть редактор", "web_app": {"url": settings.mini_app_url}},
+            {"text": "Создать книгу", "web_app": {"url": settings.mini_app_url}},
             {"text": "Отключить идеи", "callback_data": "ideas:off"},
         ]]}
         send_text_sync(telegram_user_id=user_id, text=text, reply_markup=markup)
