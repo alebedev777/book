@@ -1,0 +1,20 @@
+# Upstream observations
+
+Generated from the source check at **2026-12-14T21:28:28Z**.
+
+6 tracked sources; 0 unavailable; 2 changed sources await content review.
+
+Read [the source register](sources.md) for the editorial review and framework baseline. These machine observations do not certify compatibility or advance that review date. Compare your installed dependency with the observed versions before using new APIs.
+
+## Release observations
+
+| Official feed | Observed versions |
+| --- | --- |
+| This skill uses documentation sources rather than a dedicated release feed | — |
+
+## Changes and availability
+
+- Content changed: [https://core.telegram.org/bots/api](https://core.telegram.org/bots/api); first detected 2026-11-09T13:16:46Z.
+- Content changed: [https://core.telegram.org/bots/api-changelog](https://core.telegram.org/bots/api-changelog); first detected 2026-11-09T13:16:46Z.
+
+See the [repository source status](https://github.com/Aztech-1729/telegram-skills/blob/main/docs/UPSTREAM_STATUS.md) and [automation policy](https://github.com/Aztech-1729/telegram-skills/blob/main/docs/AUTOMATION.md) for coverage and review steps.

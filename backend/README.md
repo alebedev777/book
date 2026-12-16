@@ -1,0 +1,187 @@
+# Backend
+
+Backend персонализированных детских книг для Telegram Mini App. Сервис предоставляет
+FastAPI API, принимает заказы, ставит генерацию книги в Celery и хранит фотографии,
+иллюстрации и PDF в S3-совместимом хранилище.
+
+## Что входит в backend
+
+- `app/main.py` — создание FastAPI-приложения и подключение маршрутов.
+- `app/routers/` — каталог, персонажи, заказы, книги, аккаунт, платежи и диалог по теме.
+- `app/worker/` — Celery-задачи, пайплайн генерации, сборка PDF и доставка книги в Telegram.
+- `app/models/` и `alembic/` — SQLAlchemy-модели и миграции PostgreSQL.
+- `app/storage.py` — работа с S3/MinIO.
+- `app/story/`, `app/art_director.py`, `app/image_generator.py` — текстовая и визуальная генерация.
+- `scripts/` — локальная генерация книги, тестовый заказ и публикация промптов в Langfuse.
+- `../shared/` — каталог дверей, тем, стилей и fallback-промпты; путь задаётся через `SHARED_DIR`.
+
+Основные внешние зависимости: PostgreSQL, Redis, S3/MinIO, Telegram Bot API и OpenAI-совместимый API.
+
+## Быстрый старт через Docker Compose
+
+Полный стек запускается из корня репозитория:
+
+```bash
+cd ..
+cp .env.example .env
+docker compose up --build
+```
+
+Compose поднимает `postgres`, `redis`, `minio`, `api`, `worker`, `beat` и `bot`.
+Для запуска собранной Mini App добавьте профиль:
+
+```bash
+docker compose --profile miniapp up --build
+```
+
+Проверка API:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Подробное описание запуска всей Mini App и локального HTTPS-туннеля находится в
+[корневом README](../README.md).
+
+## Локальный запуск backend
+
+Требуется Python 3.11+ и [uv](https://docs.astral.sh/uv/). Сначала поднимите PostgreSQL,
+Redis и MinIO, например через Compose, а затем выполните из этой папки:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+В отдельных терминалах запустите worker и планировщик Celery:
+
+```bash
+uv run celery -A app.worker.celery_app:celery_app worker --loglevel=info
+uv run celery -A app.worker.celery_app:celery_app beat --loglevel=info
+```
+
+При старте API также проверяет схему и создаёт отсутствующие таблицы через lifecycle
+приложения. Для явного обновления существующей базы используйте Alembic.
+
+## Конфигурация
+
+Настройки читаются из `.env` в корне репозитория, а не из `backend/.env`.
+Скопируйте [`.env.example`](../.env.example) и измените значения по окружению.
+
+Минимальный набор для локального запуска:
+
+```dotenv
+BOT_TOKEN=
+DATABASE_URL=postgresql+asyncpg://book:book@localhost:5432/book
+DATABASE_URL_SYNC=postgresql://book:book@localhost:5432/book
+REDIS_URL=redis://localhost:6379/0
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/1
+S3_ENDPOINT=http://localhost:9000
+S3_ACCESS_KEY=minioadmin
+S3_SECRET_KEY=minioadmin
+S3_BUCKET=book-assets
+S3_PUBLIC_URL=http://localhost:9000/book-assets
+```
+
+Ключевые группы переменных:
+
+| Группа | Переменные | Назначение |
+| --- | --- | --- |
+| Telegram | `BOT_TOKEN`, `MINI_APP_URL`, `API_PUBLIC_URL`, `BOT_USERNAME`, `SUPPORT_USERNAME` | Проверка `initData`, ссылки и уведомления |
+| Генерация | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_CHAT_MODEL`, `OPENAI_VISION_MODEL`, `OPENAI_IMAGE_MODEL` | Текст, анализ фото и изображения |
+| Данные | `DATABASE_URL`, `DATABASE_URL_SYNC` | Асинхронное API и синхронные Celery-задачи |
+| Очередь | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Redis и Celery |
+| Файлы | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | Фото, иллюстрации, превью и PDF |
+| Платежи | `PAYMENTS_ENABLED`, `PAYMENTS_STUB`, `PACK_PRICES_RUB` | Баланс книг и тестовое подтверждение оплаты |
+| Поддержка | `FEEDBACK_CHAT_ID` | Супергруппа Telegram с форумными темами; `0` отключает создание тредов |
+| Генерация | `MVP_PAGES`, `PHOTO_TTL_DAYS`, `RATE_LIMIT_ACTIVE_ORDERS` | Размер книги, TTL фотографий и ограничение активных заказов |
+| Наблюдаемость | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Трейсы и промпты Langfuse; ключи можно оставить пустыми |
+
+`OPENAI_API_KEY` можно не задавать для проверки полного пайплайна: worker использует
+демо-текст и тестовые изображения. Для реальной генерации он обязателен.
+`BOT_TOKEN` обязателен для проверки настоящего Telegram `initData`.
+
+## API
+
+Документация OpenAPI доступна после запуска по адресам `/docs` и `/redoc`.
+
+Публичные маршруты:
+
+| Метод | Путь | Назначение |
+| --- | --- | --- |
+| `GET` | `/health` | Проверка доступности API |
+| `GET` | `/api/doors` | Двери и доступные ситуации |
+| `GET` | `/api/themes` | Темы каталога |
+| `GET` | `/api/styles` | Стили иллюстраций |
+| `GET` | `/api/assets/{key}` | Раздача разрешённых объектов `orders/` и `characters/` |
+
+Маршруты Mini App требуют валидный Telegram Web App `init_data`:
+
+| Метод | Путь | Назначение |
+| --- | --- | --- |
+| `GET` | `/api/me` | Профиль, персонажи, баланс и настройки аккаунта |
+| `POST` / `PATCH` / `DELETE` | `/api/characters`, `/api/characters/{id}` | Создание, изменение и удаление персонажа |
+| `POST` | `/api/orders` | Создание заказа; принимает `multipart/form-data` и ставит Celery-задачу |
+| `GET` | `/api/orders/{id}` | Прогресс и результат заказа |
+| `GET` | `/api/books` | Готовые книги пользователя |
+| `POST` | `/api/orders/{id}/send` | Повторная отправка книги в Telegram |
+| `GET` | `/api/referrals` | Реферальная статистика |
+| `POST` | `/api/feedback` | Текстовое или голосовое предложение |
+| `POST` | `/api/support` | Открытие клиентского топика поддержки |
+| `POST` | `/api/theme-dialog` | Диалог для формулировки темы истории |
+| `POST` | `/api/payments` | Создание платежа, если включены платежи |
+| `POST` | `/api/payments/{id}/confirm` | Подтверждение stub-платежа в тестовом режиме |
+
+Для `GET` значение `init_data` передаётся query-параметром. Для `POST` и `PATCH` —
+полем формы. API проверяет подпись Telegram и принадлежность персонажей и заказов
+пользователю.
+
+## Жизненный цикл заказа
+
+1. `POST /api/orders` сохраняет входные файлы в MinIO и создаёт заказ.
+2. `generate_book_task` запускает генерацию текста, героя, иллюстраций и PDF.
+3. Прогресс проходит состояния `generating_text` → `generating_images` → `building_pdf` → `done`.
+4. Готовый PDF и превью сохраняются в S3, после чего `send_book_task` доставляет книгу в Telegram.
+5. Ошибка переводит заказ в `failed`; после исчерпания повторов резерв книги возвращается пользователю.
+
+Планировщик Celery дополнительно запускает очистку старых фотографий, повторную доставку
+недоставленных книг и ежедневные предложения тем.
+
+## Миграции и проверка
+
+```bash
+uv run alembic upgrade head
+uv run python -m unittest discover -s tests -p 'test_*.py'
+```
+
+Тесты в `tests/` покрывают прежде всего маршрутизацию Telegram-форумных топиков.
+Проверка внешних сервисов, Telegram-доставки и реальной генерации требует запущенного
+стека и не заменяется unit-тестами.
+
+## Локальные скрипты
+
+Генерация книги без БД, Celery и MinIO; нужен `OPENAI_API_KEY`:
+
+```bash
+uv run python scripts/generate_book_local.py /path/to/photo.jpg
+uv run python scripts/generate_book_local.py /path/to/photo.jpg \
+  --name Андрей --age 10 --door feeling --theme fear --style anime
+```
+
+Результат записывается в `../output/<uuid>/`.
+
+Тестовый заказ через базу и worker:
+
+```bash
+uv run python scripts/run_sample_order.py /path/to/photo.jpg [имя] [theme_id] [style_id] [door_id]
+```
+
+Публикация fallback-промптов в Langfuse:
+
+```bash
+uv run python scripts/push_prompts.py
+```
+
+Не добавляйте `.env`, фотографии, ключи API и сгенерированные файлы в git.

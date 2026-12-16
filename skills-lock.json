@@ -1,5 +1,117 @@
 {
   "skills": {
+    "book-illustrator": {
+      "commit": "2482c176372299c92af01f8414a67172f324e8db",
+      "computedHash": "4b13d75abea3148a0f80f42ec0ad67ccf4a35964e65c0a3d6548492e68cdcf13",
+      "skillPath": "skills/book-illustrator/SKILL.md",
+      "source": "jamesrochabrun/skills",
+      "sourceType": "github"
+    },
+    "children-stories": {
+      "commit": "b485804101faacb2936b377fa2fad15c6cc1897a",
+      "computedHash": "add11c48cf29d37cd6ea1fd8bac947de0b5e21498b307e7a55d2ddc243b846c4",
+      "skillPath": "plugins/children-books/skills/children-stories/SKILL.md",
+      "source": "smarks26/petrogurcak-skills",
+      "sourceType": "github"
+    },
+    "cloudinary-upload": {
+      "commit": "c4da097b7e4cbf2b9077ba74b0539c4a08437333",
+      "computedHash": "57b694fe50903ca7bdde083bad7c10f00e6f0944a2fa3e48775fd6694fa82fd0",
+      "skillPath": "skills/cloudinary-upload/SKILL.md",
+      "source": "mnhkahn/cyeam-cli",
+      "sourceType": "github"
+    },
+    "create-auth": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "6f68253a5ab812aa8c9b70c57609aca763093a594e3b07163142e0fa7d64904a",
+      "skillPath": "better-auth/create-auth/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "custom-telegram-bot": {
+      "commit": "23296abc37dff3d4755e5f28f4f4a889a88672af",
+      "computedHash": "d1ec1de27ba992d2edae54d9ebce97a16f02d6550577d328971f4487ffbc08e6",
+      "skillPath": "skills/custom-telegram-bot/SKILL.md",
+      "source": "AgentPMT/agent-skills",
+      "sourceType": "github"
+    },
+    "ecosystem-orchestration": {
+      "commit": "f0d82e9b4faf894596c0dc25507fa331088687e2",
+      "computedHash": "46db5d844e927bd38ce6497f998cf2902103c8f313dd100fff018d6fd2b4bbb6",
+      "skillPath": "skills/ecosystem-orchestration/SKILL.md",
+      "source": "fatih-developer/fth-skills",
+      "sourceType": "github"
+    },
+    "fiction-book-orchestrator": {
+      "commit": "c3c3a2d19a25748fa5e932c2b65f2080f81ebb62",
+      "computedHash": "7f6ba1ecc3a6fe191e816ea37de4e1924f317d75cac7815a3e430d7e86ef80fe",
+      "skillPath": "skills/fiction-book-orchestrator/SKILL.md",
+      "source": "lensetek/Fiction-book-agent-skills",
+      "sourceType": "github"
+    },
+    "kids-book-writer": {
+      "commit": "2482c176372299c92af01f8414a67172f324e8db",
+      "computedHash": "612b7cd301f7791553a9dc381204e2dd6a7c1768a425d472f04e3a445d15a515",
+      "skillPath": "skills/kids-book-writer/SKILL.md",
+      "source": "jamesrochabrun/skills",
+      "sourceType": "github"
+    },
+    "referrals": {
+      "commit": "913b9028f33948979784d5fe012f604d42eb9b7c",
+      "computedHash": "42c702462e82f9c40063276db4c102c53b9562c4e49745f22c1520e43e89edf0",
+      "skillPath": "skills/referrals/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "story-illustrator": {
+      "commit": "f53383149ae3dec1a6bda2527133e3741bd843b0",
+      "computedHash": "c7b0b65db8d55625a3e50d557d92bc1894f460c602bb8f532a8a33b531ae8a4a",
+      "skillPath": ".claude/skills/story-illustrator/SKILL.md",
+      "source": "hassancs91/claude-image-generation",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "task-decomposer": {
+      "commit": "f3688811a5be25896a1522bb3161532728d2db30",
+      "computedHash": "270044090b2ec4318a83b193cef3df16587a65afeafaed04b9c3d56120ba9ee8",
+      "skillPath": ".claude/skills/task-decomposer/SKILL.md",
+      "source": "curiositech/some_claude_skills",
+      "sourceType": "github"
+    },
+    "telegram-bot-flow-patterns": {
+      "commit": "b42069d955a164abf99fbf616b79c48b172425cf",
+      "computedHash": "432a27487832c7ea09893f2115392f61bec7eed175b62475f7079148b9fe84d2",
+      "skillPath": "skills/telegram-bot-flow-patterns/SKILL.md",
+      "source": "agntdev/skills",
+      "sourceType": "github"
+    },
+    "telegram-bot-keyboards-ui": {
+      "commit": "3770607d8ddd2df2aca0cb1e9b6e24fcf844a680",
+      "computedHash": "ef239233a65aef76383ae023a9035ea9c5de5297a6817631132763d7b345356d",
+      "skillPath": "telegram-bot-keyboards-ui/SKILL.md",
+      "source": "aztech-1729/telegram-skills",
+      "sourceType": "github"
+    },
+    "telegram-bot-messaging": {
+      "commit": "0a7264cf3e0d3adf01210c0d9ce42031a9a67cf4",
+      "computedHash": "c81574b9e9c69466e9ae2f628e23a8798b56a43c77a48636b208232a0e4e5713",
+      "skillPath": "skills/telegram-bot-messaging/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "telegram-mini-app": {
+      "commit": "0a7264cf3e0d3adf01210c0d9ce42031a9a67cf4",
+      "computedHash": "aa160f52753f253638065150001f5d1bfdd3e7f249487842d111427b52ded85b",
+      "skillPath": "skills/telegram-mini-app/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
     "telegram-miniapps": {
       "commit": "f58829afc238815af7e6a0d4abcfe630952a605a",
       "computedHash": "6cc92752519931ba836e5951bf4e9397b4fd0e52fb4bda371a111ca9dc78989f",
@@ -36,10 +148,17 @@
       "sourceType": "github"
     },
     "vercel-react-view-transitions": {
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
-      "computedHash": "d5bdffc1f132ae0d6d9260c260ae206d48cd83cb148e3e3b75fc1a3b94b249fa",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "9fd42b262389ec3bf42be149437823e98263c308323e44cebf33a2fe28c4eeb4",
       "skillPath": "skills/react-view-transitions/SKILL.md",
       "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vision-analysis": {
+      "commit": "02853d885acb1abc157477ce00c4d98a8ed14a71",
+      "computedHash": "21455cd00ef8580d5a0a078182a7bf3117c9a4a9f5e880dd229e34774546db0d",
+      "skillPath": "skills/vision-analysis/SKILL.md",
+      "source": "minimax-ai/skills",
       "sourceType": "github"
     }
   },
