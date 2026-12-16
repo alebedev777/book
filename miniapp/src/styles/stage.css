@@ -233,7 +233,17 @@ h1 {
 }
 
 .stage.suggest-stage {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding-top: calc(8px + var(--chrome-top, 56px) * 0.5);
+}
+
+.stage.suggest-stage > .step-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .stage.waiting .step-pane {

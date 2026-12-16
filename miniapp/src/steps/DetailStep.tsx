@@ -1,4 +1,4 @@
-import { StoryVoice } from "../StoryVoice";
+import { ClientText } from "../ClientText";
 import type { Register } from "../wizard";
 
 export function DetailStep({
@@ -16,7 +16,14 @@ export function DetailStep({
 }) {
   return (
     <div className="detail">
-      <StoryVoice value={problem} onChange={onProblem} placeholder={hint} />
+      <ClientText
+        id="story-problem"
+        value={problem}
+        onChange={onProblem}
+        placeholder={hint}
+        maxLength={2000}
+        label="Ваш пример"
+      />
       <p className="field-label">Как рассказать историю?</p>
       <div className="register">
         <button type="button" className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
