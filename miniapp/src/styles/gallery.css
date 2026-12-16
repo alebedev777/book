@@ -304,24 +304,9 @@
   border-bottom-color: var(--accent);
 }
 
-.stage:has(.detail) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.stage:has(.detail) > .step-pane {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .detail {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
   padding-top: 8px;
 }
 
@@ -331,8 +316,6 @@
 }
 
 .detail .client-text.wide-compose {
-  flex: 1;
-  min-height: 0;
   margin-bottom: 18px;
 }
 

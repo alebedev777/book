@@ -9,7 +9,6 @@ export function WideComposeField({
   onChange,
   placeholder,
   maxLength,
-  rows = 5,
   autoFocus = false,
   withVoice = true,
   onSend,
@@ -22,7 +21,6 @@ export function WideComposeField({
   onChange: (next: string) => void;
   placeholder: string;
   maxLength: number;
-  rows?: number;
   autoFocus?: boolean;
   withVoice?: boolean;
   onSend?: () => void;
@@ -38,6 +36,13 @@ export function WideComposeField({
     fieldRef.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
+  useEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.style.height = "0px";
+    field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [value]);
+
   return (
     <div className={`wide-compose ${className}`.trim()}>
       <div className="story-head">
@@ -45,14 +50,13 @@ export function WideComposeField({
           {label}
         </label>
       </div>
-      <div className="wide-field-box">
+      <div className={speech.listening ? "tg-compose hearing" : "tg-compose"}>
         <textarea
           ref={fieldRef}
           id={id}
-          className={`wide-field ${speech.listening ? "hearing" : ""}`}
           value={value}
           maxLength={maxLength}
-          rows={rows}
+          rows={1}
           placeholder={placeholder}
           onChange={(event) => {
             if (speech.listening) speech.stop();
