@@ -103,19 +103,17 @@ def home_text(user: User) -> str:
 
 def invite_text(user: User) -> str:
     settings = get_settings()
-    bonus = settings.referral_bonus_books
-    title = "🎁 Подарите другу мини-книгу"
-    reward = ""
-    if settings.payments_enabled and bonus > 0:
-        title = "🎁 Другу — мини-книга, вам — бонус"
-        reward = f"После первой оплаты друга начислим вам {bonus} {book_word(bonus)}.\n\n"
-    return (
-        f"{title}\n\n"
+    explanation = (
         "Отправьте ссылку другу, который ещё не пользовался ботом. "
-        "Открыв бота по вашей ссылке, он получит в подарок мини-книгу, "
-        "где главный герой — его ребёнок.\n\n"
-        f"{reward}{link_for(user)}"
+        "При первом запуске по ссылке он получит в подарок "
+        "мини-книгу, где главный герой — его ребёнок."
     )
+    if settings.payments_enabled:
+        explanation += (
+            f"\n\nПосле первой оплаты друга начислим вам на баланс {settings.referral_bonus_books} "
+            f"{book_word(settings.referral_bonus_books)}."
+        )
+    return f"🎁 Подарите другу мини-книгу\n\n{explanation}\n\n{link_for(user)}"
 
 
 def book_word(count: int) -> str:
@@ -138,7 +136,7 @@ def ideas_card(enabled: bool, scheduled: date | None = None, interval: int | Non
             "Лисёнок взял на прогулку два мелка, "
             "но стеснялся позвать кого-нибудь рисовать.\n\n"
             "Спросите ребёнка: «Как лисёнку начать разговор?»\n\n"
-            "Будем бесплатно присылать в этот чат идею для книги и вопрос для разговора с ребёнком. "
+            "Будем бесплатно присылать сюда темы для книг и подсказывать, о чём поговорить с ребёнком. "
             "Отключить можно в любой момент."
         )
     label = "Изменить частоту" if enabled else "Получать идеи"

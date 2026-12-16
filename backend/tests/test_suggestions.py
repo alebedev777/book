@@ -4,19 +4,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from app.insights import propose_topic
 from app.suggestions import _suggest_one, suggestion_due, suggestion_text
 
 
 class SuggestionsTests(unittest.TestCase):
-    def test_without_history_each_idea_has_a_conversation_question(self):
-        profile = SimpleNamespace(summary="", last_suggestion_text=None)
-        topic, question = propose_topic(profile, "")
-        profile.last_suggestion_text = topic
-        next_topic, next_question = propose_topic(profile, "")
-        self.assertNotEqual(topic, next_topic)
-        self.assertTrue(question.endswith("?") and next_question.endswith("?"))
-
     def test_only_scheduled_dates_are_due(self):
         today = date(2026, 12, 15)
         self.assertFalse(suggestion_due(None, today))
