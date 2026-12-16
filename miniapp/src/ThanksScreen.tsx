@@ -35,7 +35,6 @@ function ThanksScreen() {
         Спасибо
       </h1>
       <p>Мы прочитаем ваше предложение.</p>
-      <p className="thanks-next">и обязательно к вам вернемся.</p>
     </div>
   );
 }

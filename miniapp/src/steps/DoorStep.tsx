@@ -24,7 +24,7 @@ export function DoorStep({
         </span>
         <span className="theme-text">
           <strong>Своя тема</strong>
-          <em>Напишите сами, о чём книга</em>
+          <em>Опишите ситуацию своими словами</em>
         </span>
       </button>
       {doors.map((item) => {

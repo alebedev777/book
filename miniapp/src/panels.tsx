@@ -49,7 +49,7 @@ export function BooksPanel({
 
   return (
     <div className="panel">
-      {books.length === 0 && <p className="quiet">Пока нет готовых книг.</p>}
+      {!error && books.length === 0 && <p className="quiet">Здесь появится ваша первая книга.</p>}
       <div className="book-list">
         {books.map((book) => (
           <button key={book.id} type="button" className="book-row" onClick={() => void deliver(book)} disabled={sending === book.id}>
@@ -93,10 +93,10 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
     <div className={invited.length === 0 ? "panel invite-panel empty" : "panel invite-panel"}>
       <div className="invite-hero">
         <strong>{data.count}</strong>
-        <span>позвали</span>
+        <span>по вашей ссылке</span>
       </div>
       <div className="invite-scroll">
-        {invited.length === 0 && <p className="quiet">Пока тут никого нет.</p>}
+        {invited.length === 0 && <p className="quiet">Здесь появятся друзья, которые запустят бота по вашей ссылке.</p>}
         <ul className="invite-list">
           {invited.map((person, index) => (
             <li key={`${person.first_name}-${person.username ?? index}`}>
@@ -117,7 +117,7 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
         {copied ? <CopiedIcon /> : null}
         {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
       </button>
-      {/* {link ? <p className="link-line">{link}</p> : <p className="quiet">Ссылка появится, когда у бота будет имя.</p>} */}
+      {!link && <p className="quiet">Ссылка пока недоступна. Попробуйте позже.</p>}
     </div>
   );
 }
@@ -168,7 +168,7 @@ export function ProfilePanel({
       </div>
       <div className="stat">
         <strong>{generated}</strong>
-        <span>книг сгенерировано</span>
+        <span>готовых книг</span>
       </div>
       {me?.payments_enabled ? (
         <div className="stat">
@@ -180,7 +180,7 @@ export function ProfilePanel({
         {opening ? "Открываем…" : "Поддержка"}
       </button>
       <button type="button" className="ghost" onClick={onSuggest}>
-        Написать предложение
+        Предложить улучшение
       </button>
       {supportError ? <p className="error">{supportError}</p> : null}
     </div>
@@ -222,7 +222,7 @@ export function SuggestPanel({
         onChange={setText}
         autoFocus
         label="Предложение или проблема"
-        placeholder="Расскажите подробно, что улучшить или что мешает"
+        placeholder="Что можно улучшить?"
         onSend={() => void submit()}
         sending={sending}
       />

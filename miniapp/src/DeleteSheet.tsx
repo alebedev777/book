@@ -20,8 +20,8 @@ export function DeleteSheet({
         aria-labelledby="delete-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="delete-title">Удалить {character.name}?</h2>
-        <p>Ребёнок исчезнет из списка. Уже собранные книги останутся.</p>
+        <h2 id="delete-title">Удалить профиль ребёнка?</h2>
+        <p>Профиль «{character.name}» исчезнет из списка. Готовые книги останутся.</p>
         <div className="dock">
           <button type="button" className="back" onClick={onKeep} disabled={loading}>
             Оставить

@@ -101,7 +101,6 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           portraitUrl={props.portraitUrl}
           childName={props.childName}
           childAge={props.childAge}
-          door={props.door}
           whoTitle={props.whoTitle}
           sceneTitle={props.sceneTitle}
           styleTitle={props.styleTitle}

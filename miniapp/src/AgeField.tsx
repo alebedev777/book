@@ -58,8 +58,8 @@ export function HeroChildForm({
       />
       <div className="hero-form__age">
         <label className="hero-form__age-label" htmlFor={ageId}>
-          Сколько лет
-          <span>можно пропустить</span>
+          Возраст
+          <span>необязательно</span>
         </label>
         <input
           id={ageId}

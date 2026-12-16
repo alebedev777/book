@@ -15,11 +15,7 @@ export function StoryVoice({
     <WideComposeField
       className="story-voice"
       id="story-problem"
-      label={
-        <>
-          История <span>опишите один конкретный случай</span>
-        </>
-      }
+      label="Ваш пример"
       value={value}
       onChange={onChange}
       placeholder={placeholder}

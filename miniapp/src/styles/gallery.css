@@ -130,7 +130,6 @@
   color: rgba(255, 250, 243, 0.9);
 }
 
-.mood,
 .cover-copy span {
   display: inline-flex;
   padding: 3px 8px;
@@ -139,11 +138,6 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-}
-
-.mood {
-  background: #f6e6d6;
-  color: #8a4b2b;
 }
 
 .cover-copy span {

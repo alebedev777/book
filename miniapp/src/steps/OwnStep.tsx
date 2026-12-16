@@ -55,7 +55,7 @@ export function OwnStep({ talk, initData }: { talk: Talk; initData: string }) {
           value={talk.draft}
           maxLength={2000}
           rows={1}
-          placeholder="Сообщение"
+          placeholder="Ваше сообщение"
           aria-label="Сообщение"
           onChange={(event) => {
             if (speech.listening) speech.stop();

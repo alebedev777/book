@@ -1,5 +1,5 @@
 import type { Door } from "../api";
-import { SCENES, weightMark, type Scene } from "../wizard";
+import { SCENES, type Scene } from "../wizard";
 
 export function ClassStep({
   door,
@@ -33,7 +33,6 @@ export function ClassStep({
     <div className="classes">
       {door.classes.map((item) => {
         const selected = classId === item.id;
-        const mark = weightMark(item.weight);
         return (
           <div className="class-slot" key={item.id}>
             <button
@@ -45,16 +44,14 @@ export function ClassStep({
                 <strong>{item.title_ru}</strong>
                 <em>{item.line}</em>
               </span>
-              {mark && <i className="mark">{mark}</i>}
             </button>
-            {selected && (
+            {selected && (item.who.length > 0 || item.ask_scene) && (
               <div className="class-note">
                 <div className="class-note-body">
                   <div className="class-note-card">
-                    <p>{item.promise}</p>
                     {item.who.length > 0 && (
                       <>
-                        <p className="field-label">О ком</p>
+                        <p className="field-label">О ком расскажем?</p>
                         <div className="choice-row">
                           {item.who.map((option) => (
                             <button
@@ -80,7 +77,7 @@ export function ClassStep({
                     )}
                     {item.ask_scene && (
                       <>
-                        <p className="field-label">Как показать</p>
+                        <p className="field-label">Как показать ситуацию?</p>
                         <div className="choice-row">
                           {SCENES.map((option) => (
                             <button
@@ -102,7 +99,6 @@ export function ClassStep({
                             onChange={(event) => onSceneCustom(event.target.value)}
                           />
                         </label>
-                        <p className="quiet">Слово факта останется и в своём варианте.</p>
                       </>
                     )}
                   </div>

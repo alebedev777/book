@@ -13,7 +13,7 @@ import { orderForm } from "./orderForm";
 import type { useOwnTalk } from "./ownTalk";
 import { useHeroDraft } from "./useHeroDraft";
 import { useStoryDraft } from "./useStoryDraft";
-import { compressImage, explain, TELEGRAM_HINT, type Step } from "./wizard";
+import { withCharacter, compressImage, explain, TELEGRAM_HINT, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
 
 type Hero = ReturnType<typeof useHeroDraft>;
@@ -25,7 +25,7 @@ export function wizardActions(input: {
   story: Story;
   talk: Talk;
   initData: string;
-  telegramUser: { id: number; first_name?: string; last_name?: string | null; username?: string | null; photo_url?: string | null } | null;
+  me: Me | null;
   setError: Dispatch<SetStateAction<string | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setMe: Dispatch<SetStateAction<Me | null>>;
@@ -44,7 +44,7 @@ export function wizardActions(input: {
   referralsReady: boolean;
 }) {
   const {
-    hero, story, talk: ownTalk, initData, telegramUser, setError, setLoading, setMe, setStep, setOrder,
+    hero, story, talk: ownTalk, initData, me, setError, setLoading, setMe, setStep, setOrder,
     step, flow, hasSaved, own, canAdvance, facts, panel, setPanel, setPanelWait, booksReady, referralsReady,
   } = input;
 
@@ -227,28 +227,9 @@ export function wizardActions(input: {
       if (hero.childAge) form.append("child_age", hero.childAge);
       form.append("consent", "true");
       form.append("photo", await compressImage(hero.photo), "photo.jpg");
+      const profile = me ?? await fetchMe(initData);
       const created = await createCharacter(form);
-      setMe((current) => {
-        const characters = [...(current?.characters ?? []).filter((item) => item.id !== created.id), created];
-        return {
-          user: current?.user ?? {
-            telegram_user_id: telegramUser?.id ?? 0,
-            first_name: telegramUser?.first_name ?? "",
-            last_name: telegramUser?.last_name,
-            username: telegramUser?.username,
-            photo_url: telegramUser?.photo_url,
-          },
-          characters,
-          books_balance: current?.books_balance ?? 0,
-          books_purchased: current?.books_purchased ?? 0,
-          amount_paid_minor: current?.amount_paid_minor ?? 0,
-          referral_code: current?.referral_code ?? "",
-          referral_link: current?.referral_link,
-          payments_enabled: current?.payments_enabled ?? false,
-          locale: current?.locale,
-          support_username: current?.support_username,
-        };
-      });
+      setMe((current) => withCharacter(current ?? profile, created));
       chooseDraft(created);
       hero.setConsent(false);
       setStep("door");

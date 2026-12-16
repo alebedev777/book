@@ -1,7 +1,7 @@
 import type { Order, OrderStatus } from "./api";
 
 export const PHASES = [
-  { id: "text", label: "Пишем сказку" },
+  { id: "text", label: "Пишем историю" },
   { id: "images", label: "Рисуем иллюстрации" },
   { id: "pdf", label: "Собираем книгу" },
 ] as const;
@@ -17,20 +17,8 @@ export function phaseState(status: Order["status"], id: (typeof PHASES)[number][
   };
   const index = id === "text" ? 0 : id === "images" ? 1 : 2;
   const current = rank[status];
-  if (current < 0) return "todo";
+  if (status === "pending" || current < 0) return "todo";
   if (current > index) return "done";
   if (current === index) return "now";
   return "todo";
-}
-
-export function statusLabel(status: Order["status"]): string {
-  const map: Record<OrderStatus, string> = {
-    pending: "В очереди",
-    generating_text: "Пишем сказку",
-    generating_images: "Рисуем иллюстрации",
-    building_pdf: "Собираем PDF",
-    done: "Готово",
-    failed: "Ошибка",
-  };
-  return map[status];
 }

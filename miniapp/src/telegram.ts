@@ -68,11 +68,6 @@ function applyChromeTop(): void {
   document.documentElement.style.setProperty("--chrome-top", top > 0 ? `${top}px` : "56px");
 }
 
-function typingNow(): boolean {
-  const active = document.activeElement;
-  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
-}
-
 function isFieldFocus(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement) return true;
   if (!(target instanceof HTMLInputElement)) return false;
@@ -115,7 +110,7 @@ function pinPage(): void {
 }
 
 function applyLayout(): void {
-  const open = typingNow() || keyboardOpen();
+  const open = keyboardOpen();
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
   const root = document.documentElement;

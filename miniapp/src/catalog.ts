@@ -9,32 +9,13 @@ export const FALLBACK_STYLES: Style[] = [
   { id: "storybook_ink", title_ru: "Книжная гравюра" },
 ];
 
-export const STYLE_FACE: Record<string, { mood: string; line: string }> = {
-  disney: {
-    mood: "Мультфильм",
-    line: "Тёплый объёмный мир, как в большом кино",
-  },
-  anime: {
-    mood: "Аниме",
-    line: "Живописное лето, мягкий свет и природа",
-  },
-  watercolor: {
-    mood: "Акварель",
-    line: "Воздушные краски и нежные размытые края",
-  },
-  flat_graphic: {
-    mood: "Графика",
-    line: "Ясные формы и спокойный плакат",
-  },
-  storybook_ink: {
-    mood: "Гравюра",
-    line: "Старинный штрих, лес и тайна",
-  },
+export const STYLE_LINES: Record<string, string> = {
+  disney: "Объёмные персонажи и тёплые цвета",
+  anime: "Мягкий свет и выразительные лица",
+  watercolor: "Прозрачные краски и плавные переходы",
+  flat_graphic: "Чёткие силуэты и яркие цвета",
+  storybook_ink: "Тонкие штрихи и множество деталей",
 };
-
-export function styleFace(id: string): { mood: string; line: string } {
-  return STYLE_FACE[id] ?? { mood: "Стиль", line: "Иллюстрации в этом характере" };
-}
 
 export const LOCAL_DOORS = doors as Door[];
 

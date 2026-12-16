@@ -84,7 +84,7 @@ export function HeroStep({
             />
           </label>
         </div>
-        <p className="quiet">Новое фото заменит портреты. Они появятся в следующей книге.</p>
+        <p className="quiet">Для следующих книг мы нарисуем героя по новому фото.</p>
       </div>
     );
   }
@@ -131,7 +131,7 @@ export function HeroStep({
         );
       })}
       <button type="button" className="ghost" onClick={onStartCreate}>
-        Другой ребёнок
+        Добавить ребёнка
       </button>
     </div>
   );

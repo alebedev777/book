@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Style } from "./api";
-import { styleFace } from "./catalog";
+import { STYLE_LINES } from "./catalog";
 import { stylePreview } from "./previews";
 
 type Props = {
@@ -77,7 +77,6 @@ export function StyleGallery({ styles, styleId, onSelect }: Props) {
   }, [onSelect, styleId]);
 
   const current = styles.find((style) => style.id === styleId) ?? styles[0];
-  const face = current ? styleFace(current.id) : null;
 
   return (
     <div className="gallery">
@@ -102,11 +101,10 @@ export function StyleGallery({ styles, styleId, onSelect }: Props) {
           );
         })}
       </div>
-      {current && face && (
+      {current && (
         <div className="style-caption" key={current.id}>
-          <span className="mood">{face.mood}</span>
           <h2>{current.title_ru}</h2>
-          <p>{face.line}</p>
+          {STYLE_LINES[current.id] && <p>{STYLE_LINES[current.id]}</p>}
         </div>
       )}
 

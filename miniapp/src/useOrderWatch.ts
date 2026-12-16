@@ -33,7 +33,7 @@ export function useOrderWatch(
   }, [initData, looksPending, setMe]);
 
   useEffect(() => {
-    if (order?.status !== "done" || !initData) return;
+    if (!initData || (order?.status !== "done" && order?.status !== "failed")) return;
     fetchMe(initData)
       .then(setMe)
       .catch(() => undefined);

@@ -25,7 +25,7 @@ export function PhotoStep({
             {photoUrl ? "Заменить фото" : "Добавить фото"}
             <input type="file" accept="image/*" onChange={(event) => onPhoto(event.target.files?.[0] ?? null)} />
           </label>
-          <p>Лицо крупно, при дневном свете, без фильтров</p>
+          <p>Выберите снимок, где хорошо видно лицо</p>
         </div>
       </div>
       <ConsentCheckbox checked={consent} onChange={onConsent} />

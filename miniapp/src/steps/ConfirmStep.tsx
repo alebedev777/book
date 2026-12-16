@@ -1,4 +1,4 @@
-import type { Door, Me } from "../api";
+import type { Me } from "../api";
 import { BookCover } from "../BookCover";
 
 export function ConfirmStep({
@@ -7,7 +7,6 @@ export function ConfirmStep({
   portraitUrl,
   childName,
   childAge,
-  door,
   whoTitle,
   sceneTitle,
   styleTitle,
@@ -24,7 +23,6 @@ export function ConfirmStep({
   portraitUrl: string | null;
   childName: string;
   childAge: string;
-  door: Door | null;
   whoTitle?: string;
   sceneTitle?: string;
   styleTitle?: string;
@@ -36,71 +34,35 @@ export function ConfirmStep({
   paymentsEnabled: boolean;
   offlineCatalog: boolean;
 }) {
+  const age = Number(childAge);
+  const years = age === 1 ? "год" : age >= 2 && age <= 4 ? "года" : "лет";
   return (
     <div className="confirm">
-      <BookCover image={preview} title={classTitle} photo={portraitUrl} />
       <ul className="facts">
-        {me?.gift_available && (
-          <li><span>Заказ</span><strong>Подарочная мини-книга</strong></li>
-        )}
         <li>
-          <span>Имя</span>
-          <strong>
-            {childName.trim()}
-            {childAge ? `, ${childAge}` : ""}
-          </strong>
+          <span>Герой</span>
+          <strong>{childName.trim()}{childAge ? `, ${age} ${years}` : ""}</strong>
         </li>
-        <li>
-          <span>{ownTheme ? "Тема" : "Дверь"}</span>
-          <strong>{ownTheme ? "Своя тема" : door?.title_ru}</strong>
+        {!ownTheme && <li><span>Тема</span><strong>{classTitle}</strong></li>}
+        <li className="story">
+          <span>{ownTheme ? "Ваша тема" : "Ваш пример"}</span>
+          <strong>{problem.trim()}</strong>
         </li>
-        {!ownTheme && (
-          <li>
-            <span>Ситуация</span>
-            <strong>{classTitle}</strong>
-          </li>
-        )}
-        {whoTitle && (
-          <li>
-            <span>О ком</span>
-            <strong>{whoTitle}</strong>
-          </li>
-        )}
-        {sceneTitle && (
-          <li>
-            <span>Сцена</span>
-            <strong>{sceneTitle}</strong>
-          </li>
-        )}
-        <li>
-          <span>Стиль</span>
-          <strong>{styleTitle}</strong>
-        </li>
-        {!ownTheme && (
-          <li>
-            <span>Мир</span>
-            <strong>{registerLabel}</strong>
-          </li>
-        )}
-        {paymentsEnabled && (
-          <li>
-            <span>Баланс</span>
-            <strong>{me ? `${me.books_balance} кн.` : "—"}</strong>
-          </li>
-        )}
-        {problem.trim() && (
-          <li className="story">
-            <span>{ownTheme ? "Текст" : "История"}</span>
-            <strong>{problem.trim()}</strong>
-          </li>
-        )}
+        {whoTitle && <li><span>О ком</span><strong>{whoTitle}</strong></li>}
+        {sceneTitle && <li><span>Как покажем</span><strong>{sceneTitle}</strong></li>}
+        {!ownTheme && <li><span>История</span><strong>{registerLabel}</strong></li>}
+        <li><span>Иллюстрации</span><strong>{styleTitle}</strong></li>
+        {me?.gift_available && <li><span>В подарок</span><strong>Мини-книга</strong></li>}
       </ul>
-      {paymentsEnabled && !creditsLeft && (
-        <p className="note">На балансе нет книг. Оплатите пакет в боте — и можно собрать эту историю.</p>
-      )}
       {offlineCatalog && (
-        <p className="note">Каталог открыт локально. Чтобы отправить заказ, нужен запущенный сервер.</p>
+        <p className="note">Нет связи. Проверьте интернет и откройте приложение снова.</p>
       )}
+      {paymentsEnabled && !me?.gift_available && (
+        <p className="note">
+          {creditsLeft ? "Спишем одну книгу с баланса." : "Откройте «Баланс» в боте и выберите пакет книг."}
+        </p>
+      )}
+      <BookCover image={preview} title={ownTheme ? childName.trim() : classTitle} photo={portraitUrl} />
     </div>
   );
 }

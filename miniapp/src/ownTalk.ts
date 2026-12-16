@@ -1,10 +1,11 @@
+import { explain } from "./wizard";
 import { startTransition, useRef, useState } from "react";
 import { replyTheme, type ThemeChatMessage } from "./api";
 
 export type ChatLine = { role: "user" | "assistant"; text: string };
 
 export const GREETING =
-  "Расскажите, что случилось. Я задам два-три коротких вопроса по вашей теме, чтобы собрать основу книги. «Дальше» заберёт в книгу всё, что вы написали.";
+  "Опишите ситуацию. Отправьте текст, и я задам пару вопросов. Можно сразу нажать «Дальше» — текст сохранится.";
 const MIN_MESSAGE = 2;
 
 export function useOwnTalk() {
@@ -49,11 +50,11 @@ export function useOwnTalk() {
       .map((line) => ({ role: line.role, content: line.text.trim() }));
     try {
       const reply = await replyTheme(initData, payload);
-      setLines([...next, { role: "assistant", text: reply || "Можно нажать «Дальше» — в книгу пойдёт ваш текст." }]);
+      setLines([...next, { role: "assistant", text: reply || "Можно переходить к иллюстрациям." }]);
     } catch (reason) {
       setLines(lines);
       setDraft(text);
-      setError(reason instanceof Error ? reason.message : "Не получилось ответить.");
+      setError(explain(reason));
     } finally {
       sending.current = false;
       setBusy(false);

@@ -17,7 +17,7 @@ export function DetailStep({
   return (
     <div className="detail">
       <StoryVoice value={problem} onChange={onProblem} placeholder={hint} />
-      <p className="field-label">Как устроен мир</p>
+      <p className="field-label">Как рассказать историю?</p>
       <div className="register">
         <button type="button" className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
           Как в жизни

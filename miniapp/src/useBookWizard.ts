@@ -106,7 +106,7 @@ export function useBookWizard() {
     story,
     talk: ownTalk,
     initData,
-    telegramUser,
+    me,
     setError,
     setLoading,
     setMe,
@@ -139,7 +139,7 @@ export function useBookWizard() {
     panel,
     step,
     picking,
-    orderDone: order?.status === "done",
+    orderStatus: order?.status,
     factStands: Boolean(facts.storyClass?.fact_stands),
   });
   const stepNumber = !panel && step !== "wait" && flow.indexOf(step) >= 0 ? flow.indexOf(step) + 1 : null;

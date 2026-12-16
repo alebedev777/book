@@ -1,6 +1,6 @@
 import type { Order } from "../api";
 import { BookCover } from "../BookCover";
-import { PHASES, phaseState, statusLabel } from "../progress";
+import { PHASES, phaseState } from "../progress";
 
 export function WaitStep({
   order,
@@ -15,28 +15,35 @@ export function WaitStep({
   portraitUrl: string | null;
   onAnother: () => void;
 }) {
+  if (order.status === "failed") {
+    return <button type="button" className="ghost" onClick={onAnother}>Начать заново</button>;
+  }
   return (
     <div className="wait">
       <BookCover
         image={preview}
         title={classTitle}
         photo={portraitUrl}
-        working={order.status !== "done" && order.status !== "failed"}
+        working={order.status !== "done"}
       />
-      <div className="progress" aria-hidden="true">
-        <span style={{ width: `${order.progress_percent}%` }} />
-      </div>
-      <p className="wait-status">
-        {order.progress_percent}% · {statusLabel(order.status)}
-      </p>
-      <ol className="phases">
-        {PHASES.map((phase) => (
-          <li key={phase.id} data-state={phaseState(order.status, phase.id)}>
-            <i />
-            {phase.label}
-          </li>
-        ))}
-      </ol>
+      {order.status !== "done" && (
+        <>
+          <div className="progress" aria-hidden="true">
+            <span style={{ width: `${order.progress_percent}%` }} />
+          </div>
+          <p className="wait-status">
+            {order.status === "pending" ? "В очереди" : `${order.progress_percent}%`}
+          </p>
+          <ol className="phases">
+            {PHASES.map((phase) => (
+              <li key={phase.id} data-state={phaseState(order.status, phase.id)}>
+                <i />
+                {phase.label}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
       {order.status === "done" && (
         <div className="preview">
           {order.preview_urls?.map((url) => (
@@ -48,11 +55,10 @@ export function WaitStep({
             </a>
           )}
           <button type="button" className="ghost" onClick={onAnother}>
-            Новая сказка
+            Создать ещё одну книгу
           </button>
         </div>
       )}
-      {order.status === "failed" && <p className="error">{order.error_message}</p>}
     </div>
   );
 }

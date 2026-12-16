@@ -29,7 +29,7 @@ export function WizardHeader({
         </div>
       </div>
       <h1>{title}</h1>
-      <p className="lede">{lede}</p>
+      {lede && <p className="lede">{lede}</p>}
     </header>
   );
 }

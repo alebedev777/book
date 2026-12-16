@@ -77,6 +77,8 @@
 }
 
 .facts strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: right;
   font-weight: 700;
 }
@@ -87,6 +89,7 @@
 }
 
 .facts li.story strong {
+  white-space: pre-line;
   text-align: left;
   font-weight: 600;
 }

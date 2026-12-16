@@ -1,4 +1,9 @@
-import type { Character } from "./api";
+import type { Character, Me } from "./api";
+
+export function withCharacter(profile: Me, created: Character): Me {
+  const others = profile.characters.filter((item) => item.id !== created.id);
+  return { ...profile, characters: [...others, created] };
+}
 
 export type Step = "hero" | "photo" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
 
@@ -7,7 +12,7 @@ export type Register = "life" | "wonder";
 export type Scene = "literal" | "image";
 
 export const TELEGRAM_HINT =
-  "Откройте приложение из Telegram или задайте VITE_DEV_INIT_DATA для разработки.";
+  "Откройте приложение заново из чата с ботом в Telegram.";
 
 export function bookFlow(needsPhoto: boolean, ownTheme: boolean): Step[] {
   const afterDoor: Step[] = ownTheme ? ["own", "style", "confirm"] : ["class", "detail", "style", "confirm"];
@@ -21,48 +26,35 @@ export const SCENES: { id: Scene; title: string }[] = [
 ];
 
 export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: string }> = {
-  hero: {
-    title: "Кто герой?",
-    lede: "Имя прозвучит в сказке.",
-  },
-  photo: {
-    title: "Фото ребёнка",
-    lede: "Так герой будет похож.",
-  },
-  door: {
-    title: "О чём поговорим?",
-    lede: "Выберите, что сейчас важно дома. Книга возьмёт одну историю.",
-  },
-  class: {
-    title: "Что именно?",
-    lede: "Одна ситуация. Сверху неё книга не добавит другую беду.",
-  },
-  detail: {
-    title: "Как расскажем?",
-    lede: "Опишите один конкретный случай. Книга пойдёт от ваших слов.",
-  },
-  own: {
-    title: "Своя тема",
-    lede: "Расскажите случай своими словами. Вопросы помогут собрать основу книги.",
-  },
-  style: {
-    title: "В каком мире?",
-    lede: "Листайте. В центре каждого мира стоит ребёнок — в книге на его месте будет ваш.",
-  },
-  confirm: {
-    title: "Вот книга",
-    lede: "Проверьте, о чём она. Если что-то не то — вернитесь на шаг назад.",
-  },
+  hero: { title: "Как зовут ребёнка?", lede: "Так мы будем называть героя книги." },
+  photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },
+  door: { title: "О чём будет книга?", lede: "Выберите тему или предложите свою." },
+  class: { title: "Что знакомо ребёнку?", lede: "Выберите одну ситуацию." },
+  detail: { title: "Что произошло?", lede: "Расскажите о случае из жизни ребёнка." },
+  own: { title: "Своя тема", lede: "" },
+  style: { title: "Стиль иллюстраций", lede: "Выберите рисунок, который понравится ребёнку." },
+  confirm: { title: "Проверьте детали", lede: "" },
 };
 
 export function explain(error: unknown): string {
-  if (error instanceof Error) {
-    if (error.message === "Failed to fetch" || error.message.includes("NetworkError")) {
-      return "Не получилось связаться с сервером. Запустите API и попробуйте ещё раз.";
-    }
-    return error.message;
+  const message = error instanceof Error ? error.message : "";
+  if (/failed to fetch|networkerror|load failed|timeout/i.test(message)) {
+    return "Не удалось подключиться. Проверьте интернет и попробуйте снова.";
   }
-  return "Ошибка заказа";
+  if (/init data|unauthorized/i.test(message)) return TELEGRAM_HINT;
+  const messages: Record<string, string> = {
+    books: "Не удалось загрузить книги. Откройте раздел ещё раз.",
+    send_failed: "Не удалось отправить PDF. Попробуйте ещё раз.",
+    invalid_image_type: "Выберите фото в формате JPG или PNG.",
+    file_too_large: "Фото слишком большое. Выберите файл поменьше.",
+    consent_required: "Подтвердите согласие на обработку фото.",
+    theme_dialog_failed: "Не удалось получить ответ. Отправьте сообщение ещё раз.",
+    feedback_failed: "Не удалось отправить сообщение. Попробуйте ещё раз.",
+    blob: "Не удалось открыть фото. Выберите другой снимок.",
+  };
+  if (Object.hasOwn(messages, message)) return messages[message];
+  if (/^[А-ЯЁ][^<>\n]{1,180}$/u.test(message)) return message;
+  return "Что-то пошло не так. Попробуйте ещё раз.";
 }
 
 /** Самый новый готовый портрет. API отдаёт looks от нового к старому, updated_at это подтверждает. */
@@ -81,12 +73,6 @@ export function coverPortraitUrl(
   if (creating && photoUrl) return photoUrl;
   if (!character) return photoUrl;
   return latestReadyLook(character)?.image_url ?? photoUrl ?? character.photo_url ?? null;
-}
-
-export function weightMark(weight: "ordinary" | "careful" | "adult"): string | null {
-  if (weight === "careful") return "Бережно";
-  if (weight === "adult") return "Прямо и тихо";
-  return null;
 }
 
 export async function compressImage(file: File, maxSide = 1280): Promise<Blob> {
