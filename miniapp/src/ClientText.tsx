@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { WideComposeField } from "./WideComposeField";
 
 export function ClientText({
@@ -19,7 +20,7 @@ export function ClientText({
   maxLength?: number;
   autoFocus?: boolean;
   withVoice?: boolean;
-  label?: string;
+  label?: ReactNode;
   onSend?: () => void;
   sending?: boolean;
 }) {

@@ -109,8 +109,12 @@ function pinPage(): void {
   document.body.scrollTop = 0;
 }
 
+function fieldFocused(): boolean {
+  return isFieldFocus(document.activeElement);
+}
+
 function applyLayout(): void {
-  const open = keyboardOpen();
+  const open = fieldFocused() || keyboardOpen();
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
   const root = document.documentElement;

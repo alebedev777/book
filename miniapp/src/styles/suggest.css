@@ -28,6 +28,13 @@
   min-height: 0;
 }
 
+.own-theme .client-text.wide-compose,
+.own-theme .wide-field-box,
+.own-theme .wide-compose textarea.wide-field {
+  flex: none;
+  height: auto;
+}
+
 .own-log {
   display: flex;
   flex: 1;
@@ -112,6 +119,12 @@
   right: 10px;
   bottom: 10px;
   z-index: 1;
+}
+
+.wide-compose {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .client-text.wide-compose {
