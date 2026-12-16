@@ -56,9 +56,8 @@ MENU = "🏠 Меню"
 def navigation_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text=CREATE), KeyboardButton(text=BOOKS)],
-            [KeyboardButton(text=BALANCE), KeyboardButton(text=INVITE)],
-            [KeyboardButton(text=IDEAS)],
+            [KeyboardButton(text=BOOKS), KeyboardButton(text=BALANCE)],
+            [KeyboardButton(text=INVITE), KeyboardButton(text=IDEAS)],
         ],
         resize_keyboard=True,
         is_persistent=True,
@@ -139,10 +138,15 @@ def ideas_intervals() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def create_markup() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Открыть редактор книги", web_app=WebAppInfo(url=get_settings().mini_app_url))
-    ]])
+def create_button(user: User) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text="Создать первую книгу" if user.gift_available else "Создать книгу",
+        web_app=WebAppInfo(url=get_settings().mini_app_url),
+    )
+
+
+def create_markup(user: User) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[create_button(user)]])
 
 
 def tg_user(user) -> dict:
@@ -252,17 +256,23 @@ async def on_start(message: Message) -> None:
         return
     user = await remember_user(message.from_user, start_code(message))
     greeting = (
-        "🎁 Для вас подарок — персональная мини-книга, где ваш ребёнок станет главным героем. "
-        "Выберите «Создать книгу», чтобы начать."
+        "✨ «Смотри, это же я!»\n\n"
+        "Представьте, как ребёнок открывает книгу и узнаёт себя на первой странице. "
+        "А дальше его ждёт приключение, которое вы придумаете вместе."
         if user.gift_available else
-        "Привет! Здесь рождаются истории, в которых ваш ребёнок — главный герой. "
-        "Выберите нужный раздел на клавиатуре."
+        "📖 Рады снова вас видеть! О чём сегодня почитаем вместе?"
     )
     await message.answer(
         greeting,
         reply_markup=navigation_keyboard(),
     )
-    await show_menu(message, user, home_text(user))
+    invitation = (
+        "🎁 Первая мини-книга — в подарок. Добавьте имя и фото ребёнка, выберите тему, "
+        "а мы пришлём сюда книгу с иллюстрациями в PDF."
+        if user.gift_available else
+        "Можно придумать приключение перед сном или рассказать о том, что сейчас волнует ребёнка."
+    )
+    await message.answer(invitation, reply_markup=create_markup(user))
 
 
 async def on_balance(message: Message) -> None:
@@ -300,7 +310,7 @@ async def on_navigation(message: Message) -> None:
         user = await remember_user(message.from_user)
         if message.text == CREATE:
             title = "Создать подарочную мини-книгу" if user.gift_available else "Создать полную книгу"
-            await show_menu(message, user, title, create_markup())
+            await show_menu(message, user, title, create_markup(user))
         elif message.text == BOOKS:
             await show_books(message, user, 0)
         elif message.text == IDEAS:
@@ -356,7 +366,7 @@ async def show_books(message: Message, user: User, page: int) -> None:
     async with SessionLocal() as session:
         books = await list_done_books(session, user.telegram_user_id)
     if not books:
-        await show_menu(message, user, "Готовых книг пока нет. Чтобы начать, нажмите «Создать книгу».")
+        await show_menu(message, user, "Здесь появятся ваши готовые книги.", create_markup(user))
         return
     size = 5
     page = max(0, min(page, (len(books) - 1) // size))
@@ -369,6 +379,7 @@ async def show_books(message: Message, user: User, page: int) -> None:
         nav.append(InlineKeyboardButton(text="Дальше ›", callback_data=f"books:{page + 1}"))
     if nav:
         rows.append(nav)
+    rows.append([create_button(user)])
     await show_menu(message, user, f"Мои книги · {page + 1}/{(len(books) + size - 1) // size}\nВыберите книгу, чтобы получить PDF.",
                     InlineKeyboardMarkup(inline_keyboard=rows))
 
