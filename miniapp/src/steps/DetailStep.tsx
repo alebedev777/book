@@ -7,12 +7,14 @@ export function DetailStep({
   register,
   onProblem,
   onRegister,
+  onSend,
 }: {
   problem: string;
   hint: string;
   register: Register;
   onProblem: (next: string) => void;
   onRegister: (next: Register) => void;
+  onSend: () => void;
 }) {
   return (
     <div className="detail">
@@ -23,6 +25,7 @@ export function DetailStep({
         placeholder={hint}
         maxLength={2000}
         label="Ваш пример"
+        onSend={onSend}
       />
       <p className="field-label">Как рассказать историю?</p>
       <div className="register">

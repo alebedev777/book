@@ -60,6 +60,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           register={props.register}
           onProblem={props.onProblem}
           onRegister={props.onRegister}
+          onSend={props.goNext}
         />
       )}
       {props.panel === null && props.step === "hero" && (
