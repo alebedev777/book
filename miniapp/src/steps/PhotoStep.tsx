@@ -1,3 +1,4 @@
+import { PhotoPicker } from "../PhotoPicker";
 import { ConsentCheckbox } from "../legal/consent";
 
 export function PhotoStep({
@@ -13,19 +14,14 @@ export function PhotoStep({
 }) {
   return (
     <div className="photo-step">
-      <div className="photo-stage">
-        <div className="art-fallback" />
-        {photoUrl && (
-          <div className="photo-hero">
-            <img src={photoUrl} alt="Фото ребёнка" />
-          </div>
-        )}
-        <div className="photo-bar">
-          <label className="photo-btn">
-            {photoUrl ? "Заменить фото" : "Добавить фото"}
-            <input type="file" accept="image/*" onChange={(event) => onPhoto(event.target.files?.[0] ?? null)} />
-          </label>
-          <p>Выберите снимок, где хорошо видно лицо</p>
+      <div className="hero-photo-card">
+        <PhotoPicker photoUrl={photoUrl} alt="Фото ребёнка" onPhoto={(file) => {
+          onPhoto(file);
+          onConsent(false);
+        }} />
+        <div className="person-photo-note">
+          <strong>Главный герой — ваш ребёнок</strong>
+          <p>Выберите фото, где хорошо видно лицо. По нему мы создадим образ для сказки.</p>
         </div>
       </div>
       <ConsentCheckbox checked={consent} onChange={onConsent} />

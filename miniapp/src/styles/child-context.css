@@ -29,14 +29,14 @@
 .person-identity label { display: grid; gap: 8px; min-width: 0; }
 .child-context select { color: var(--ink); min-height: 48px; }
 .person-photo { display: flex; align-items: center; gap: 16px; }
-.person-photo-control { position: relative; flex: none; }
-.person-photo-pick { width: 88px; height: 88px; border: 1px dashed var(--accent); background: var(--accent-soft); border-radius: 20px; color: var(--accent); display: grid; place-content: center; justify-items: center; gap: 5px; cursor: pointer; overflow: hidden; position: relative; padding: 0; }
-.person-photo-pick svg { width: 27px; height: 27px; }
-.person-photo-pick span { font-size: .75rem; }
-.person-photo-pick img { width: 100%; height: 100%; object-fit: cover; }
-.person-photo-pick.has-photo { display: block; border-style: solid; }
-.person-photo-pick.has-photo span { position: absolute; inset: auto 0 0; background: rgba(42, 34, 27, .65); color: white; padding: 5px; }
-.person-photo-remove { position: absolute; top: -8px; right: -8px; width: 32px; height: 32px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.photo-picker { position: relative; flex: none; }
+.photo-picker-tile { width: 88px; height: 88px; border: 1px dashed var(--accent); background: var(--accent-soft); border-radius: 20px; color: var(--accent); display: grid; place-content: center; justify-items: center; gap: 5px; cursor: pointer; overflow: hidden; position: relative; padding: 0; }
+.photo-picker-tile svg { width: 27px; height: 27px; }
+.photo-picker-tile span { font-size: .75rem; }
+.photo-picker-tile img { width: 100%; height: 100%; object-fit: cover; }
+.photo-picker-tile.has-photo { display: block; border-style: solid; }
+.photo-picker-tile.has-photo span { position: absolute; inset: auto 0 0; background: rgba(42, 34, 27, .65); color: white; padding: 5px; }
+.photo-picker-remove { position: absolute; top: -8px; right: -8px; width: 32px; height: 32px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
 .person-photo-note { min-width: 0; }
 .person-photo-note strong { font-size: .9rem; font-weight: 600; }
 .person-photo-note p { color: var(--muted); font-size: .78rem; margin-top: 5px; }
@@ -46,3 +46,11 @@
 .context-empty { text-align: center; padding: 20px 12px; color: var(--muted); }
 .context-empty > span { display: block; font-size: 3rem; color: var(--accent); margin-bottom: 12px; }
 .context-empty p { font-size: .9rem; }
+
+.hero-photo-card { display: flex; align-items: center; gap: 20px; padding: 22px 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+.hero-photo-card .photo-picker-tile { width: 120px; height: 140px; border-radius: 22px; }
+.hero-photo-card .photo-picker-tile svg { width: 34px; height: 34px; }
+.hero-photo-card .person-photo-note p { font-size: .85rem; line-height: 1.5; }
+@media (max-width: 360px) {
+  .hero-photo-card { flex-direction: column; text-align: center; }
+}

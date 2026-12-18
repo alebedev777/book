@@ -85,7 +85,7 @@ export function WizardDock({
           : "Нужна оплата"
       : loading
         ? "Сохраняем…"
-        : step === "near_people" ? "Продолжить" : "Дальше";
+        : "Дальше";
 
   const showPrimary = !panel && (editing || showStepActions);
   const showBackButton = !panel && (editing || showBack);

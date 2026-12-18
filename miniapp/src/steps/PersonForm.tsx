@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { NearPerson } from "../apiTypes";
 import type { PersonInput } from "../childContext";
 import { useObjectUrl } from "../useObjectUrl";
+import { PhotoPicker } from "../PhotoPicker";
 import { WideComposeField } from "../WideComposeField";
 
 const ROLES = ["Мама", "Папа", "Брат", "Сестра", "Бабушка", "Дедушка", "Друг", "Подруга", "Собака", "Кошка", "Воспитатель", "Другой"];
@@ -22,7 +23,6 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
   const [frequency, setFrequency] = useState<NearPerson["frequency"]>(person?.frequency ?? "daily");
   const [photo, setPhoto] = useState<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
-  const photoInput = useRef<HTMLInputElement>(null);
   const photoUrl = useObjectUrl(photo);
   const preview = photoUrl || (!removePhoto ? person?.photo_url : null);
   const finalRole = role === "Другой" ? customRole.trim() : role;
@@ -40,24 +40,12 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
     </div>
     {role === "Другой" && <label>Роль<input value={customRole} maxLength={60} onChange={(event) => setCustomRole(event.target.value)} placeholder="Например, тренер" /></label>}
     <section className="person-photo" aria-label="Фото близкого">
-      <div className="person-photo-control">
-        <button type="button" className={`person-photo-pick${preview ? " has-photo" : ""}`} aria-label={preview ? "Заменить фото" : "Добавить фото"}
-          onClick={() => photoInput.current?.click()}>
-          {preview ? <img src={preview} alt="Фото близкого" /> : <PhotoIcon />}
-          <span>{preview ? "Заменить" : "Фото"}</span>
-        </button>
-        {preview && <button type="button" className="person-photo-remove" aria-label="Удалить фото" onClick={() => {
-          setPhoto(null); setRemovePhoto(true);
-          if (photoInput.current) photoInput.current.value = "";
-        }}>×</button>}
-      </div>
+      <PhotoPicker photoUrl={preview ?? null} alt="Фото близкого" onPhoto={(file) => {
+        setPhoto(file); setRemovePhoto(!file);
+      }} />
       <div className="person-photo-note"><strong>Знакомый образ в сказке</strong>
         <p>Добавляя фото, вы разрешаете использовать его в иллюстрациях. Можно без фото.</p>
       </div>
-      <input ref={photoInput} type="file" accept="image/*" hidden onChange={(event) => {
-        const selected = event.target.files?.[0];
-        if (selected) { setPhoto(selected); setRemovePhoto(false); }
-      }} />
     </section>
     <WideComposeField id={`person-description-${id}`} label="Описание" value={description}
       onChange={setDescription} maxLength={600} rows={3}
@@ -72,11 +60,4 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
       }, photo)}>{loading ? "Сохраняем…" : person ? "Сохранить" : "Добавить"}</button>
     </div>
   </fieldset>;
-}
-
-function PhotoIcon() {
-  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M8 6 9.5 4h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <circle cx="12" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.5" />
-  </svg>;
 }
