@@ -1,15 +1,33 @@
 import { useState } from "react";
 import type { ChildProfile } from "../apiTypes";
 
-type Group = { key: keyof ChildProfile; title: string; options: string[] };
-const MAIN: Group[] = [
-  { key: "interests", title: "Что любит ребёнок?", options: ["Животные", "Машинки", "Космос", "Рисование", "Музыка", "Природа", "Супергерои", "Динозавры"] },
-  { key: "avoid", title: "Чего лучше не добавлять в сказки?", options: ["Громкие звуки", "Темнота", "Врачи", "Разлука", "Монстры", "Болезнь", "Смерть"] },
-];
+type Group = { key: keyof ChildProfile; title: string; hint: string; options: string[] };
+const MAIN: Group = {
+  key: "interests", title: "Что увлекает ребёнка?",
+  hint: "Любимые занятия и темы подскажут знакомые детали для сказки.",
+  options: ["Животные", "Динозавры", "Космос", "Машины и поезда", "Волшебство", "Природа", "Рисование", "Музыка", "Конструкторы", "Спорт"],
+};
 const EXTRA: Group[] = [
-  { key: "temperament", title: "Что чаще всего замечаете?", options: ["Любит движение", "Любит спокойные занятия", "Тонко чувствует", "Сначала присматривается", "Любит решать сам", "Легко знакомится"] },
-  { key: "calming", title: "Что помогает успокоиться?", options: ["Объятия", "Тишина", "Шутка", "Понятный план", "Сказка", "Вода", "Любимая игрушка"] },
-  { key: "life_events", title: "Что сейчас в жизни?", options: ["Садик", "Новый брат или сестра", "Переезд", "Ссоры", "Болезнь", "Утрата", "Ничего особенного"] },
+  {
+    key: "temperament", title: "Что похоже на вашего ребёнка?",
+    hint: "Можно выбрать несколько вариантов — в разных ситуациях дети бывают разными.",
+    options: ["Любит движение", "Любит спокойные занятия", "Тонко чувствует", "Сначала присматривается", "Любит решать сам", "Легко знакомится"],
+  },
+  {
+    key: "calming", title: "Что помогает почувствовать себя лучше?",
+    hint: "Знакомая поддержка тоже может стать частью истории.",
+    options: ["Объятия", "Близкий рядом", "Спокойное место", "Шутка", "Понятный план", "Любимая игрушка", "Чтение вместе"],
+  },
+  {
+    key: "avoid", title: "Какие темы и сцены не включать?",
+    hint: "Только то, чего вы хотите избежать в тексте и иллюстрациях. Можно ничего не выбирать.",
+    options: ["Страшные персонажи", "Погони и опасности", "Ссоры и драки", "Разлука с близкими", "Болезни и больницы", "Смерть и утрата"],
+  },
+  {
+    key: "life_events", title: "Что нового в жизни ребёнка?",
+    hint: "Если это сейчас важно. Тему самой книги вы выберете на следующем этапе.",
+    options: ["Начал ходить в садик", "Пошёл в школу", "Новый брат или сестра", "Переезд", "Новое занятие", "Ничего особенного"],
+  },
 ];
 
 export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
@@ -17,11 +35,12 @@ export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
 }) {
   const group = (item: Group) => <ProfileGroup key={item.key} group={item} values={profile[item.key]}
     onChange={(values) => onChange({ ...profile, [item.key]: values })} />;
+  const extraCount = EXTRA.reduce((count, item) => count + profile[item.key].length, 0);
   return <fieldset className="child-context" disabled={loading}>
-    <p className="quiet">Выберите то, что подходит. Все ответы необязательны.</p>
-    {MAIN.map(group)}
-    <details className="context-more"><summary>Ещё немного о ребёнке</summary>
-      <p className="quiet">Характер, поддержка и события в жизни — только если хотите рассказать.</p>
+    <p className="quiet">Несколько деталей сделают сказку ближе ребёнку. Все ответы необязательны, их можно изменить позже.</p>
+    {group(MAIN)}
+    <details className="context-more"><summary>Ещё немного о ребёнке{extraCount > 0 && <span className="context-count">Выбрано: {extraCount}</span>}</summary>
+      <p className="quiet">Характер, привычная поддержка и то, что важно учесть в книге.</p>
       {EXTRA.map(group)}
     </details>
     <button type="button" className="ghost" onClick={onSkip}>Пропустить</button>
@@ -44,6 +63,7 @@ function ProfileGroup({ group, values, onChange }: { group: Group; values: strin
   }
   return <section className="context-group" aria-label={group.title}>
     <h2>{group.title}</h2>
+    <p className="context-hint">{group.hint}</p>
     <div className="context-chips">{[...group.options, ...values.filter((value) => !group.options.includes(value))].map((value) =>
       <button type="button" key={value} aria-pressed={values.includes(value)} onClick={() => toggle(value)}>{value}</button>)}
       <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Свой вариант</button>
