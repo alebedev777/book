@@ -51,5 +51,6 @@ const DEMO_INVITED = [
 
 export const DEMO_REFERRALS: Referrals = {
   count: DEMO_INVITED.length,
+  bonus_books: 3,
   invited: DEMO_INVITED.map(([first_name, username]) => ({ first_name, username })),
 };

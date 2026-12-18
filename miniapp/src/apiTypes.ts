@@ -102,6 +102,7 @@ export type Invitee = {
 
 export type Referrals = {
   count: number;
+  bonus_books: number;
   invited: Invitee[];
 };
 

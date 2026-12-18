@@ -4,10 +4,21 @@ import { STEP_COPY, type Step } from "./wizard";
 
 const PANEL_COPY = {
   books: { title: "Мои книги", lede: "Нажмите на книгу, чтобы получить PDF в чате." },
-  referrals: { title: "Приглашения", lede: "Поделитесь ссылкой с друзьями." },
   profile: { title: "Профиль", lede: "" },
   suggest: { title: "Предложение", lede: "Напишите, что улучшить в приложении." },
 } as const;
+
+function booksAccusative(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "книгу";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "книги";
+  return "книг";
+}
+
+export function referralLede(bonusBooks = 3): string {
+  return `Отправьте ссылку другу, который ещё не открывал бота. После его первой оплаты на ваш баланс придёт ${bonusBooks} ${booksAccusative(bonusBooks)}.`;
+}
 
 export function screenCopy(input: {
   panel: Panel | null;
@@ -15,7 +26,11 @@ export function screenCopy(input: {
   picking: boolean;
   orderStatus?: OrderStatus;
   factStands: boolean;
+  referralBonus?: number;
 }): { title: string; lede: string } {
+  if (input.panel === "referrals") {
+    return { title: "Приглашения", lede: referralLede(input.referralBonus) };
+  }
   if (input.panel) return PANEL_COPY[input.panel];
   if (input.step === "wait") {
     if (input.orderStatus === "failed") {

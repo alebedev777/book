@@ -4,7 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from bot.main import (
-    BALANCE, BOOKS, IDEAS, INVITE, book_word, ideas_card, ideas_intervals, navigation_keyboard, on_start,
+    BALANCE, BOOKS, IDEAS, INVITE, book_word, ideas_card, ideas_intervals, invite_markup, invite_text,
+    navigation_keyboard, on_start,
 )
 
 
@@ -17,6 +18,18 @@ class BotMenuTests(unittest.TestCase):
             [[BOOKS, BALANCE], [INVITE, IDEAS]],
         )
         self.assertTrue(all(button.web_app is None for row in keyboard.keyboard for button in row))
+
+    def test_invite_explains_bonus_after_first_payment(self):
+        with patch("bot.main.BOT_USERNAME", "book_bot"):
+            user = SimpleNamespace(referral_code="abc")
+            text = invite_text(user)
+            markup = invite_markup(user)
+        self.assertIn("*Пригласите друга*", text)
+        self.assertIn("ещё не открывал бота", text)
+        self.assertIn("*3 книги*", text)
+        self.assertIn("`https://t.me/book_bot?start=ref_abc`", text)
+        self.assertNotIn("мини-книг", text)
+        self.assertEqual(markup.inline_keyboard[0][0].copy_text.text, "https://t.me/book_bot?start=ref_abc")
 
     def test_book_word(self):
         self.assertEqual([book_word(n) for n in (1, 3, 5, 11, 21)],

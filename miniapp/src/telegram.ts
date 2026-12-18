@@ -113,15 +113,43 @@ function fieldFocused(): boolean {
   return isFieldFocus(document.activeElement);
 }
 
+function paintLayout(height: number, offset: number, open: boolean): void {
+  const root = document.documentElement;
+  if (height >= 80) root.style.setProperty("--app-height", `${height}px`);
+  root.style.setProperty("--vv-offset", `${offset}px`);
+  setKeyboard(open);
+}
+
+/** Пока клавиатура закрывается после смены шага, высоту не сжимаем второй раз. */
+let holdFullUntil = 0;
+
+function holdFullLayout(): boolean {
+  if (!holdFullUntil) return false;
+  if (Date.now() >= holdFullUntil || (!keyboardOpen() && !fieldFocused())) {
+    holdFullUntil = 0;
+    return false;
+  }
+  pinPage();
+  paintLayout(stableHeight(), 0, false);
+  return true;
+}
+
 function applyLayout(): void {
+  if (holdFullLayout()) return;
   const open = fieldFocused() || keyboardOpen();
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
-  const root = document.documentElement;
-  const height = slice?.height ?? stableHeight();
-  if (height >= 80) root.style.setProperty("--app-height", `${height}px`);
-  root.style.setProperty("--vv-offset", `${slice?.offset ?? 0}px`);
-  setKeyboard(open);
+  paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open);
+}
+
+export function releaseKeyboard(): void {
+  const active = document.activeElement;
+  const covered = isFieldFocus(active) || keyboardOpen() || document.documentElement.dataset.keyboard === "open";
+  if (!covered) return;
+  holdFullUntil = Date.now() + 800;
+  pinPage();
+  paintLayout(stableHeight(), 0, false);
+  if (typeof HTMLElement !== "undefined" && active instanceof HTMLElement && isFieldFocus(active)) active.blur();
 }
 
 export function bindViewport(): () => void {

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.client_threads import deliver_suggestion
+from app.config import get_settings
 from app.models import ClientMessage, User
 from app.schemas import InviteeOut, ReferralsOut
 
@@ -25,7 +26,11 @@ async def referrals_out(session: AsyncSession, telegram_user_id: int) -> Referra
         )
         for user in result.scalars()
     ]
-    return ReferralsOut(count=len(invited), invited=invited)
+    return ReferralsOut(
+        count=len(invited),
+        bonus_books=get_settings().referral_bonus_books,
+        invited=invited,
+    )
 
 
 VoicePayload = tuple[bytes, str, str]

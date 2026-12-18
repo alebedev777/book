@@ -10,6 +10,7 @@ export function WideComposeField({
   placeholder,
   maxLength,
   rows = 5,
+  growMax,
   autoFocus = false,
   withVoice = true,
   onSend,
@@ -17,12 +18,13 @@ export function WideComposeField({
 }: {
   className?: string;
   id: string;
-  label: ReactNode;
+  label?: ReactNode;
   value: string;
   onChange: (next: string) => void;
   placeholder: string;
   maxLength: number;
   rows?: number;
+  growMax?: number;
   autoFocus?: boolean;
   withVoice?: boolean;
   onSend?: () => void;
@@ -38,13 +40,22 @@ export function WideComposeField({
     fieldRef.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
+  useEffect(() => {
+    const field = fieldRef.current;
+    if (!field || !growMax) return;
+    field.style.height = "0px";
+    field.style.height = `${Math.min(field.scrollHeight, growMax)}px`;
+  }, [value, growMax]);
+
   return (
     <div className={`wide-compose ${className}`.trim()}>
-      <div className="story-head">
-        <label className="field-label" htmlFor={id}>
-          {label}
-        </label>
-      </div>
+      {label ? (
+        <div className="story-head">
+          <label className="field-label" htmlFor={id}>
+            {label}
+          </label>
+        </div>
+      ) : null}
       <div className="wide-field-box">
         <textarea
           ref={fieldRef}
@@ -54,6 +65,7 @@ export function WideComposeField({
           maxLength={maxLength}
           rows={rows}
           placeholder={placeholder}
+          aria-label={label ? undefined : placeholder}
           onChange={(event) => {
             if (speech.listening) speech.stop();
             onChange(event.target.value);

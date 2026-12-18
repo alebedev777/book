@@ -93,10 +93,10 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
     <div className={invited.length === 0 ? "panel invite-panel empty" : "panel invite-panel"}>
       <div className="invite-hero">
         <strong>{data.count}</strong>
-        <span>по вашей ссылке</span>
+        <span>оплатили по ссылке</span>
       </div>
       <div className="invite-scroll">
-        {invited.length === 0 && <p className="quiet">Здесь появятся друзья, которые запустят бота по вашей ссылке.</p>}
+        {invited.length === 0 && <p className="quiet">Здесь появятся друзья после первой оплаты.</p>}
         <ul className="invite-list">
           {invited.map((person, index) => (
             <li key={`${person.first_name}-${person.username ?? index}`}>

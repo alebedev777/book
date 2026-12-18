@@ -141,6 +141,7 @@ export function useBookWizard() {
     picking,
     orderStatus: order?.status,
     factStands: Boolean(facts.storyClass?.fact_stands),
+    referralBonus: session.referrals?.bonus_books,
   });
   const stepNumber = !panel && step !== "wait" && flow.indexOf(step) >= 0 ? flow.indexOf(step) + 1 : null;
 
