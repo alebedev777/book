@@ -52,10 +52,10 @@ export function useChildContext(input: {
       setEditing(false);
     });
   }
-  function back() {
+  function back(step: "child_profile" | "near_people") {
     if (loading) return;
     if (personEditor) { setPersonEditor(null); setError(null); return; }
-    setStep("hero");
+    setStep(step === "near_people" && !editing ? "child_profile" : "hero");
     setEditing(false);
     setError(null);
   }

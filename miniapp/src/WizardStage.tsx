@@ -43,7 +43,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       {props.panel === null && props.step === "near_people" && (
         <NearPeopleStep people={props.nearPeople} editor={props.childContext.personEditor}
           onEdit={props.childContext.setPersonEditor} onSave={props.childContext.savePerson}
-          onDelete={props.childContext.removePerson} onSkip={() => props.childContext.finishPeople(true)} loading={props.loading} />
+          onDelete={props.childContext.removePerson} loading={props.loading} />
       )}
       {props.panel === null && props.step === "door" && (
         <DoorStep doors={props.doors} doorId={props.doorId} onChoose={props.onChooseDoor} />

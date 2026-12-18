@@ -28,7 +28,7 @@ export function App() {
             title={wizard.copy.title}
             lede={wizard.copy.lede}
             stepNumber={wizard.stepNumber}
-            stepCount={wizard.flow.length}
+            stepCount={wizard.stepCount}
           />
         )}
         <main ref={wizard.stageRef} className={stageClass(wizard)}>
@@ -52,7 +52,7 @@ export function App() {
           panel={wizard.panel}
           clientName={wizard.clientName}
           clientPhoto={wizard.clientPhoto}
-          showStepActions={wizard.step !== "wait" && !(wizard.step === "near_people" && (wizard.childContext.personEditor || !wizard.nearPeople.length))}
+          showStepActions={wizard.step !== "wait" && !(wizard.step === "near_people" && wizard.childContext.personEditor)}
           onOpenPanel={wizard.openPanel}
           onOpenFlow={wizard.showFlow}
           showMenu={wizard.profileLoaded}

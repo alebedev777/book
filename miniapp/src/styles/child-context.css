@@ -42,3 +42,7 @@
 .person-photo-note p { color: var(--muted); font-size: .78rem; margin-top: 5px; }
 .person-form .wide-compose { min-width: 0; }
 .person-form-actions .primary:disabled { opacity: .4; cursor: default; box-shadow: none; }
+
+.context-empty { text-align: center; padding: 20px 12px; color: var(--muted); }
+.context-empty > span { display: block; font-size: 3rem; color: var(--accent); margin-bottom: 12px; }
+.context-empty p { font-size: .9rem; }

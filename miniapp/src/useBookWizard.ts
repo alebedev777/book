@@ -95,7 +95,7 @@ export function useBookWizard() {
   const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
   const creditsLeft = !paymentsOn || Boolean(me?.gift_available) || (me?.books_balance ?? 0) > 0;
-  const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor && context.people.length > 0) || canMove({
+  const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor) || canMove({
     step,
     canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 && validAge(hero.childAge) : hero.characterId !== null,
     canPhotoNext: hero.photo !== null && hero.consent,
@@ -133,12 +133,12 @@ export function useBookWizard() {
   function goNext() {
     if (loading || !canAdvance) return;
     if (step === "child_profile") childContext.finishProfile();
-    else if (step === "near_people") childContext.finishPeople();
+    else if (step === "near_people") childContext.finishPeople(context.people.length === 0);
     else actions.goNext();
   }
   function goBack() {
     if (loading) return;
-    if (step === "child_profile" || step === "near_people") childContext.back();
+    if (step === "child_profile" || step === "near_people") childContext.back(step);
     else actions.goBack();
   }
   useEnterAdvance(goNext, hero.editor !== null);
@@ -159,7 +159,8 @@ export function useBookWizard() {
     orderStatus: order?.status,
     factStands: Boolean(facts.storyClass?.fact_stands),
   });
-  const stepNumber = !panel && step !== "wait" && flow.indexOf(step) >= 0 ? flow.indexOf(step) + 1 : null;
+  const numberedFlow = bookFlow(true, own, true, true);
+  const stepNumber = !panel && step !== "wait" ? numberedFlow.indexOf(step) + 1 : null;
 
   return {
     childContext,
@@ -178,6 +179,7 @@ export function useBookWizard() {
     step,
     flow,
     stepNumber,
+    stepCount: numberedFlow.length,
     copy: !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,
