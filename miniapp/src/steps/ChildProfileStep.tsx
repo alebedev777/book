@@ -2,17 +2,18 @@ import { useState } from "react";
 import type { ChildProfile } from "../apiTypes";
 
 type Group = { key: keyof ChildProfile; title: string; hint: string; options: string[] };
-const MAIN: Group = {
+const MAIN: Group[] = [{
   key: "interests", title: "Что увлекает ребёнка?",
   hint: "Любимые занятия и темы подскажут знакомые детали для сказки.",
   options: ["Животные", "Динозавры", "Космос", "Машины и поезда", "Волшебство", "Природа", "Рисование", "Музыка", "Конструкторы", "Спорт"],
-};
-const EXTRA: Group[] = [
+},
   {
     key: "temperament", title: "Что похоже на вашего ребёнка?",
     hint: "Можно выбрать несколько вариантов — в разных ситуациях дети бывают разными.",
     options: ["Любит движение", "Любит спокойные занятия", "Тонко чувствует", "Сначала присматривается", "Любит решать сам", "Легко знакомится"],
   },
+];
+const EXTRA: Group[] = [
   {
     key: "calming", title: "Что помогает почувствовать себя лучше?",
     hint: "Знакомая поддержка тоже может стать частью истории.",
@@ -38,9 +39,9 @@ export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
   const extraCount = EXTRA.reduce((count, item) => count + profile[item.key].length, 0);
   return <fieldset className="child-context" disabled={loading}>
     <p className="quiet">Несколько деталей сделают сказку ближе ребёнку. Все ответы необязательны, их можно изменить позже.</p>
-    {group(MAIN)}
+    {MAIN.map(group)}
     <details className="context-more"><summary>Ещё немного о ребёнке{extraCount > 0 && <span className="context-count">Выбрано: {extraCount}</span>}</summary>
-      <p className="quiet">Характер, привычная поддержка и то, что важно учесть в книге.</p>
+      <p className="quiet">Привычная поддержка, события жизни и то, чего лучше избежать в книге.</p>
       {EXTRA.map(group)}
     </details>
     <button type="button" className="ghost" onClick={onSkip}>Пропустить</button>
