@@ -69,8 +69,8 @@ function applyChromeTop(): void {
 }
 
 function isFieldFocus(target: EventTarget | null): boolean {
-  if (target instanceof HTMLTextAreaElement) return true;
-  if (!(target instanceof HTMLInputElement)) return false;
+  if (typeof HTMLTextAreaElement !== "undefined" && target instanceof HTMLTextAreaElement) return true;
+  if (typeof HTMLInputElement === "undefined" || !(target instanceof HTMLInputElement)) return false;
   return target.type !== "checkbox" && target.type !== "file" && target.type !== "radio";
 }
 
@@ -136,14 +136,14 @@ function holdFullLayout(): boolean {
 
 function applyLayout(): void {
   if (holdFullLayout()) return;
-  // Focus alone does not mean that Telegram opened the keyboard.
-  const open = keyboardOpen();
+  const open = fieldFocused() || keyboardOpen();
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
   paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open);
 }
 
 export function releaseKeyboard(): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
   const active = document.activeElement;
   const covered = isFieldFocus(active) || keyboardOpen() || document.documentElement.dataset.keyboard === "open";
   if (!covered) return;
@@ -165,6 +165,7 @@ export function bindViewport(): () => void {
   const onFocusOut = () => {
     window.clearTimeout(revealTimer);
     revealTimer = window.setTimeout(() => {
+      if (typeof document === "undefined" || typeof window === "undefined") return;
       applyLayout();
     }, 320);
   };
