@@ -57,6 +57,7 @@ export function wizardActions(input: {
     hero.setChildName(character.name);
     hero.setChildAge(character.age ? String(character.age) : "");
     hero.setPhoto(null);
+    hero.setPhotoRemoved(false);
   }
 
   function chooseDraft(character: Character) {
@@ -66,6 +67,7 @@ export function wizardActions(input: {
     hero.setChildName(character.name);
     hero.setChildAge(character.age ? String(character.age) : "");
     hero.setPhoto(null);
+    hero.setPhotoRemoved(false);
   }
 
   function startCreate() {
@@ -77,6 +79,7 @@ export function wizardActions(input: {
     hero.setChildName("");
     hero.setChildAge("");
     hero.setPhoto(null);
+    hero.setPhotoRemoved(false);
     hero.setConsent(false);
   }
 
@@ -165,6 +168,7 @@ export function wizardActions(input: {
       hero.setChildName("");
       hero.setChildAge("");
       hero.setPhoto(null);
+      hero.setPhotoRemoved(false);
       hero.setConsent(false);
       setError(null);
       return;
@@ -219,7 +223,14 @@ export function wizardActions(input: {
       setError(TELEGRAM_HINT);
       return;
     }
-    if (!hero.photo || !hero.consent || hero.childName.trim().length < 2 || !validAge(hero.childAge)) return;
+    const existing = !hero.creating && hero.characterId
+      ? me?.characters.find((item) => item.id === hero.characterId) : null;
+    if ((!hero.photo && (hero.photoRemoved || !existing?.photo_url)) || !hero.consent || hero.childName.trim().length < 2 || !validAge(hero.childAge)) return;
+    const next = flow[flow.indexOf("photo") + 1] ?? "door";
+    if (existing && !hero.photo) {
+      setStep(next);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -228,13 +239,13 @@ export function wizardActions(input: {
       form.append("child_name", hero.childName.trim());
       if (hero.childAge) form.append("child_age", hero.childAge);
       form.append("consent", "true");
-      form.append("photo", await compressImage(hero.photo), "photo.jpg");
+      if (hero.photo) form.append("photo", await compressImage(hero.photo), "photo.jpg");
       const profile = me ?? await fetchMe(initData);
-      const created = await createCharacter(form);
+      const created = existing ? await updateCharacter(existing.id, form) : await createCharacter(form);
       setMe((current) => withCharacter(current ?? profile, created));
       chooseDraft(created);
-      hero.setConsent(false);
-      setStep("child_profile");
+      hero.setConsent(true);
+      setStep(next);
     } catch (reason) {
       setError(explain(reason));
     } finally {
@@ -277,6 +288,7 @@ export function wizardActions(input: {
     hero.setPickedStyleId(null);
     hero.setCreating(false);
     hero.setPhoto(null);
+    hero.setPhotoRemoved(false);
     hero.setConsent(false);
     setStep("hero");
     setError(null);

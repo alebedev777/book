@@ -111,3 +111,52 @@ test("Демо сохраняет пропуск, профиль и близки
   await removePerson("child", "person", "");
   assert.equal(demoProfile().characters[0].context.people.length, 0);
 });
+
+
+const { wizardActions } = await vite.ssrLoadModule("/src/wizardActions.ts");
+const { useChildContext } = await vite.ssrLoadModule("/src/useChildContext.ts");
+
+function contextBack(flow, step) {
+  let context;
+  let destination;
+  function Harness() {
+    context = useChildContext({ character: null, flow, initData: "demo", loading: false,
+      setLoading() {}, setError() {}, setMe() {}, setStep: (next) => { destination = next; } });
+    return null;
+  }
+  renderToStaticMarkup(createElement(Harness));
+  context.back(step);
+  return destination;
+}
+
+test("Назад проходит сохранённый маршрут, включая фото и заполненные анкеты", () => {
+  const flow = bookFlow(true, false, true, true);
+  assert.equal(contextBack(flow, "child_profile"), "photo");
+  assert.equal(contextBack(flow, "near_people"), "child_profile");
+  // Existing children may only need the close-people step.
+  assert.equal(contextBack(bookFlow(false, false, false, true), "near_people"), "hero");
+  for (const [step, expected] of [["photo", "hero"], ["door", "near_people"], ["class", "door"], ["detail", "class"], ["style", "detail"], ["confirm", "style"]]) {
+    let destination;
+    wizardActions({ hero: {}, flow, step, setStep: (next) => { destination = next; }, setError() {} }).goBack();
+    assert.equal(destination, expected, step);
+  }
+  let destination;
+  wizardActions({ hero: {}, flow: bookFlow(false, true), step: "style", setStep: (next) => { destination = next; }, setError() {} }).goBack();
+  assert.equal(destination, "own");
+});
+
+test("Возврат к сохранённому фото не создаёт второго героя и не требует повторной загрузки", async () => {
+  let destination;
+  const errors = [];
+  const hero = { creating: false, characterId: "saved", photo: null, photoRemoved: false,
+    consent: true, childName: "Маша", childAge: "5" };
+  const input = { hero, initData: "demo", me: { characters: [{ id: "saved", photo_url: "saved.jpg" }] },
+    flow: bookFlow(true, false, true, true), step: "photo", setStep: (next) => { destination = next; },
+    setError: (error) => errors.push(error), setLoading() { throw new Error("Unexpected upload"); } };
+  await wizardActions(input).saveHero();
+  assert.equal(destination, "child_profile");
+  assert.deepEqual(errors, []);
+  destination = null;
+  await wizardActions({ ...input, hero: { ...hero, photoRemoved: true } }).saveHero();
+  assert.equal(destination, null, "Removing the photo still blocks advancing");
+});

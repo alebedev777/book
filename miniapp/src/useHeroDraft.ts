@@ -9,6 +9,7 @@ export function useHeroDraft() {
   const [childName, setChildName] = useState("");
   const [childAge, setChildAge] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const photoUrl = useObjectUrl(photo);
   const [consent, setConsent] = useState(false);
   const [editor, setEditor] = useState<Character | null>(null);
@@ -32,6 +33,8 @@ export function useHeroDraft() {
     setChildAge,
     photo,
     setPhoto,
+    photoRemoved,
+    setPhotoRemoved,
     photoUrl,
     consent,
     setConsent,

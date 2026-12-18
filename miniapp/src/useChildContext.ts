@@ -5,6 +5,7 @@ import { explain, withCharacter, type Step } from "./wizard";
 
 export function useChildContext(input: {
   character: Character | null;
+  flow: Step[];
   initData: string;
   loading: boolean;
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -12,7 +13,7 @@ export function useChildContext(input: {
   setMe: Dispatch<SetStateAction<Me | null>>;
   setStep: Dispatch<SetStateAction<Step>>;
 }) {
-  const { character, initData, loading, setLoading, setError, setMe, setStep } = input;
+  const { character, initData, loading, setLoading, setError, setMe, setStep, flow } = input;
   const [profile, setProfile] = useState<ChildProfile>(() => contextOf(character).profile);
   const [editing, setEditing] = useState(false);
   const [personEditor, setPersonEditor] = useState<NearPerson | "new" | null>(null);
@@ -40,8 +41,8 @@ export function useChildContext(input: {
     if (!character) return;
     void mutate(() => saveContext(character.id, initData, skip
       ? { profile_status: "skipped" }
-      : { profile, profile_status: "completed" }), (next) => {
-      setStep(editing ? "hero" : contextOf(next).people_status === "unseen" ? "near_people" : "door");
+      : { profile, profile_status: "completed" }), () => {
+      setStep(editing ? "hero" : flow[flow.indexOf("child_profile") + 1] ?? "door");
       setEditing(false);
     });
   }
@@ -55,7 +56,7 @@ export function useChildContext(input: {
   function back(step: "child_profile" | "near_people") {
     if (loading) return;
     if (personEditor) { setPersonEditor(null); setError(null); return; }
-    setStep(step === "near_people" && !editing ? "child_profile" : "hero");
+    setStep(editing ? "hero" : flow[flow.indexOf(step) - 1] ?? "hero");
     setEditing(false);
     setError(null);
   }
