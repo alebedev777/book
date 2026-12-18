@@ -80,6 +80,70 @@ test("Поле прячет навигацию, а смена шага возв�
   unbind();
 });
 
+test("Имя, возраст и сообщения скрывают кнопки, включая ввод сразу после смены шага", (t) => {
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+  const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
+  const timers = new Map();
+  let timerId = 0;
+  globalThis.HTMLElement = class {
+    blur() {
+      document.activeElement = null;
+      document.dispatchEvent(new Event("focusout"));
+    }
+  };
+  globalThis.HTMLInputElement = class extends HTMLElement {
+    constructor(type) { super(); this.type = type; }
+  };
+  globalThis.HTMLTextAreaElement = class extends HTMLElement {};
+  globalThis.window = {
+    visualViewport: viewport, innerHeight: 800, scrollTo() {},
+    setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+  };
+  globalThis.document = Object.assign(new EventTarget(), {
+    documentElement: root, body: {}, activeElement: null,
+  });
+  const unbind = bindViewport();
+  t.after(() => {
+    document.activeElement = null;
+    viewport.height = 800;
+    viewport.dispatchEvent(new Event("resize"));
+    unbind();
+    for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement"]) delete globalThis[key];
+  });
+  function focus(field) {
+    document.activeElement?.blur();
+    document.activeElement = field;
+    const event = new Event("focusin");
+    Object.defineProperty(event, "target", { value: field });
+    document.dispatchEvent(event);
+    for (const callback of timers.values()) callback();
+    timers.clear();
+  }
+  // Telegram may report the full viewport while its keyboard is opening.
+  for (const field of [new HTMLInputElement("text"), new HTMLInputElement("number"), new HTMLTextAreaElement()]) {
+    focus(field);
+    assert.equal(root.dataset.keyboard, "open", "Focus and name → age must keep the buttons hidden");
+    viewport.height = 460;
+    viewport.dispatchEvent(new Event("resize"));
+    assert.equal(root.dataset.keyboard, "open");
+    viewport.height = 800;
+    viewport.dispatchEvent(new Event("resize"));
+    assert.equal(root.dataset.keyboard, "open", "Unstable viewport must not reveal buttons during input");
+  }
+  viewport.height = 460;
+  releaseKeyboard();
+  assert.equal(root.dataset.keyboard, undefined);
+  focus(new HTMLInputElement("text"));
+  assert.equal(root.dataset.keyboard, "open", "New input must cancel the previous step's keyboard closing delay");
+  document.activeElement.blur();
+  viewport.dispatchEvent(new Event("resize"));
+  assert.equal(root.dataset.keyboard, "open", "Blur alone must not reveal buttons while the keyboard is visible");
+  viewport.height = 800;
+  viewport.dispatchEvent(new Event("resize"));
+  assert.equal(root.dataset.keyboard, undefined);
+});
+
 const { bookFlow } = await vite.ssrLoadModule("/src/wizard.ts");
 const { contextOf, saveContext, savePerson, removePerson } = await vite.ssrLoadModule("/src/childContext.ts");
 const { demoProfile, saveDemoCharacter } = await vite.ssrLoadModule("/src/demo.ts");

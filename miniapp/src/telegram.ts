@@ -136,6 +136,7 @@ function holdFullLayout(): boolean {
 
 function applyLayout(): void {
   if (holdFullLayout()) return;
+  // Keep the dc6a69e behavior: Telegram can report full height during text input.
   const open = fieldFocused() || keyboardOpen();
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
@@ -160,6 +161,7 @@ export function bindViewport(): () => void {
   const onViewport = () => applyLayout();
   const onFocusIn = (event: FocusEvent) => {
     if (!isFieldFocus(event.target)) return;
+    holdFullUntil = 0;
     applyLayout();
   };
   const onFocusOut = () => {
