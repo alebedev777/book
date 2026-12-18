@@ -165,7 +165,8 @@ export function useBookWizard() {
     factStands: Boolean(facts.storyClass?.fact_stands),
   });
   const numberedFlow = bookFlow(true, own, true, true);
-  const stepNumber = !panel && step !== "wait" ? numberedFlow.indexOf(step) + 1 : null;
+  const progressStep = childContext.editing ? "hero" : step;
+  const stepNumber = !panel && step !== "wait" ? numberedFlow.indexOf(progressStep) + 1 : null;
 
   return {
     childContext,
