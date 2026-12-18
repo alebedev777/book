@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { Arrival } from "./Arrival";
 import { DeleteSheet } from "./DeleteSheet";
 import { SuggestionThanks } from "./ThanksScreen";
@@ -7,6 +8,13 @@ import { WizardDock, WizardHeader } from "./WizardChrome";
 
 export function App() {
   const wizard = useBookWizard();
+  const screenKey = wizard.panel ?? (wizard.step === "near_people"
+    ? `near_people:${wizard.childContext.personEditor === "new" ? "new" : wizard.childContext.personEditor?.id ?? "list"}`
+    : wizard.step === "hero" ? `hero:${wizard.editor?.id ?? (wizard.creating ? "new" : "list")}` : wizard.step);
+
+  useLayoutEffect(() => {
+    if (wizard.stageRef.current) wizard.stageRef.current.scrollTop = 0;
+  }, [screenKey, wizard.stageRef]);
 
   if (!wizard.profileReady) {
     return (
@@ -32,7 +40,7 @@ export function App() {
           />
         )}
         <main ref={wizard.stageRef} className={stageClass(wizard)}>
-          <div className="step-pane">
+          <div className="step-pane" key={screenKey}>
             <WizardStage wizard={wizard} />
           </div>
         </main>
