@@ -12,10 +12,15 @@ export function NearPeopleStep({ people, editor, onEdit, onSave, onDelete, onSki
   onDelete: (id: string) => void; onSkip: () => void; loading: boolean;
 }) {
   const [deleting, setDeleting] = useState<string | null>(null);
-  if (editor || !people.length) return <PersonForm key={!editor || editor === "new" ? "new" : editor.id}
-    person={!editor || editor === "new" ? null : editor} onSave={onSave}
-    onCancel={people.length ? () => onEdit(null) : onSkip}
-    cancelLabel={people.length ? "Отмена" : "Пропустить"} loading={loading} />;
+  if (editor) return <PersonForm key={editor === "new" ? "new" : editor.id}
+    person={editor === "new" ? null : editor} onSave={onSave}
+    onCancel={() => onEdit(null)} loading={loading} />;
+  if (!people.length) return <fieldset className="child-context" disabled={loading}>
+    <p>Добавьте близкого человека или питомца, чтобы они могли появляться в сказках.</p>
+    <p className="quiet">Это необязательно. Можно пропустить и заполнить позже в карточке ребёнка.</p>
+    <button type="button" className="ghost" onClick={() => onEdit("new")}>Добавить близкого</button>
+    <button type="button" className="context-skip" onClick={onSkip}>Продолжить без заполнения</button>
+  </fieldset>;
   return <fieldset className="child-context" disabled={loading}>
     {people.map((person) => <article className="person-card" key={person.id}>
       <div className="person-heading">{person.photo_url ? <img src={person.photo_url} alt="" /> : <span className="person-avatar" aria-hidden="true">{person.name.slice(0, 1)}</span>}
