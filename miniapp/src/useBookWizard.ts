@@ -5,6 +5,8 @@ import { screenCopy } from "./screenCopy";
 import { useBookSession } from "./useBookSession";
 import { useEnterAdvance } from "./useEnterAdvance";
 import { wizardActions } from "./wizardActions";
+import { contextOf } from "./childContext";
+import { useChildContext } from "./useChildContext";
 import { useHeroDraft } from "./useHeroDraft";
 import { useOrderWatch } from "./useOrderWatch";
 import { useStoryDraft } from "./useStoryDraft";
@@ -84,14 +86,18 @@ export function useBookWizard() {
   const deleting = savedCharacters.find((item) => item.id === hero.pendingDelete) ?? null;
   const hasSaved = savedCharacters.length > 0;
   const showCreateForm = hero.creating || !hasSaved;
-  const flow = bookFlow(showCreateForm, own);
   const selectedCharacter = savedCharacters.find((item) => item.id === hero.characterId) ?? null;
+  const childContext = useChildContext({ character: selectedCharacter, initData, loading, setLoading, setError, setMe, setStep });
+  const context = contextOf(selectedCharacter);
+  const flow = bookFlow(showCreateForm, own,
+    showCreateForm || context.profile_status === "unseen" || step === "child_profile",
+    showCreateForm || context.people_status === "unseen" || step === "near_people");
   const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
   const creditsLeft = !paymentsOn || Boolean(me?.gift_available) || (me?.books_balance ?? 0) > 0;
-  const canAdvance = canMove({
+  const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor) || canMove({
     step,
-    canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 : hero.characterId !== null,
+    canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 && validAge(hero.childAge) : hero.characterId !== null,
     canPhotoNext: hero.photo !== null && hero.consent,
     canDoorNext: story.doorId !== null,
     canClassNext: facts.canClassNext,
@@ -124,7 +130,18 @@ export function useBookWizard() {
     booksReady: session.books !== null,
     referralsReady: session.referrals !== null,
   });
-  useEnterAdvance(actions.goNext, hero.editor !== null);
+  function goNext() {
+    if (loading || !canAdvance) return;
+    if (step === "child_profile") childContext.finishProfile();
+    else if (step === "near_people") childContext.finishPeople();
+    else actions.goNext();
+  }
+  function goBack() {
+    if (loading) return;
+    if (step === "child_profile" || step === "near_people") childContext.back();
+    else actions.goBack();
+  }
+  useEnterAdvance(goNext, hero.editor !== null);
 
   useEffect(() => {
     if (!panelWait) return;
@@ -145,6 +162,13 @@ export function useBookWizard() {
   const stepNumber = !panel && step !== "wait" && flow.indexOf(step) >= 0 ? flow.indexOf(step) + 1 : null;
 
   return {
+    childContext,
+    nearPeople: context.people,
+    onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
+      if (!character) return;
+      actions.chooseDraft(character);
+      childContext.open(character, next);
+    },
     profileReady: session.profileReady,
     profileLoaded: session.profileLoaded,
     panel,
@@ -154,7 +178,7 @@ export function useBookWizard() {
     step,
     flow,
     stepNumber,
-    copy,
+    copy: !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: `Рядом с ребёнком: ${hero.childName}` } : copy,
     error,
     loading,
     order,
@@ -203,7 +227,7 @@ export function useBookWizard() {
     offlineCatalog: session.offlineCatalog,
     deleting,
     canAdvance,
-    canSave: hero.editName.trim().length >= 2,
+    canSave: hero.editName.trim().length >= 2 && validAge(hero.editAge),
     showBack: step !== "wait" && (step !== "hero" || (hero.creating && hasSaved)),
     clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
     clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
@@ -247,8 +271,8 @@ export function useBookWizard() {
     onAnother: actions.startAnother,
     closeEditor: actions.closeEditor,
     saveEdit: actions.saveEdit,
-    goBack: actions.goBack,
-    goNext: actions.goNext,
+    goBack,
+    goNext,
     openPanel: actions.openPanel,
     showFlow: () => {
       setPanelWait(null);
@@ -258,3 +282,5 @@ export function useBookWizard() {
 }
 
 export type BookWizard = ReturnType<typeof useBookWizard>;
+
+function validAge(value: string) { return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 12; }

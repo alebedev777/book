@@ -17,6 +17,7 @@
   "people": [
     {
       "id": "hero",
+      "source_person_id": null,
       "name": "имя героя как в тексте",
       "kind": "child",
       "who": "the child the book is about",

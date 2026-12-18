@@ -41,6 +41,7 @@ def book():
 class WorkerTests(unittest.TestCase):
     def setUp(self):
         self.order = SimpleNamespace(
+            child_context=None,
             id=uuid.uuid4(),
             telegram_user_id=1,
             child_name="Маша",
@@ -200,6 +201,7 @@ class ArtTests(unittest.TestCase):
     def test_render_passes_page_world_to_image_generation(self):
         item = book()
         order = SimpleNamespace(
+            child_context=None,
             id=uuid.uuid4(), cover_key=None, child_age=7, character_id=None
         )
         with (

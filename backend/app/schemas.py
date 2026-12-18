@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.child_context import ChildContextOut
 from app.models import LookStatus, OrderStatus
 
 
@@ -60,6 +61,7 @@ class CharacterOut(BaseModel):
     name: str
     age: int | None = None
     photo_url: str
+    context: ChildContextOut = Field(default_factory=ChildContextOut)
     looks: list[LookOut] = Field(default_factory=list)
 
 
@@ -130,6 +132,7 @@ class OrderOut(BaseModel):
 
 class CastMember(BaseModel):
     id: str
+    source_person_id: str | None = None
     name: str
     kind: Literal["child", "adult", "animal"] = "adult"
     who: str = ""

@@ -9,6 +9,7 @@ import {
   type Me,
   type Order,
 } from "./api";
+import { contextOf } from "./childContext";
 import { orderForm } from "./orderForm";
 import type { useOwnTalk } from "./ownTalk";
 import { useHeroDraft } from "./useHeroDraft";
@@ -71,6 +72,7 @@ export function wizardActions(input: {
     hero.setEditor(null);
     hero.setPendingDelete(null);
     hero.setCreating(true);
+    hero.setCharacterId(null);
     hero.setPickedStyleId(null);
     hero.setChildName("");
     hero.setChildAge("");
@@ -93,7 +95,7 @@ export function wizardActions(input: {
   }
 
   async function saveEdit() {
-    if (!hero.editor || hero.editName.trim().length < 2) return;
+    if (!hero.editor || hero.editName.trim().length < 2 || !validAge(hero.editAge)) return;
     if (!initData) {
       setError(TELEGRAM_HINT);
       return;
@@ -217,7 +219,7 @@ export function wizardActions(input: {
       setError(TELEGRAM_HINT);
       return;
     }
-    if (!hero.photo || !hero.consent || hero.childName.trim().length < 2) return;
+    if (!hero.photo || !hero.consent || hero.childName.trim().length < 2 || !validAge(hero.childAge)) return;
     setLoading(true);
     setError(null);
     try {
@@ -232,7 +234,7 @@ export function wizardActions(input: {
       setMe((current) => withCharacter(current ?? profile, created));
       chooseDraft(created);
       hero.setConsent(false);
-      setStep("door");
+      setStep("child_profile");
     } catch (reason) {
       setError(explain(reason));
     } finally {
@@ -241,6 +243,13 @@ export function wizardActions(input: {
   }
 
   function goNext() {
+    if (!canAdvance) return;
+    if (step === "hero" && !hero.creating && hero.characterId) {
+      const character = me?.characters.find((item) => item.id === hero.characterId) ?? null;
+      const context = contextOf(character);
+      setStep(context.profile_status === "unseen" ? "child_profile" : context.people_status === "unseen" ? "near_people" : "door");
+      return;
+    }
     if (step === "confirm") {
       void submitOrder();
       return;
@@ -298,3 +307,5 @@ export function wizardActions(input: {
     goBack, submitOrder, saveHero, goNext, startAnother, openPanel,
   };
 }
+
+function validAge(value: string) { return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 12; }

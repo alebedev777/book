@@ -12,7 +12,7 @@ import {
   type Style,
 } from "./api";
 import { FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
-import { DEMO_BOOKS, DEMO_ME, DEMO_REFERRALS, isDemo } from "./demo";
+import { DEMO_BOOKS, demoProfile, DEMO_REFERRALS, isDemo } from "./demo";
 import { getInitData, getTelegramUser, ready, bindViewport } from "./telegram";
 import { explain } from "./wizard";
 
@@ -39,7 +39,7 @@ export function useBookSession(onNeedCreate: () => void) {
     if (fresh) setInitData(fresh);
     const unbindViewport = bindViewport();
     if (demo) {
-      setMe(DEMO_ME);
+      setMe(demoProfile());
       setBooks(DEMO_BOOKS);
       setReferrals(DEMO_REFERRALS);
       setProfileLoaded(true);

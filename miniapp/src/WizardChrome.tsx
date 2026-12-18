@@ -113,7 +113,7 @@ export function WizardDock({
                 type="button"
                 className="back"
                 tabIndex={view.editing || view.back ? 0 : -1}
-                disabled={view.editing && loading}
+                disabled={loading}
                 onClick={view.editing ? onCancel : onBack}
               >
                 {view.editing ? "Отмена" : "Назад"}

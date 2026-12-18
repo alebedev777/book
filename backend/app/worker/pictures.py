@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.child_context import allowed_people
 from app.config import get_settings
 from app.image_generator import (
     generate_cast_reference,
@@ -41,6 +42,7 @@ def render_book(
     cover_bytes: bytes | None = None
     prefix = f"orders/{order.id}"
     sheets: dict[str, bytes] = {}
+    people = {person["id"]: person for person in allowed_people(order.child_context)}
 
     if settings.openai_api_key:
         on_stage = [member for member in book.cast if member.on_stage]
@@ -60,8 +62,11 @@ def render_book(
                 upload_bytes(sheet, f"{prefix}/hero_reference.jpg", "image/jpeg")
                 hero_sheet = sheet
             else:
+                person = people.get(member.source_person_id or "", {})
+                reference = download_bytes(person["photo_key"]) if person.get("photo_key") else None
                 sheet = generate_cast_reference(
                     member,
+                    photo_reference=reference,
                     style_prompt=style_prompt,
                     child_age=order.child_age,
                 )

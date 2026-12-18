@@ -4,6 +4,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.child_context import context_to_out
 from app.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
 from app.config import get_settings
@@ -137,6 +138,8 @@ async def delete_character(session: AsyncSession, character_id: uuid.UUID, teleg
     if character is None:
         return False
     await session.execute(update(Order).where(Order.character_id == character.id).values(character_id=None))
+    for person in (character.context or {}).get("people", []):
+        _forget(person.get("photo_key"))
     for look in character.looks:
         _forget(look.image_key)
     _forget(character.photo_key)
@@ -164,6 +167,7 @@ def character_to_out(character: Character) -> CharacterOut:
         age=character.age,
         photo_url=public_url(character.photo_key),
         looks=looks,
+        context=context_to_out(character.context),
     )
 
 

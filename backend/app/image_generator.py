@@ -58,6 +58,7 @@ def generate_cast_reference(
     *,
     style_prompt: str,
     child_age: int | None = None,
+    photo_reference: bytes | None = None,
     size: str = "1024x1024",
 ) -> bytes:
     age = child_age if child_age else 5
@@ -71,7 +72,9 @@ def generate_cast_reference(
         f"{member.name}, {member.who}. {member.look} "
         "No text, no watermark, wholesome, child-safe."
     )
-    return _request_image(prompt, references=[], size=size)
+    if photo_reference:
+        prompt += " Match the person or pet in the attached photo; preserve recognizable features, not the pose or background."
+    return _request_image(prompt, references=[photo_reference] if photo_reference else [], size=size)
 
 
 def select_references(

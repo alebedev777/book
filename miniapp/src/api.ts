@@ -1,4 +1,4 @@
-import { DEMO_BOOKS, DEMO_REFERRALS, isDemo } from "./demo";
+import { DEMO_BOOKS, DEMO_REFERRALS, isDemo, demoProfile, saveDemoCharacter, deleteDemoCharacter, demoPhoto } from "./demo";
 import type {
   BookCard,
   Character,
@@ -34,6 +34,7 @@ const fromEnv = import.meta.env.VITE_API_URL;
 const API = fromEnv === undefined ? "http://localhost:8000" : fromEnv;
 
 export async function fetchMe(initData: string): Promise<Me> {
+  if (isDemo()) return demoProfile();
   const q = new URLSearchParams({ init_data: initData });
   const r = await fetch(`${API}/api/me?${q}`);
   if (!r.ok) throw new Error("profile");
@@ -43,13 +44,14 @@ export async function fetchMe(initData: string): Promise<Me> {
 export async function createCharacter(form: FormData): Promise<Character> {
   if (isDemo()) {
     const age = Number(form.get("child_age"));
-    return {
-      id: "demo-hero",
+    const photo = form.get("photo");
+    return saveDemoCharacter({
+      id: crypto.randomUUID(),
       name: String(form.get("child_name") || "Герой"),
       age: Number.isFinite(age) && age > 0 ? age : null,
-      photo_url: "",
+      photo_url: photo instanceof Blob ? await demoPhoto(photo) : "",
       looks: [],
-    };
+    });
   }
   const r = await fetch(`${API}/api/characters`, { method: "POST", body: form });
   if (!r.ok) {
@@ -60,6 +62,14 @@ export async function createCharacter(form: FormData): Promise<Character> {
 }
 
 export async function updateCharacter(id: string, form: FormData): Promise<Character> {
+  if (isDemo()) {
+    const character = demoProfile().characters.find((item) => item.id === id);
+    if (!character) throw new Error("Ребёнок не найден.");
+    const photo = form.get("photo");
+    return saveDemoCharacter({ ...character, name: String(form.get("child_name")), age: Number(form.get("child_age")),
+      photo_url: photo instanceof Blob ? await demoPhoto(photo) : character.photo_url,
+      looks: photo instanceof Blob ? [] : character.looks });
+  }
   const r = await fetch(`${API}/api/characters/${id}`, { method: "PATCH", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
@@ -69,6 +79,7 @@ export async function updateCharacter(id: string, form: FormData): Promise<Chara
 }
 
 export async function deleteCharacter(id: string, initData: string): Promise<void> {
+  if (isDemo()) return deleteDemoCharacter(id);
   const q = new URLSearchParams({ init_data: initData });
   const r = await fetch(`${API}/api/characters/${id}?${q}`, { method: "DELETE" });
   if (!r.ok && r.status !== 204) {

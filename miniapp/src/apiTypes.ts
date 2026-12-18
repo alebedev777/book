@@ -57,12 +57,37 @@ export type CharacterLook = {
   updated_at?: string | null;
 };
 
+export type ProfileStatus = "unseen" | "skipped" | "completed";
+export type ChildProfile = {
+  temperament: string[];
+  calming: string[];
+  interests: string[];
+  avoid: string[];
+  life_events: string[];
+};
+export type NearPerson = {
+  id: string;
+  role: string;
+  name: string;
+  description: string;
+  frequency: "daily" | "sometimes" | "rarely";
+  in_stories: boolean;
+  photo_url: string | null;
+};
+export type ChildContext = {
+  profile: ChildProfile;
+  profile_status: ProfileStatus;
+  people_status: ProfileStatus;
+  people: NearPerson[];
+};
+
 export type Character = {
   id: string;
   name: string;
   age?: number | null;
   photo_url: string;
   looks: CharacterLook[];
+  context?: ChildContext;
 };
 
 export type MeUser = {

@@ -1,0 +1,34 @@
+.child-context { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 22px; }
+.child-context:disabled { opacity: .7; }
+.child-context h2 { font-size: 1rem; margin: 0 0 12px; font-weight: 650; }
+.child-context p { margin: 0; }
+.context-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.context-chips button { padding: 10px 13px; border: 1px solid var(--line); background: var(--card); border-radius: 20px; font-size: .88rem; cursor: pointer; min-height: 42px; }
+.context-chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.context-more { padding: 16px; border: 1px solid var(--line); border-radius: 18px; }
+.context-more summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.context-more[open] > * + * { margin-top: 20px; }
+.context-custom { display: flex; gap: 8px; margin-top: 12px; }
+.context-custom input { min-width: 0; flex: 1; }
+.context-custom button, .person-actions button, .context-skip { border: 0; background: transparent; color: var(--accent); padding: 10px 0; cursor: pointer; }
+.child-context input:not([type="checkbox"]):not([type="file"]), .child-context textarea { width: 100%; padding: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; font-size: 16px; }
+.child-context input:focus-visible, .child-context textarea:focus-visible, .child-context button:focus-visible, .context-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.context-empty { text-align: center; padding: 20px 12px; color: var(--muted); }
+.context-empty > span { display: block; font-size: 3rem; color: var(--accent); margin-bottom: 12px; }
+.context-empty p { font-size: .9rem; }
+.person-card { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+.person-heading { display: flex; gap: 12px; align-items: center; }
+.person-heading img, .person-avatar { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 16px; }
+.person-avatar { display: grid; place-items: center; background: var(--accent-soft); font-size: 1.4rem; color: var(--accent); }
+.person-heading h2 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.person-heading p { color: var(--muted); font-size: .78rem; }
+.person-card .person-description { margin-top: 14px; font-size: .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.person-actions { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: .85rem; }
+.person-form > label { display: grid; gap: 8px; }
+.person-photo { display: grid; justify-items: start; gap: 12px; }
+.person-photo h2 { margin-bottom: 0; }
+.person-photo > img { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; }
+.child-context .context-check { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.context-check input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.person-form-actions { display: flex; gap: 12px; }
+.person-form-actions > button { flex: 1; }

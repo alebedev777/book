@@ -38,7 +38,7 @@ async def get_me(init_data: str = Query(...), db: AsyncSession = Depends(get_db)
 async def post_character(
     init_data: str = Form(...),
     child_name: str = Form(...),
-    child_age: int | None = Form(None),
+    child_age: int = Form(...),
     consent: str = Form(...),
     photo: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),

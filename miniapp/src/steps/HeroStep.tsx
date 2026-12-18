@@ -25,6 +25,7 @@ export function HeroStep({
   onBeginEdit,
   onAskDelete,
   onStartCreate,
+  onEditContext,
 }: {
   creating: boolean;
   hasSaved: boolean;
@@ -48,6 +49,7 @@ export function HeroStep({
   onBeginEdit: (character: Character) => void;
   onAskDelete: (id: string) => void;
   onStartCreate: () => void;
+  onEditContext: (character: Character, step: "child_profile" | "near_people") => void;
 }) {
   if (creating || !hasSaved) {
     return (
@@ -119,6 +121,10 @@ export function HeroStep({
                 </span>
               </button>
             )}
+            <div className="hero-actions">
+              <button type="button" onClick={() => onEditContext(character, "child_profile")}>О ребёнке</button>
+              <button type="button" onClick={() => onEditContext(character, "near_people")}>Близкие</button>
+            </div>
             <div className="hero-actions">
               <button type="button" onClick={() => onBeginEdit(character)}>
                 Изменить

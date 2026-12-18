@@ -5,7 +5,7 @@ export function withCharacter(profile: Me, created: Character): Me {
   return { ...profile, characters: [...others, created] };
 }
 
-export type Step = "hero" | "photo" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
+export type Step = "hero" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
 
 export const OWN_DOOR = "own";
 export type Register = "life" | "wonder";
@@ -14,9 +14,9 @@ export type Scene = "literal" | "image";
 export const TELEGRAM_HINT =
   "Откройте приложение заново из чата с ботом в Telegram.";
 
-export function bookFlow(needsPhoto: boolean, ownTheme: boolean): Step[] {
+export function bookFlow(needsPhoto: boolean, ownTheme: boolean, needsProfile = false, needsPeople = false): Step[] {
   const afterDoor: Step[] = ownTheme ? ["own", "style", "confirm"] : ["class", "detail", "style", "confirm"];
-  const themes: Step[] = ["door", ...afterDoor];
+  const themes: Step[] = [...(needsProfile ? ["child_profile" as const] : []), ...(needsPeople ? ["near_people" as const] : []), "door", ...afterDoor];
   return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
 }
 
@@ -27,6 +27,8 @@ export const SCENES: { id: Scene; title: string }[] = [
 
 export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: string }> = {
   hero: { title: "Как зовут ребёнка?", lede: "Так мы будем называть героя книги." },
+  child_profile: { title: "Коротко о ребёнке", lede: "Поможет подбирать детали для сказок. Можно пропустить и заполнить позже." },
+  near_people: { title: "Кто рядом?", lede: "Близкие и питомцы могут появляться в сказках. Добавьте сейчас или позже." },
   photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },
   door: { title: "О чём будет книга?", lede: "Выберите тему или предложите свою." },
   class: { title: "Что знакомо ребёнку?", lede: "Выберите одну ситуацию." },

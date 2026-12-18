@@ -1,4 +1,5 @@
 from app.catalog import class_fact_stands, format_class_brief, get_class
+from app.child_context import story_context
 from app.config import get_settings
 from app.moderation import moderate_text
 from app.observability import observe
@@ -55,6 +56,7 @@ def generate_story(
     scene: str = "",
     character_bible: str = "",
     verbose: bool = False,
+    child_context: dict | None = None,
 ) -> GeneratedStory:
     settings = get_settings()
     if not 2 <= page_count <= settings.max_pages:
@@ -85,8 +87,8 @@ def generate_story(
             theme_brief or f"Тема и границы запроса: {learning_goal}"
         ) + _theme_guidance(theme_id),
         "meaning_block": meaning,
-        "client_block": _client_block(problem),
-        "parent_request": problem.strip(),
+        "client_block": _client_block(problem) + story_context(child_context),
+        "parent_request": problem.strip() + story_context(child_context),
         "register_block": _register_block(register, class_fact_stands(theme_id)),
         "purpose_block": _purpose_block(theme_id),
         "character_bible": character_bible

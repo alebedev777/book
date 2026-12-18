@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.db import engine
 from app.models import Base
 from app.observability import configure_langfuse
-from app.routers import account, assets, catalog, characters, orders, payments, theme_dialog
+from app.routers import account, assets, catalog, characters, child_context, orders, payments, theme_dialog
 from app.schema_patches import apply_schema_patches
 from app.storage import ensure_bucket
 
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(characters.router)
+    app.include_router(child_context.router)
     app.include_router(orders.router)
     app.include_router(account.router)
     app.include_router(payments.router)

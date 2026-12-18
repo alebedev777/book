@@ -1,6 +1,8 @@
 import type { BookWizard } from "./useBookWizard";
 import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
 import { stylePreview } from "./previews";
+import { ChildProfileStep } from "./steps/ChildProfileStep";
+import { NearPeopleStep } from "./steps/NearPeopleStep";
 import { ClassStep } from "./steps/ClassStep";
 import { ConfirmStep } from "./steps/ConfirmStep";
 import { DetailStep } from "./steps/DetailStep";
@@ -34,6 +36,15 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
         <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
       )}
 
+      {props.panel === null && props.step === "child_profile" && (
+        <ChildProfileStep profile={props.childContext.profile} onChange={props.childContext.setProfile}
+          loading={props.loading} onSkip={() => props.childContext.finishProfile(true)} />
+      )}
+      {props.panel === null && props.step === "near_people" && (
+        <NearPeopleStep people={props.nearPeople} editor={props.childContext.personEditor}
+          onEdit={props.childContext.setPersonEditor} onSave={props.childContext.savePerson}
+          onDelete={props.childContext.removePerson} onSkip={() => props.childContext.finishPeople(true)} loading={props.loading} />
+      )}
       {props.panel === null && props.step === "door" && (
         <DoorStep doors={props.doors} doorId={props.doorId} onChoose={props.onChooseDoor} />
       )}
@@ -87,6 +98,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onBeginEdit={props.onBeginEdit}
           onAskDelete={props.onAskDelete}
           onStartCreate={props.onStartCreate}
+          onEditContext={props.onEditContext}
         />
       )}
       {props.panel === null && props.step === "photo" && (

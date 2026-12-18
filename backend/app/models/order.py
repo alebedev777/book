@@ -43,6 +43,7 @@ class Order(Base):
     preview_keys: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    child_context: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     story_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     character_bible: Mapped[str | None] = mapped_column(Text, nullable=True)
     prompt_version: Mapped[str] = mapped_column(String(32), default="v2")

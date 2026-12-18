@@ -1,4 +1,4 @@
-import type { BookCard, Me, Referrals } from "./api";
+import type { BookCard, Character, Me, Referrals } from "./api";
 
 export function isDemo(): boolean {
   return new URLSearchParams(window.location.search).has("demo");
@@ -53,3 +53,32 @@ export const DEMO_REFERRALS: Referrals = {
   count: DEMO_INVITED.length,
   invited: DEMO_INVITED.map(([first_name, username]) => ({ first_name, username })),
 };
+
+const DEMO_STORAGE = "book-demo-profile-v1";
+
+export function demoProfile(): Me {
+  try {
+    const saved = localStorage.getItem(DEMO_STORAGE);
+    if (saved) return { ...DEMO_ME, characters: JSON.parse(saved) };
+  } catch { /* Start with an empty local preview when storage is unavailable. */ }
+  return { ...DEMO_ME, characters: [] };
+}
+
+export function saveDemoCharacter(character: Character): Character {
+  const others = demoProfile().characters.filter((item) => item.id !== character.id);
+  localStorage.setItem(DEMO_STORAGE, JSON.stringify([...others, character]));
+  return character;
+}
+
+export function deleteDemoCharacter(id: string): void {
+  localStorage.setItem(DEMO_STORAGE, JSON.stringify(demoProfile().characters.filter((item) => item.id !== id)));
+}
+
+export async function demoPhoto(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Не удалось прочитать фото."));
+    reader.readAsDataURL(blob);
+  });
+}

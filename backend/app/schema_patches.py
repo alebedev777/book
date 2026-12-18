@@ -6,6 +6,8 @@ from sqlalchemy.engine import Connection
 
 def apply_schema_patches(connection: Connection) -> None:
     """Добавляет колонки баланса на уже созданные таблицы. create_all их не меняет."""
+    connection.execute(text("ALTER TABLE characters ADD COLUMN IF NOT EXISTS context JSONB"))
+    connection.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS child_context JSONB"))
     connection.execute(
         text("ALTER TABLE users ADD COLUMN IF NOT EXISTS locale VARCHAR(8) NOT NULL DEFAULT 'ru'")
     )

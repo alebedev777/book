@@ -13,12 +13,14 @@ from app.art_shape import (
     _unique_id,
     _valid_pages,
 )
+from app.child_context import allowed_people
 from app.llm_json import complete_json
 from app.observability import observe
 from app.schemas import CastMember, StoryBook
 
 class _CastPerson(BaseModel):
     id: str = ""
+    source_person_id: str | None = None
     name: str = ""
     kind: str = "adult"
     who: str = ""
@@ -56,9 +58,14 @@ def collect_cast(
     character_bible: str,
     child_age: int | None,
     situation: dict,
+    child_context: dict | None = None,
 ) -> list[CastMember]:
     """Читает готовую историю и записывает, кого можно нарисовать."""
     page_count = len(book.pages)
+    people_by_id = {person["id"]: person for person in allowed_people(child_context)}
+    cast_context = [{key: value for key, value in person.items()
+                     if key in {"id", "name", "role", "description"}}
+                    for person in people_by_id.values()]
     data = complete_json(
         "cast",
         temperature=0.2,
@@ -66,7 +73,7 @@ def collect_cast(
         page_count=page_count,
         hero_name=book.hero_name,
         character_bible=character_bible or "a young child hero",
-        situation_json=json.dumps(situation, ensure_ascii=False, indent=2),
+        situation_json=json.dumps({**situation, "known_people": cast_context}, ensure_ascii=False, indent=2),
         story_json=json.dumps(_story_pages(book), ensure_ascii=False, indent=2),
     )
     people = data.get("people") or data.get("cast") or []
@@ -112,6 +119,7 @@ def collect_cast(
                 CastMember(
                     id=_unique_id(person.id, used, f"person_{index + 1}"),
                     name=name,
+                    source_person_id=person.source_person_id if person.source_person_id in people_by_id else None,
                     kind=kind,
                     who=person.who.strip() or "a person in this story",
                     look=look,

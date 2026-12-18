@@ -118,6 +118,7 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 who=order.story_who or "",
                 scene=order.story_scene or "",
                 character_bible=character_bible,
+                child_context=order.child_context,
             )
             book = generated.book
             collect_cast(
@@ -125,6 +126,7 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 character_bible=character_bible,
                 child_age=order.child_age,
                 situation=generated.situation,
+                child_context=order.child_context,
             )
             direct_book(
                 book,

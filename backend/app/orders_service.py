@@ -1,4 +1,5 @@
 import uuid
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, func, select
@@ -7,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.billing import reserve_order_book
 from app.catalog import get_class, load_styles
 from app.config import get_settings
-from app.models import Order, OrderStatus
+from app.models import Character, Order, OrderStatus
+from app.child_context import allowed_people
+from app.storage import download_bytes, upload_bytes, delete_object
 from app.moderation import moderate_text
 
 
@@ -229,7 +232,30 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
     session.add(order)
     await session.flush()
     await reserve_order_book(session, telegram_user_id, order)
-    await session.commit()
+    copied = []
+    try:
+        if order.character_id:
+            character = await session.get(Character, order.character_id, with_for_update=True, populate_existing=True)
+            if character is None or character.telegram_user_id != telegram_user_id:
+                raise ValueError("character_missing")
+            snapshot = deepcopy(character.context or {})
+            snapshot["people"] = allowed_people(snapshot)
+            for person in snapshot["people"]:
+                if person.get("photo_key"):
+                    key = f"orders/{order.id}/people/{person['id']}.jpg"
+                    upload_bytes(download_bytes(person["photo_key"]), key, "image/jpeg")
+                    copied.append(key)
+                    person["photo_key"] = key
+            order.child_context = snapshot
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        for key in copied:
+            try:
+                delete_object(key)
+            except Exception:
+                pass
+        raise
     await session.refresh(order)
     return order
 
