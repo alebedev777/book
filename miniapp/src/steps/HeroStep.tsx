@@ -95,12 +95,14 @@ export function HeroStep({
     <div className="looks">
       {savedCharacters.map((character) => {
         const look = latestReadyLook(character);
+        const selected = characterId === character.id && pickedStyleId === (look?.style_id ?? null);
         return (
-          <section className="hero-group" key={character.id}>
+          <section className={`hero-group${selected ? " on" : ""}`} key={character.id}>
             {look ? (
               <button
                 type="button"
-                className={`look-card ${characterId === character.id && pickedStyleId === look.style_id ? "on" : ""}`}
+                className="look-card"
+                aria-pressed={selected}
                 onClick={() => onChooseLook(character, look.style_id)}
               >
                 <img src={look.image_url || character.photo_url} alt="" />
@@ -112,7 +114,8 @@ export function HeroStep({
             ) : (
               <button
                 type="button"
-                className={`look-card ${characterId === character.id && pickedStyleId === null ? "on" : ""}`}
+                className="look-card"
+                aria-pressed={selected}
                 onClick={() => onChooseDraft(character)}
               >
                 <img src={character.photo_url} alt="" />

@@ -13,17 +13,24 @@
 .hero-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  padding: 4px;
+}
+
+.hero-group.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .hero-actions {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
+  margin: 0 8px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--line);
 }
 
 .hero-actions button {
@@ -120,17 +127,17 @@
   align-items: center;
   width: 100%;
   text-align: left;
-  border: 1px solid #e6d5c2;
-  background: var(--card);
-  border-radius: 18px;
+  border: 0;
+  background: transparent;
+  border-radius: 16px;
   padding: 10px;
   color: var(--ink);
   cursor: pointer;
 }
 
-.look-card.on {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.look-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .look-card.wait {
