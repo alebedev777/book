@@ -62,7 +62,7 @@ export function useBookSession(onNeedCreate: () => void) {
         if (!cancelled) setReferrals(next);
       })
       .catch(() => {
-        if (!cancelled) setReferrals({ count: 0, invited: [] });
+        if (!cancelled) setReferrals({ count: 0, bonus_books: 3, invited: [] });
       });
 
     const started = performance.now();

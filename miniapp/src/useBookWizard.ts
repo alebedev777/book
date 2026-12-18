@@ -163,6 +163,7 @@ export function useBookWizard() {
     picking,
     orderStatus: order?.status,
     factStands: Boolean(facts.storyClass?.fact_stands),
+    referralBonus: session.referrals?.bonus_books,
   });
   const numberedFlow = bookFlow(true, own, true, true);
   const progressStep = childContext.editing ? "hero" : step;

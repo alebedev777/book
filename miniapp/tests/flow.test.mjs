@@ -13,7 +13,7 @@ const { withCharacter, explain } = await vite.ssrLoadModule("/src/wizard.ts");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
 const { WaitStep } = await vite.ssrLoadModule("/src/steps/WaitStep.tsx");
-const { bindViewport } = await vite.ssrLoadModule("/src/telegram.ts");
+const { bindViewport, releaseKeyboard } = await vite.ssrLoadModule("/src/telegram.ts");
 
 const props = {
   childName: "Лена", childAge: "4", classTitle: "Новый сад",
@@ -51,7 +51,7 @@ test("При сбое нет обещания PDF, технических дет
   assert.doesNotMatch(copy.lede + html + explain(new Error("INTERNAL_ERROR")), /PDF|INTERNAL_ERROR|progress/);
 });
 
-test("Фокус без экранной клавиатуры не скрывает навигацию", (t) => {
+test("Поле прячет навигацию, а смена шага возвращает её до закрытия клавиатуры", (t) => {
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
   const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
   globalThis.HTMLTextAreaElement = class {};
@@ -65,10 +65,15 @@ test("Фокус без экранной клавиатуры не скрыва�
     delete globalThis.HTMLTextAreaElement;
   });
   const unbind = bindViewport();
-  assert.equal(root.dataset.keyboard, undefined);
+  assert.equal(root.dataset.keyboard, "open");
   viewport.height = 460;
   viewport.dispatchEvent(new Event("resize"));
   assert.equal(root.dataset.keyboard, "open");
+  releaseKeyboard();
+  assert.equal(root.dataset.keyboard, undefined);
+  viewport.dispatchEvent(new Event("resize"));
+  assert.equal(root.dataset.keyboard, undefined);
+  document.activeElement = null;
   viewport.height = 800;
   viewport.dispatchEvent(new Event("resize"));
   assert.equal(root.dataset.keyboard, undefined);

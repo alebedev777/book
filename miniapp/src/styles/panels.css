@@ -147,6 +147,12 @@
 
 .link-line {
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: 0.82rem;
+  text-align: left;
   word-break: break-all;
+  cursor: pointer;
 }

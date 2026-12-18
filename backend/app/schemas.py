@@ -111,6 +111,7 @@ class InviteeOut(BaseModel):
 
 class ReferralsOut(BaseModel):
     count: int
+    bonus_books: int
     invited: list[InviteeOut]
 
 

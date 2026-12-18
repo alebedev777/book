@@ -36,10 +36,17 @@ def book_delivery_caption(*, title: str, adult_note: str) -> str:
     return caption
 
 
-def _message_body(telegram_user_id: int, text: str, reply_markup: dict | None) -> dict:
+def _message_body(
+    telegram_user_id: int,
+    text: str,
+    reply_markup: dict | None,
+    parse_mode: str | None = None,
+) -> dict:
     body: dict = {"chat_id": telegram_user_id, "text": text}
     if reply_markup:
         body["reply_markup"] = reply_markup
+    if parse_mode:
+        body["parse_mode"] = parse_mode
     return body
 
 
@@ -48,13 +55,17 @@ def send_text_sync(
     telegram_user_id: int,
     text: str,
     reply_markup: dict | None = None,
+    parse_mode: str | None = None,
 ) -> None:
     settings = get_settings()
     if not settings.bot_token:
         raise RuntimeError("bot_token_missing")
     base = f"https://api.telegram.org/bot{settings.bot_token}"
     with httpx.Client(timeout=30) as client:
-        response = client.post(f"{base}/sendMessage", json=_message_body(telegram_user_id, text, reply_markup))
+        response = client.post(
+            f"{base}/sendMessage",
+            json=_message_body(telegram_user_id, text, reply_markup, parse_mode),
+        )
         response.raise_for_status()
 
 
@@ -84,6 +95,7 @@ async def send_text(
     telegram_user_id: int,
     text: str,
     reply_markup: dict | None = None,
+    parse_mode: str | None = None,
 ) -> None:
     settings = get_settings()
     if not settings.bot_token:
@@ -92,7 +104,7 @@ async def send_text(
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
             f"{base}/sendMessage",
-            json=_message_body(telegram_user_id, text, reply_markup),
+            json=_message_body(telegram_user_id, text, reply_markup, parse_mode),
         )
         response.raise_for_status()
 

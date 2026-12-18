@@ -341,6 +341,16 @@
   margin-bottom: 0;
 }
 
+html:not([data-keyboard="open"]) .detail .client-text.wide-compose {
+  flex: 3 1 0;
+}
+
+html:not([data-keyboard="open"]) .detail::after {
+  content: "";
+  flex: 1 1 0;
+  min-height: 0;
+}
+
 .detail .wide-compose textarea.wide-field {
   height: 100%;
 }

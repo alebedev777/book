@@ -12,6 +12,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand,
     CallbackQuery,
+    CopyTextButton,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -64,8 +65,9 @@ def navigation_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-async def show_menu(message: Message, user: User, text: str, markup=None) -> None:
+async def show_menu(message: Message, user: User, text: str, markup=None, *, parse_mode: str | None = None) -> None:
     """Keep the menu visible at the bottom of the chat."""
+    extra = {"parse_mode": parse_mode} if parse_mode else {}
     async with SessionLocal() as session:
         saved = await session.get(User, user.telegram_user_id)
         if saved is None:
@@ -77,14 +79,14 @@ async def show_menu(message: Message, user: User, text: str, markup=None) -> Non
             try:
                 await message.bot.edit_message_text(
                     chat_id=message.chat.id, message_id=previous_id,
-                    text=text, reply_markup=markup,
+                    text=text, reply_markup=markup, **extra,
                 )
                 return
             except TelegramBadRequest as exc:
                 if "message is not modified" in str(exc).lower():
                     return
                 logger.info("Menu edit failed; replacing card: %s", exc)
-        sent = await message.answer(text, reply_markup=markup)
+        sent = await message.answer(text, reply_markup=markup, **extra)
         saved.bot_menu_message_id = sent.message_id
         await session.commit()
         if previous_id and previous_id != sent.message_id:
@@ -102,18 +104,26 @@ def home_text(user: User) -> str:
 
 
 def invite_text(user: User) -> str:
-    settings = get_settings()
-    explanation = (
-        "Отправьте ссылку другу, который ещё не пользовался ботом. "
-        "При первом запуске по ссылке он получит в подарок "
-        "мини-книгу, где главный герой — его ребёнок."
+    bonus = get_settings().referral_bonus_books
+    books = f"{bonus} {book_word(bonus)}"
+    link = link_for(user)
+    link_line = f"`{link}`" if link.startswith("https://") else link
+    return (
+        "*Пригласите друга*\n\n"
+        "Отправьте ссылку другу, который ещё не открывал бота. "
+        f"После его первой оплаты на ваш баланс придёт *{books}*.\n\n"
+        "Нажмите на ссылку, чтобы скопировать:\n\n"
+        f"{link_line}"
     )
-    if settings.payments_enabled:
-        explanation += (
-            f"\n\nПосле первой оплаты друга начислим вам на баланс {settings.referral_bonus_books} "
-            f"{book_word(settings.referral_bonus_books)}."
-        )
-    return f"🎁 Подарите другу мини-книгу\n\n{explanation}\n\n{link_for(user)}"
+
+
+def invite_markup(user: User) -> InlineKeyboardMarkup | None:
+    link = referral_link(user.referral_code, BOT_USERNAME)
+    if not link:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Скопировать ссылку", copy_text=CopyTextButton(text=link)),
+    ]])
 
 
 def book_word(count: int) -> str:
@@ -282,7 +292,7 @@ async def on_start(message: Message) -> None:
         reply_markup=navigation_keyboard(),
     )
     invitation = (
-        "🎁 Первая мини-книга — в подарок. Добавьте имя и фото ребёнка, выберите тему, "
+        "🎁 Первая мини-книга из 4 страниц — в подарок каждому новому. Добавьте имя и фото ребёнка, выберите тему, "
         "а мы пришлём сюда книгу с иллюстрациями в PDF."
         if user.gift_available else
         "Можно придумать приключение перед сном или рассказать о том, что сейчас волнует ребёнка."
@@ -307,7 +317,7 @@ async def on_link(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await show_menu(message, user, invite_text(user))
+    await show_menu(message, user, invite_text(user), invite_markup(user), parse_mode="Markdown")
 
 
 async def on_navigation(message: Message) -> None:
@@ -437,7 +447,7 @@ async def on_link_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, invite_text(user))
+    await show_menu(callback.message, user, invite_text(user), invite_markup(user), parse_mode="Markdown")
     await callback.answer()
 
 
@@ -506,13 +516,14 @@ async def on_pay(callback: CallbackQuery) -> None:
     await callback.answer("Оплата отмечена")
     if referrer_id is not None:
         try:
+            bonus = settings.referral_bonus_books
             await send_text(
                 telegram_user_id=referrer_id,
                 text=(
-                    "По вашей ссылке оплатили пакет. "
-                    f"На баланс начислено {settings.referral_bonus_books} "
-                    f"{book_word(settings.referral_bonus_books)}."
+                    "*По вашей ссылке оплатили пакет.*\n"
+                    f"На баланс начислено *{bonus} {book_word(bonus)}*."
                 ),
+                parse_mode="Markdown",
             )
         except Exception:
             logger.exception("referrer notice failed user=%s", referrer_id)

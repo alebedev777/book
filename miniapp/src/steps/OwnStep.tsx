@@ -35,7 +35,8 @@ export function OwnStep({ talk, initData }: { talk: Talk; initData: string }) {
         onChange={talk.setDraft}
         placeholder="Ваше сообщение"
         maxLength={2000}
-        label="Сообщение"
+        rows={1}
+        growMax={120}
         onSend={() => void talk.send(initData)}
         sending={talk.busy}
       />

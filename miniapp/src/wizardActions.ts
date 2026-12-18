@@ -14,6 +14,7 @@ import { orderForm } from "./orderForm";
 import type { useOwnTalk } from "./ownTalk";
 import { useHeroDraft } from "./useHeroDraft";
 import { useStoryDraft } from "./useStoryDraft";
+import { releaseKeyboard } from "./telegram";
 import { withCharacter, compressImage, explain, TELEGRAM_HINT, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
 
@@ -157,6 +158,7 @@ export function wizardActions(input: {
   }
 
   function goBack() {
+    releaseKeyboard();
     if (hero.editor) {
       closeEditor();
       return;
@@ -254,6 +256,7 @@ export function wizardActions(input: {
   }
 
   function goNext() {
+    releaseKeyboard();
     if (!canAdvance) return;
     if (step === "hero" && !hero.creating && hero.characterId) {
       const character = me?.characters.find((item) => item.id === hero.characterId) ?? null;

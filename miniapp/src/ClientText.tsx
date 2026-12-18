@@ -7,9 +7,11 @@ export function ClientText({
   onChange,
   placeholder = "Опишите подробно — текстом или голосом",
   maxLength = 1000,
+  rows,
+  growMax,
   autoFocus = false,
   withVoice = true,
-  label = "Сообщение",
+  label,
   onSend,
   sending = false,
 }: {
@@ -18,6 +20,8 @@ export function ClientText({
   onChange: (next: string) => void;
   placeholder?: string;
   maxLength?: number;
+  rows?: number;
+  growMax?: number;
   autoFocus?: boolean;
   withVoice?: boolean;
   label?: ReactNode;
@@ -33,6 +37,8 @@ export function ClientText({
       onChange={onChange}
       placeholder={placeholder}
       maxLength={maxLength}
+      rows={rows}
+      growMax={growMax}
       autoFocus={autoFocus}
       withVoice={withVoice}
       onSend={onSend}

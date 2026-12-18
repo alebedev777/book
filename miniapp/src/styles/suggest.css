@@ -29,10 +29,37 @@
 }
 
 .own-theme .client-text.wide-compose,
-.own-theme .wide-field-box,
-.own-theme .wide-compose textarea.wide-field {
+.own-theme .wide-field-box {
   flex: none;
   height: auto;
+}
+
+.own-theme .wide-field-box {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid #e6d5c2;
+  border-radius: 22px;
+  background: #fffdf9;
+}
+
+.own-theme .wide-compose textarea.wide-field {
+  flex: 1;
+  width: auto;
+  min-height: 24px;
+  max-height: 120px;
+  height: auto;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.own-theme .wide-field-box .mic,
+.own-theme .wide-field-box .own-send {
+  position: static;
 }
 
 .own-log {
