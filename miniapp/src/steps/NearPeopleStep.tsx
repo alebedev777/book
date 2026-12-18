@@ -21,7 +21,6 @@ export function NearPeopleStep({ people, editor, onEdit, onSave, onDelete, loadi
       <h2>Пока никого не добавили</h2>
       <p>Добавьте близкого человека или питомца, чтобы они могли появляться в сказках.</p>
     </div>
-    <p className="quiet">Это необязательно. Можно пропустить и заполнить позже в карточке ребёнка.</p>
     <button type="button" className="ghost" onClick={() => onEdit("new")}>Добавить близкого</button>
   </fieldset>;
   return <fieldset className="child-context" disabled={loading}>
