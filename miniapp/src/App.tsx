@@ -52,7 +52,7 @@ export function App() {
           panel={wizard.panel}
           clientName={wizard.clientName}
           clientPhoto={wizard.clientPhoto}
-          showStepActions={wizard.step !== "wait" && !(wizard.step === "near_people" && wizard.childContext.personEditor)}
+          showStepActions={wizard.step !== "wait" && !(wizard.step === "near_people" && (wizard.childContext.personEditor || !wizard.nearPeople.length))}
           onOpenPanel={wizard.openPanel}
           onOpenFlow={wizard.showFlow}
           showMenu={wizard.profileLoaded}

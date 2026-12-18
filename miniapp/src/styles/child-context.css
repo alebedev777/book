@@ -11,11 +11,8 @@
 .context-custom { display: flex; gap: 8px; margin-top: 12px; }
 .context-custom input { min-width: 0; flex: 1; }
 .context-custom button, .person-actions button, .context-skip { border: 0; background: transparent; color: var(--accent); padding: 10px 0; cursor: pointer; }
-.child-context input:not([type="checkbox"]):not([type="file"]), .child-context textarea { width: 100%; padding: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; font-size: 16px; }
-.child-context input:focus-visible, .child-context textarea:focus-visible, .child-context button:focus-visible, .context-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.context-empty { text-align: center; padding: 20px 12px; color: var(--muted); }
-.context-empty > span { display: block; font-size: 3rem; color: var(--accent); margin-bottom: 12px; }
-.context-empty p { font-size: .9rem; }
+.child-context input:not([type="checkbox"]):not([type="file"]), .child-context textarea:not(.wide-field), .child-context select { width: 100%; padding: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; font-size: 16px; }
+.child-context select:focus-visible, .child-context input:focus-visible, .child-context textarea:focus-visible, .child-context button:focus-visible, .context-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .person-card { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 .person-heading { display: flex; gap: 12px; align-items: center; }
 .person-heading img, .person-avatar { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 16px; }
@@ -25,10 +22,23 @@
 .person-card .person-description { margin-top: 14px; font-size: .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .person-actions { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: .85rem; }
 .person-form > label { display: grid; gap: 8px; }
-.person-photo { display: grid; justify-items: start; gap: 12px; }
-.person-photo h2 { margin-bottom: 0; }
-.person-photo > img { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; }
-.child-context .context-check { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
-.context-check input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 .person-form-actions { display: flex; gap: 12px; }
 .person-form-actions > button { flex: 1; }
+
+.person-identity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.person-identity label { display: grid; gap: 8px; min-width: 0; }
+.child-context select { color: var(--ink); min-height: 48px; }
+.person-photo { display: flex; align-items: center; gap: 16px; }
+.person-photo-control { position: relative; flex: none; }
+.person-photo-pick { width: 88px; height: 88px; border: 1px dashed var(--accent); background: var(--accent-soft); border-radius: 20px; color: var(--accent); display: grid; place-content: center; justify-items: center; gap: 5px; cursor: pointer; overflow: hidden; position: relative; padding: 0; }
+.person-photo-pick svg { width: 27px; height: 27px; }
+.person-photo-pick span { font-size: .75rem; }
+.person-photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+.person-photo-pick.has-photo { display: block; border-style: solid; }
+.person-photo-pick.has-photo span { position: absolute; inset: auto 0 0; background: rgba(42, 34, 27, .65); color: white; padding: 5px; }
+.person-photo-remove { position: absolute; top: -8px; right: -8px; width: 32px; height: 32px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.person-photo-note { min-width: 0; }
+.person-photo-note strong { font-size: .9rem; font-weight: 600; }
+.person-photo-note p { color: var(--muted); font-size: .78rem; margin-top: 5px; }
+.person-form .wide-compose { min-width: 0; }
+.person-form-actions .primary:disabled { opacity: .4; cursor: default; box-shadow: none; }

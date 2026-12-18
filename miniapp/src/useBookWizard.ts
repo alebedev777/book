@@ -95,7 +95,7 @@ export function useBookWizard() {
   const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
   const creditsLeft = !paymentsOn || Boolean(me?.gift_available) || (me?.books_balance ?? 0) > 0;
-  const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor) || canMove({
+  const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor && context.people.length > 0) || canMove({
     step,
     canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 && validAge(hero.childAge) : hero.characterId !== null,
     canPhotoNext: hero.photo !== null && hero.consent,
@@ -178,7 +178,7 @@ export function useBookWizard() {
     step,
     flow,
     stepNumber,
-    copy: !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: `Рядом с ребёнком: ${hero.childName}` } : copy,
+    copy: !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,
     order,
