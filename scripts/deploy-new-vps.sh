@@ -46,6 +46,18 @@ set_env MINI_APP_URL "https://${DOMAIN}/"
 set_env API_PUBLIC_URL "https://${DOMAIN}"
 set_env VITE_API_URL "https://${DOMAIN}"
 
+if ! grep -q '^BOT_TOKEN=.' .env; then
+  if [[ ! -t 0 ]]; then
+    echo "BOT_TOKEN is missing in .env. Run this script interactively or set it first." >&2
+    exit 1
+  fi
+  printf 'Telegram BOT_TOKEN (input is hidden): '
+  read -r -s BOT_TOKEN
+  printf '\n'
+  [[ -n "$BOT_TOKEN" ]] || { echo "BOT_TOKEN is required." >&2; exit 1; }
+  set_env BOT_TOKEN "$BOT_TOKEN"
+fi
+
 chmod +x scripts/init-letsencrypt.sh
 ./scripts/init-letsencrypt.sh "$EMAIL"
 echo "Ready: https://${DOMAIN}/"
