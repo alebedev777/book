@@ -1,8 +1,9 @@
 import { useRef } from "react";
 
-export function PhotoPicker({ photoUrl, alt, onPhoto }: {
+export function PhotoPicker({ photoUrl, alt, removeLabel = "Удалить фото", onPhoto }: {
   photoUrl: string | null;
   alt: string;
+  removeLabel?: string | null;
   onPhoto: (file: File | null) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -10,9 +11,9 @@ export function PhotoPicker({ photoUrl, alt, onPhoto }: {
     <button type="button" className={`photo-picker-tile${photoUrl ? " has-photo" : ""}`}
       aria-label={photoUrl ? "Заменить фото" : "Добавить фото"} onClick={() => input.current?.click()}>
       {photoUrl ? <img src={photoUrl} alt={alt} /> : <PhotoIcon />}
-      <span>{photoUrl ? "Заменить" : "Добавить фото"}</span>
+      <span>{photoUrl && <PhotoIcon />}{photoUrl ? "Заменить" : "Добавить фото"}</span>
     </button>
-    {photoUrl && <button type="button" className="photo-picker-remove" aria-label="Удалить фото" onClick={() => {
+    {photoUrl && removeLabel && <button type="button" className="photo-picker-remove" aria-label={removeLabel} onClick={() => {
       onPhoto(null);
       if (input.current) input.current.value = "";
     }}>×</button>}

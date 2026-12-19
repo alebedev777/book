@@ -130,20 +130,7 @@
   background: #9d341f;
 }
 
-.edit-photo {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 22px;
-}
-
-.edit-photo img {
-  width: 72px;
-  height: 72px;
-  border-radius: 16px;
-  object-fit: cover;
-  background: #efe4d4;
-}
+.hero-edit .hero-photo-card { margin-top: 22px; }
 
 .look-card {
   display: flex;

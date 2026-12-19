@@ -1,4 +1,5 @@
 import type { Character } from "../api";
+import { PhotoPicker } from "../PhotoPicker";
 import { HeroChildForm } from "../AgeField";
 import { latestReadyLook } from "../wizard";
 
@@ -13,7 +14,6 @@ export function HeroStep({
   childAge,
   editName,
   editAge,
-  editPhoto,
   editPhotoUrl,
   onChildName,
   onChildAge,
@@ -37,7 +37,6 @@ export function HeroStep({
   childAge: string;
   editName: string;
   editAge: string;
-  editPhoto: File | null;
   editPhotoUrl: string | null;
   onChildName: (next: string) => void;
   onChildAge: (next: string) => void;
@@ -75,18 +74,18 @@ export function HeroStep({
           onName={onEditName}
           onAge={onEditAge}
         />
-        <div className="edit-photo">
-          <img src={editPhotoUrl || editor.photo_url} alt="" />
-          <label className="photo-btn">
-            {editPhoto ? "Другое фото" : "Заменить фото"}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(event) => onEditPhoto(event.target.files?.[0] ?? null)}
-            />
-          </label>
+        <div className="hero-photo-card">
+          <PhotoPicker
+            photoUrl={editPhotoUrl ?? editor.photo_url}
+            alt="Фото ребёнка"
+            removeLabel={editPhotoUrl ? "Отменить замену фото" : null}
+            onPhoto={onEditPhoto}
+          />
+          <div className="person-photo-note">
+            <strong>Фото ребёнка</strong>
+            <p>Для следующих книг мы нарисуем героя по новому фото.</p>
+          </div>
         </div>
-        <p className="quiet">Для следующих книг мы нарисуем героя по новому фото.</p>
       </div>
     );
   }

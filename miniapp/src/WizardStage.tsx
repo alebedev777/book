@@ -99,7 +99,6 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           childAge={props.childAge}
           editName={props.editName}
           editAge={props.editAge}
-          editPhoto={props.editPhoto}
           editPhotoUrl={props.editPhotoUrl}
           onChildName={props.onChildName}
           onChildAge={props.onChildAge}
