@@ -255,6 +255,17 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(result.review["draft"]["brief_check"]["ok"])
         self.assertEqual(self.counts()["concepts"], 1)
 
+    def test_dialogue_line_break_is_restored_in_evidence_without_rewriting(self):
+        prose = deepcopy(PROSE)
+        prose["pages"][1]["text"] = "Маша отступила.\n— Подожди!"
+        verdict = review()
+        verdict["facts"][0]["quote"] = "Маша отступила. — Подожди!"
+        self.responses["prose"] = [prose]
+        self.responses["review"] = [verdict]
+        result = self.generate()
+        self.assertEqual(self.counts()["review"], 1)
+        self.assertEqual(result.review["final"]["facts"][0]["quote"], prose["pages"][1]["text"])
+
     def test_missing_verbatim_quote_requires_revision(self):
         verdict = review()
         verdict["facts"][0]["quote"] = "несуществующая цитата"

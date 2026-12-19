@@ -1,3 +1,5 @@
+import re
+
 from app.llm_json import complete_json
 from app.observability import observe
 from app.schemas import StoryBook
@@ -58,6 +60,15 @@ def _rewrite(**variables: object) -> _Prose:
     )
 
 
+def _verbatim_excerpt(text: str, excerpt: str) -> str | None:
+    """Keep the original whitespace in the audit even if the reviewer flattened dialogue."""
+    if excerpt in text:
+        return excerpt
+    pattern = r"\s+".join(map(re.escape, excerpt.split()))
+    match = re.search(pattern, text)
+    return match.group() if match else None
+
+
 @observe(name="review")
 def _reviewed(
     prose: _Prose,
@@ -94,12 +105,15 @@ def _reviewed(
         if not parent_request or not verdict["criteria"]["brief_fidelity"]["ok"]:
             return False
         facts = verdict["facts"]
-        return not facts or any(
-            fact["source"] not in parent_request
-            or fact["page"] > len(book.pages)
-            or fact["quote"] not in book.pages[fact["page"] - 1].text
-            for fact in facts
-        )
+        for fact in facts:
+            if fact["page"] > len(book.pages):
+                return True
+            source = _verbatim_excerpt(parent_request, fact["source"])
+            quote = _verbatim_excerpt(book.pages[fact["page"] - 1].text, fact["quote"])
+            if not source or not quote:
+                return True
+            fact.update(source=source, quote=quote)
+        return not facts
 
     # An incomplete review needs another reading, not another book.
     try:
