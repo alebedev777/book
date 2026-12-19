@@ -42,6 +42,13 @@ class StoryCatalogTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "story_required"):
             await self.order("hard", "death")
 
+    async def test_adventure_keeps_parent_detail_and_archived_books_keep_their_plot(self):
+        order = await self.order("adventure", "treasure-hunt", story_problem="Капитан любит звёзды")
+        self.assertEqual(order.story_problem, "Капитан любит звёзды")
+        self.assertEqual(order.story_register, "wonder")
+        self.assertIn("карту", format_class_brief(order.theme_id))
+        self.assertIn("вагон", format_class_brief("last-carriage"))
+
     async def test_focus_reaches_brief_and_conflicting_selection_rolls_back(self):
         focus = "Первым минутам в группе после ухода"
         order = await self.order("school", "morning-goodbye", story_scene=focus)

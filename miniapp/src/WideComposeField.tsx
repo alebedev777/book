@@ -15,6 +15,8 @@ export function WideComposeField({
   withVoice = true,
   onSend,
   sending = false,
+  canSend = value.trim().length >= 2,
+  sendLabel = "Отправить",
 }: {
   className?: string;
   id: string;
@@ -29,11 +31,13 @@ export function WideComposeField({
   withVoice?: boolean;
   onSend?: () => void;
   sending?: boolean;
+  canSend?: boolean;
+  sendLabel?: string;
 }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const speech = useSpeechField(value, onChange, maxLength);
   const hasText = value.trim().length > 0;
-  const showMic = withVoice && (speech.listening || !hasText || !onSend);
+  const showMic = withVoice && (!hasText || !onSend || (speech.listening && !canSend));
 
   useEffect(() => {
     if (!autoFocus) return;
@@ -73,6 +77,7 @@ export function WideComposeField({
           onKeyDown={(event) => {
             if (!onSend || event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
+            if (sending || !canSend) return;
             if (speech.listening) speech.stop();
             onSend();
           }}
@@ -83,8 +88,8 @@ export function WideComposeField({
           <button
             type="button"
             className="own-send"
-            disabled={sending || value.trim().length < 2}
-            aria-label={sending ? "Отправляем…" : "Отправить"}
+            disabled={sending || !canSend}
+            aria-label={sending ? "Отправляем…" : sendLabel}
             onClick={() => {
               if (speech.listening) speech.stop();
               onSend();

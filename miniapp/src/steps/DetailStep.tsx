@@ -11,6 +11,7 @@ export function DetailStep({
   onProblem,
   onRegister,
   onSend,
+  canSend,
 }: {
   compact?: boolean;
   literalOnly?: boolean;
@@ -19,7 +20,8 @@ export function DetailStep({
   register: Register;
   onProblem: (next: string) => void;
   onRegister: (next: Register) => void;
-  onSend?: () => void;
+  onSend: () => void;
+  canSend: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const field = (
@@ -33,6 +35,8 @@ export function DetailStep({
       maxLength={2000}
       label={compact ? undefined : "Какая деталь у вас своя?"}
       onSend={onSend}
+      canSend={canSend}
+      sendLabel="Дальше"
     />
   );
   const registerChoice = !literalOnly && (

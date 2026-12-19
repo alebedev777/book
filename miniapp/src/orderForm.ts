@@ -17,6 +17,7 @@ export function orderForm(input: {
   form.append("init_data", input.initData);
   form.append("character_id", input.characterId);
   form.append("style_id", input.styleId);
+  form.append("story_register", input.register);
   if (input.own) {
     form.append("door_id", OWN_DOOR);
     form.append("custom_theme", input.ownTheme.trim());
@@ -28,6 +29,5 @@ export function orderForm(input: {
   if (input.who) form.append("story_who", input.who);
   if (input.scene) form.append("story_scene", input.scene);
   if (input.problem.trim()) form.append("story_problem", input.problem.trim());
-  form.append("story_register", input.register);
   return form;
 }

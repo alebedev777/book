@@ -23,6 +23,10 @@ test("Своя история открывает оба списка, а гот�
     assert.ok(custom.indexOf("Своя история") < custom.indexOf(door.classes[0].title_ru));
     assert.match(custom, /id="section-story"/);
     assert.match(custom, /Записать голосом/);
+    const filled = render({ step: "class", door, classId: "own", problem: "Летим к звёздам",
+      canAdvance: true, goNext() {} });
+    assert.match(filled, /aria-label="Дальше"/);
+    assert.doesNotMatch(filled, /Записать голосом/);
   }
   const door = LOCAL_DOORS.find((item) => item.id === "home");
   const storyClass = door.classes.find((item) => item.id === "toy-homes");

@@ -67,11 +67,11 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
         >
           {props.classId === OWN_DOOR && <WideComposeField className="card-input" id="section-story"
             value={props.problem} onChange={props.onProblem} placeholder="О чём будет ваша история?"
-            maxLength={2000} rows={2} growMax={160} />}
+            maxLength={2000} rows={2} growMax={160} onSend={props.goNext} canSend={props.canAdvance} sendLabel="Дальше" />}
           {props.storyClass?.detail_optional && !props.conflict && (
             <DetailStep key={props.classId} compact problem={props.problem} hint={props.storyClass.hint}
               register={props.register} literalOnly={props.storyClass.fact_stands}
-              onRegister={props.onRegister} onProblem={props.onProblem} />
+              onRegister={props.onRegister} onProblem={props.onProblem} onSend={props.goNext} canSend={props.canAdvance} />
           )}
         </ClassStep>
       )}
@@ -83,6 +83,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           register={props.register}
           onProblem={props.onProblem}
           onRegister={props.onRegister}
+          canSend={props.canAdvance}
           onSend={props.goNext}
         />
       )}
