@@ -37,6 +37,7 @@ export function wizardActions(input: {
   flow: Step[];
   hasSaved: boolean;
   own: boolean;
+  ownTheme: string;
   canAdvance: boolean;
   facts: { whoOwn?: string; sceneOwn?: string };
   panel: Panel | null;
@@ -195,7 +196,7 @@ export function wizardActions(input: {
           characterId: hero.characterId,
           styleId: story.styleId,
           own,
-          ownTheme: story.ownTheme,
+          ownTheme: input.ownTheme,
           doorId: story.doorId,
           classId: story.classId,
           who: facts.whoOwn || story.whoId || "",

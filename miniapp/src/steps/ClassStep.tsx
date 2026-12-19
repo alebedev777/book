@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Door } from "../api";
-import { SCENES, type Scene } from "../wizard";
+import { OWN_DOOR, SCENES, type Scene } from "../wizard";
 
 export function ClassStep({
   door,
@@ -36,6 +36,13 @@ export function ClassStep({
 
   return (
     <div className="classes">
+      <div className="class-slot">
+        <button type="button" className={`class-card ${classId === OWN_DOOR ? "on" : ""}`}
+          aria-expanded={classId === OWN_DOOR} onClick={() => onChooseClass(OWN_DOOR)}>
+          <span className="theme-text"><strong>Своя история</strong><em>Описать свою ситуацию или идею</em></span>
+        </button>
+        {classId === OWN_DOOR && children}
+      </div>
       {door.classes.map((item) => {
         const selected = classId === item.id;
         return (
@@ -55,7 +62,6 @@ export function ClassStep({
               <div className="class-note">
                 <div className="class-note-body">
                   <div className="class-note-card">
-                    {item.detail_optional && <p>{item.promise}</p>}
                     {conflict && <p role="alert">В анкете выбрано «{conflict}». Выберите другую историю или измените исключение в анкете ребёнка.</p>}
                     {item.focus_options?.length ? <>
                       <p className="field-label">Чему уделим больше места?</p>

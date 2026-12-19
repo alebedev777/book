@@ -1,5 +1,7 @@
 import type { BookWizard } from "./useBookWizard";
 import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
+import { OWN_DOOR } from "./wizard";
+import { WideComposeField } from "./WideComposeField";
 import { stylePreview } from "./previews";
 import { ChildProfileStep } from "./steps/ChildProfileStep";
 import { NearPeopleStep } from "./steps/NearPeopleStep";
@@ -63,12 +65,13 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onScene={props.onScene}
           onSceneCustom={props.onSceneCustom}
         >
+          {props.classId === OWN_DOOR && <WideComposeField className="card-input" id="section-story"
+            value={props.problem} onChange={props.onProblem} placeholder="О чём будет ваша история?"
+            maxLength={2000} rows={2} growMax={160} />}
           {props.storyClass?.detail_optional && !props.conflict && (
-            <details className="context-more" key={props.classId}>
-              <summary>{props.storyClass.fact_stands ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}</summary>
-              <DetailStep problem={props.problem} hint={props.storyClass.hint} register={props.register}
-                literalOnly={props.storyClass.fact_stands} onRegister={props.onRegister} onProblem={props.onProblem} />
-            </details>
+            <DetailStep key={props.classId} compact problem={props.problem} hint={props.storyClass.hint}
+              register={props.register} literalOnly={props.storyClass.fact_stands}
+              onRegister={props.onRegister} onProblem={props.onProblem} />
           )}
         </ClassStep>
       )}
