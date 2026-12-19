@@ -24,7 +24,6 @@ class PipelineTests(unittest.TestCase):
         self.responses = {}
         self.settings = get_settings().model_copy(
             update={
-                "story_max_attempts": 2,
                 "moderate_story_text": False,
             }
         )
@@ -51,7 +50,6 @@ class PipelineTests(unittest.TestCase):
             "situation": SITUATION,
             "spine": SPINE,
             "prose": PROSE,
-            "rewrite": PROSE,
             "review": review(),
         }
         return deepcopy(defaults[name])
@@ -80,11 +78,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v9")
+        self.assertEqual(result.review["prompt_version"], "v10")
         self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v9/") for item in result.review["prompts"]
+                item["name"].startswith("book/v10/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -98,13 +96,18 @@ class PipelineTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "review_schema"):
                 _normalize_review(verdict, 4)
 
-    def test_sequence_failure_triggers_replanning_before_acceptance(self):
+    def rejected(self, **overrides):
+        with self.assertRaises(StoryQualityError) as raised:
+            self.generate(**overrides)
+        self.assertEqual(len(raised.exception.audit["attempts"]), 1)
+        self.assertTrue(all(count == 1 for count in self.counts().values()))
+        return raised.exception.audit
+
+    def test_sequence_failure_stops_before_another_purchase(self):
         verdict = review()
         verdict["sequence_editor"]["continuity"] = {"ok": False, "reason": "Pages 2 and 3 conflict"}
-        self.responses["review"] = [verdict, review()]
-        result = self.generate()
-        self.assertEqual(self.counts()["spine"], 2)
-        self.assertEqual(result.review["attempts"][0]["final"]["repair"], "plan")
+        self.responses["review"] = [verdict]
+        self.assertEqual(self.rejected()["final"]["repair"], "plan")
 
     def test_new_spine_cannot_silently_change_assigned_moves(self):
         situation = _Situation.model_validate(SITUATION)
@@ -116,7 +119,6 @@ class PipelineTests(unittest.TestCase):
         _ensure_spine(spine, 4, situation, [1, 2, 3, 3])
 
     def test_every_editorial_step_receives_request_without_photo_description(self):
-        self.responses["review"] = [review("prose"), review()]
         self.generate()
         for name, variables in self.calls:
             with self.subTest(stage=name):
@@ -167,48 +169,54 @@ class PipelineTests(unittest.TestCase):
             expected = format_class_brief(theme, who=who, child_age=5)
             self.assertIn(expected, _theme_blocks(theme, "", "Деталь", who, "", 5)[0])
 
-    def test_prose_defect_rewrites_without_replanning(self):
-        self.responses["review"] = [review("prose"), review()]
+    def test_single_edit_is_checked_in_place_without_another_generation(self):
+        verdict = review()
+        verdict["pages"][0]["replacement"] = "Маша вышла на площадку."
+        self.responses["review"] = [verdict]
         result = self.generate()
-        self.assertTrue(result.review["rewritten"])
-        self.assertEqual(self.counts()["situation"], 1)
-        self.assertEqual(self.counts()["rewrite"], 1)
-        self.assertEqual(self.counts()["review"], 2)
+        self.assertEqual(result.book.pages[0].text, "Маша вышла на площадку.")
+        self.assertIn("Маша вышла на площадку.", self.calls[-1][1]["prose_json"])
+        self.assertEqual(result.review["final"]["pages"][0]["original"], PROSE["pages"][0]["text"])
+        self.assertEqual(self.counts(), Counter(["concepts", "concept_review", "situation", "spine", "prose", "review", "brief_check"]))
 
-    def test_plot_defect_replans_same_concept_without_cosmetic_rewrite(self):
-        self.responses["review"] = [review("plan", "causality"), review()]
-        self.generate()
-        self.assertEqual(self.counts()["situation"], 2)
-        self.assertEqual(self.counts()["concepts"], 1)
-        self.assertEqual(self.counts()["rewrite"], 0)
-        replans = [variables for name, variables in self.calls if name == "situation"]
-        self.assertIn("A specific defect", replans[1]["feedback_json"])
+    def test_editor_receives_local_issues_and_can_fix_them_in_one_response(self):
+        prose = deepcopy(PROSE)
+        prose["pages"][0]["text"] = "слово " * 100
+        self.responses["prose"] = [prose]
+        verdict = review()
+        verdict["pages"][0]["replacement"] = PROSE["pages"][0]["text"]
+        self.responses["review"] = [verdict]
+        result = self.generate()
+        warnings = json.loads(dict(self.calls)["review"]["page_warnings"])
+        self.assertIn("максимум 90", warnings["1"][0])
+        self.assertEqual(result.review["final"]["pages"][0]["code"], [])
+        self.assertEqual(len(self.calls), 7)
 
-    def test_uninteresting_concept_is_replaced(self):
-        self.responses["review"] = [review("concept", "interest"), review()]
-        self.generate()
-        self.assertEqual(self.counts()["concepts"], 2)
-        self.assertEqual(self.counts()["concept_review"], 2)
-        self.assertEqual(self.counts()["rewrite"], 0)
+    def test_editor_cannot_replace_the_book_or_bypass_local_checks(self):
+        for edits in (["текст " * 120], ["Тут", "Там"]):
+            self.calls.clear()
+            verdict = review()
+            for page, edit in zip(verdict["pages"], edits):
+                page["replacement"] = edit
+            self.responses["review"] = [verdict]
+            self.assertFalse(self.rejected()["final"]["ok"])
 
-    def test_exhausted_budget_never_returns_rejected_book(self):
-        self.responses["review"] = [review("prose")] * 4
-        with self.assertRaises(StoryQualityError) as raised:
-            self.generate()
-        self.assertFalse(raised.exception.audit["final"]["ok"])
-        self.assertEqual(len(raised.exception.audit["attempts"]), 2)
-        self.assertEqual(self.counts()["review"], 4)
-        self.assertEqual(self.counts()["rewrite"], 2)
-        self.assertTrue(raised.exception.audit["prompts"])
+    def test_every_kind_of_rejection_stops_in_one_pass(self):
+        for kind, criterion in (("plan", "causality"), ("concept", "interest"), ("prose", None)):
+            self.calls.clear()
+            self.responses["review"] = [review(kind, criterion)]
+            audit = self.rejected()
+            self.assertEqual(audit["final"]["repair"], kind)
+            self.assertEqual(self.counts()["prose"], 1)
+            self.assertTrue(audit["prompts"])
 
     def test_all_concepts_rejected_does_not_write_prose(self):
         rejected = deepcopy(SELECTION)
         rejected["selected_id"] = None
         for item in rejected["candidates"]:
             item["ok"] = False
-        self.responses["concept_review"] = [rejected, rejected]
-        with self.assertRaises(StoryQualityError):
-            self.generate()
+        self.responses["concept_review"] = [rejected]
+        self.rejected()
         self.assertEqual(self.counts()["prose"], 0)
         self.assertEqual(self.counts()["situation"], 0)
 
@@ -220,13 +228,11 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(self.generate().review["final"]["ok"])
         self.assertEqual(self.counts()["rewrite"], 0)
 
-    def test_bed_is_not_flagged_as_blood(self):
+    def test_foreign_token_stops_without_regeneration(self):
         prose = deepcopy(PROSE)
         prose["pages"][0]["text"] += " Гул echo по лестнице."
         self.responses["prose"] = [prose]
-        result = self.generate()
-        self.assertIn("echo", result.review["draft"]["pages"][0]["code"][0])
-        self.assertEqual(self.counts()["rewrite"], 1)
+        self.assertIn("echo", self.rejected()["final"]["pages"][0]["code"][0])
 
     def test_bed_word_is_accepted(self):
         prose = deepcopy(PROSE)
@@ -238,21 +244,18 @@ class PipelineTests(unittest.TestCase):
         prose = deepcopy(PROSE)
         prose["pages"][0]["text"] += " Тuk!"
         self.responses["prose"] = [prose]
-        self.assertTrue(self.generate().review["rewritten"])
-        self.assertEqual(self.counts()["rewrite"], 1)
+        self.assertFalse(self.rejected()["final"]["ok"])
 
     def test_invented_fact_evidence_requires_revision(self):
-        self.responses["brief_check"] = [{"ok": False, "reason": "Страх зеркала подменил страх лифта"}]
-        result = self.generate()
-        self.assertEqual(result.review["draft"]["repair"], "concept")
-        self.assertEqual(self.counts()["concepts"], 2)
+        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена запроса"}]
+        self.assertEqual(self.rejected()["final"]["repair"], "concept")
 
     def test_paraphrase_is_decided_by_semantic_editor(self):
         prose = deepcopy(PROSE)
         prose["pages"][1]["text"] = "Двери кабины разошлись. Маша отступила."
         self.responses["prose"] = [prose]
         result = self.generate()
-        self.assertTrue(result.review["draft"]["brief_check"]["ok"])
+        self.assertTrue(result.review["final"]["brief_check"]["ok"])
         self.assertEqual(self.counts()["concepts"], 1)
 
     def test_dialogue_line_break_is_restored_in_evidence_without_rewriting(self):
@@ -270,48 +273,31 @@ class PipelineTests(unittest.TestCase):
         verdict = review()
         verdict["facts"][0]["quote"] = "несуществующая цитата"
         self.responses["review"] = [verdict, verdict]
-        self.assertFalse(self.generate().review["draft"]["ok"])
+        self.assertFalse(self.rejected()["final"]["ok"])
 
     def test_nonadjacent_page_copy_requires_replanning(self):
         prose = deepcopy(PROSE)
         prose["pages"][3]["text"] = prose["pages"][0]["text"]
         self.responses["prose"] = [prose]
-        self.assertEqual(self.generate().review["draft"]["repair"], "plan")
+        self.assertEqual(self.rejected()["final"]["repair"], "plan")
 
     def test_word_overflow_overrules_positive_llm_verdict(self):
         prose = deepcopy(PROSE)
         prose["pages"][0]["text"] = "слово " * 100
         self.responses["prose"] = [prose]
-        result = self.generate()
-        self.assertTrue(result.review["rewritten"])
-        self.assertFalse(result.review["draft"]["ok"])
-        self.assertIn("максимум 90", result.review["draft"]["pages"][0]["code"][0])
+        self.assertIn("максимум 90", self.rejected()["final"]["pages"][0]["code"][0])
 
-    def test_exact_repeated_pages_trigger_replanning(self):
+    def test_exact_repeated_pages_are_rejected(self):
         prose = deepcopy(PROSE)
         prose["pages"][1]["text"] = prose["pages"][0]["text"]
         self.responses["prose"] = [prose]
-        result = self.generate()
-        self.assertEqual(result.review["draft"]["repair"], "plan")
-        self.assertEqual(self.counts()["situation"], 2)
+        self.assertEqual(self.rejected()["final"]["repair"], "plan")
 
     def test_missing_review_criterion_fails_closed(self):
         bad = review()
         del bad["criteria"]["interest"]
-        self.responses["review"] = [bad] * 4
-        with self.assertRaises(StoryQualityError) as raised:
-            self.generate()
-        self.assertIn(
-            "review_schema", raised.exception.audit["attempts"][-1]["contract_error"]
-        )
-
-    def test_incomplete_review_retries_reading_without_regenerating_story(self):
-        self.responses["review"] = [{"ok": True}, review()]
-        result = self.generate()
-        self.assertTrue(result.review["final"]["ok"])
-        self.assertEqual(self.counts()["review"], 2)
-        self.assertEqual(self.counts()["prose"], 1)
-        self.assertEqual(self.counts()["situation"], 1)
+        self.responses["review"] = [bad]
+        self.assertIn("review_schema", self.rejected()["attempts"][0]["contract_error"])
 
     def test_family_can_explicitly_request_a_story_about_clothing(self):
         request = "Боится лифта. Надо вернуть другу его шарф."
@@ -320,27 +306,16 @@ class PipelineTests(unittest.TestCase):
             self.assertIn(request, variables["client_block"])
             self.assertNotIn("character_bible", variables)
 
-    def test_invalid_plan_is_repaired_inside_the_editorial_budget(self):
+    def test_invalid_plan_stops_before_prose(self):
         invalid = deepcopy(SPINE)
         invalid["pages"][0]["location_id"] = "missing"
         self.responses["spine"] = [invalid]
-        result = self.generate()
-        self.assertTrue(result.review["final"]["ok"])
-        self.assertIn("contract_error", result.review["attempts"][0])
-        self.assertEqual(self.counts()["concepts"], 1)
-        self.assertEqual(self.counts()["prose"], 1)
-        self.assertEqual(self.counts()["situation"], 2)
-        replans = [variables for name, variables in self.calls if name == "spine"]
-        self.assertIn("неизвестное место", replans[1]["feedback_json"])
+        self.assertIn("неизвестное место", self.rejected()["attempts"][0]["contract_error"])
+        self.assertEqual(self.counts()["prose"], 0)
 
     def test_explicit_fact_is_required_even_when_model_approves_its_omission(self):
-        rewritten = deepcopy(PROSE)
-        rewritten["pages"][0]["text"] = "Барсик умер. Маша держала пустую миску."
-        self.responses["rewrite"] = [rewritten]
-        result = self.generate(theme_id="death", who="pet", scene="literal")
-        self.assertFalse(result.review["draft"]["ok"])
-        self.assertIn("назван прямо", result.review["draft"]["whole_code"])
-        self.assertTrue(result.review["final"]["ok"])
+        audit = self.rejected(theme_id="death", who="pet", scene="literal")
+        self.assertIn("назван прямо", audit["final"]["whole_code"])
 
     def test_meaning_editor_gate_cannot_be_waived_by_child_editor(self):
         data = review()
@@ -469,7 +444,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v9/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v10/review")
         self.assertEqual(remote_prompt_name("design"), "book/v9/design")
         self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
@@ -484,7 +459,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v9/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v10/review")
 
 
 if __name__ == "__main__":

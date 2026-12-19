@@ -1,5 +1,3 @@
-import time
-
 from openai import BadRequestError
 
 from app.config import get_settings
@@ -57,7 +55,7 @@ def describe_child_from_photo(
     *,
     child_age: int | None = None,
 ) -> str:
-    client = get_openai_client()
+    client = get_openai_client().with_options(max_retries=0)
     data_url = _photo_data_url(photo_bytes, mime)
     age = child_age if child_age else 5
     prompt_text = _VISION_USER_TEXT.format(age=age)
@@ -85,21 +83,13 @@ def describe_child_from_photo(
             if "deepseek" in model.lower()
             else None
         )
-        for attempt in range(3):
-            try:
-                response = client.chat.completions.create(
-                    model=model,
-                    messages=messages,
-                    max_tokens=2048,
-                    extra_body=extra_body,
-                )
-                return chat_message_content(response, label="vision")
-            except (RuntimeError, BadRequestError) as exc:
-                last_error = exc
-                low = str(exc).lower()
-                if "not found" in low or "invalid model" in low or "unknown model" in low:
-                    break
-                if "empty" not in low:
-                    raise
-                time.sleep(1.0 + attempt)
+        try:
+            response = client.chat.completions.create(
+                model=model, messages=messages, max_tokens=2048, extra_body=extra_body,
+            )
+            return chat_message_content(response, label="vision")
+        except BadRequestError as exc:
+            if not any(reason in str(exc).lower() for reason in ("not found", "invalid model", "unknown model")):
+                raise
+            last_error = exc
     raise last_error or RuntimeError("vision_failed")

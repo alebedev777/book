@@ -5,7 +5,6 @@ from app.observability import observe
 from app.schemas import StoryBook
 from app.story.checks import _attach_pages, _code_notes, _normalize_review
 from app.story.models import (
-    StoryContractError,
     _Concepts,
     _Prose,
     _Selection,
@@ -53,13 +52,6 @@ def _prose(**variables: object) -> _Prose:
     return _parse(_Prose, complete_json("prose", temperature=0.8, **variables), "prose")
 
 
-@observe(name="rewrite")
-def _rewrite(**variables: object) -> _Prose:
-    return _parse(
-        _Prose, complete_json("rewrite", temperature=0.6, **variables), "rewrite"
-    )
-
-
 def _verbatim_excerpt(text: str, excerpt: str) -> str | None:
     """Keep the original whitespace in the audit even if the reviewer flattened dialogue."""
     if excerpt in text:
@@ -81,25 +73,38 @@ def _reviewed(
     theme_id: str | None = None,
     **variables: object,
 ) -> tuple[dict, StoryBook]:
-    book = _book_from_prose(prose, spine, situation)
-
-    def review_text(feedback: str) -> dict:
-        return _normalize_review(
-            complete_json(
-                "review",
-                temperature=0.2,
-                page_count=page_count,
-                parent_request=parent_request,
-                evidence_feedback=feedback,
-                prose_json=_dump(prose.model_dump()),
-                **variables,
-            ),
-            page_count,
+    def check_text():
+        book = _book_from_prose(prose, spine, situation)
+        notes, whole = _code_notes(
+            book, spine, max_words=max_words, theme_id=theme_id, parent_request=parent_request
         )
+        return book, notes, whole
 
-    code_pages, whole_code = _code_notes(
-        book, spine, max_words=max_words, theme_id=theme_id, parent_request=parent_request
+    book, code_pages, whole_code = check_text()
+    warnings = {n: notes for n, notes in enumerate(code_pages, 1) if notes}
+    model = _normalize_review(
+        complete_json(
+            "review",
+            temperature=0.2,
+            page_count=page_count,
+            parent_request=parent_request,
+            max_words=max_words,
+            page_warnings=_dump(warnings),
+            prose_json=_dump(prose.model_dump()),
+            **variables,
+        ),
+        page_count,
     )
+    # Only a single local edit is allowed, inside the existing review response.
+    edits = [page for page in model["pages"] if page["replacement"].strip()]
+    if model["ok"] and len(edits) == 1:
+        edit = edits[0]
+        page = prose.pages[edit["page"] - 1]
+        edit["original"] = page.text
+        page.text = edit["replacement"].strip()
+        book, code_pages, whole_code = check_text()
+    elif len(edits) > 1:
+        model.update(ok=False, repair="prose", book="Редактор заменил несколько страниц")
 
     def missing_evidence(verdict: dict) -> bool:
         if not parent_request or not verdict["criteria"]["brief_fidelity"]["ok"]:
@@ -115,17 +120,6 @@ def _reviewed(
             fact.update(source=source, quote=quote)
         return not facts
 
-    # An incomplete review needs another reading, not another book.
-    try:
-        model = review_text("")
-    except StoryContractError:
-        model = review_text("Верни все блоки проверки и все страницы в заданной структуре JSON.")
-    else:
-        if model["ok"] and missing_evidence(model):
-            model = review_text(
-                "Исправь сверку: скопируй короткие непрерывные фрагменты, source из parent_request, "
-                "quote из текста одной страницы. Не склеивай цитаты многоточием."
-            )
     if missing_evidence(model):
         whole_code.append("Подтверди факты заказа точными цитатами заявки и страницы")
     review = _attach_pages(

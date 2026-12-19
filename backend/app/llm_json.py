@@ -85,6 +85,8 @@ def complete_json(name: str, *, temperature: float, **variables: object) -> dict
     settings = get_settings()
     messages, langfuse_prompt = compile_chat(name, **variables)
     client = get_openai_client()
+    if name != "theme_chat":
+        client = client.with_options(max_retries=0)
     request: dict = {
         "model": model_for_prompt(name, settings),
         "messages": messages,

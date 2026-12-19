@@ -28,13 +28,14 @@ def suggest_daily_topics() -> int:
     return run_daily_suggestions()
 
 
-@celery_app.task(name="app.worker.tasks.generate_book_task", bind=True, max_retries=2)
-def generate_book_task(self, order_id: str) -> None:
+@celery_app.task(name="app.worker.tasks.generate_book_task", max_retries=0)
+def generate_book_task(order_id: str) -> None:
     try:
         oid = uuid.UUID(order_id)
         with SyncSession() as session:
-            order = session.get(Order, oid)
-            if not order or order.status == OrderStatus.done:
+            # The pipeline commits generating_text before its first billable call.
+            order = session.get(Order, oid, with_for_update=True)
+            if not order or order.status != OrderStatus.pending:
                 return
             with order_trace(
                 order_id,
@@ -43,7 +44,7 @@ def generate_book_task(self, order_id: str) -> None:
                 style_id=order.style_id,
                 child_name=order.child_name,
             ):
-                run_book_pipeline(self, order, session)
+                run_book_pipeline(order, session)
     finally:
         flush_langfuse()
 

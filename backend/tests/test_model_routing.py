@@ -1,7 +1,8 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from app.llm_json import model_for_prompt
+from app.llm_json import complete_json, model_for_prompt
 
 
 class ModelRoutingTests(unittest.TestCase):
@@ -13,7 +14,7 @@ class ModelRoutingTests(unittest.TestCase):
         )
 
     def test_creative_prompts_stay_on_quality_model(self):
-        for name in ("concepts", "concept_review", "prose", "rewrite", "brief_check"):
+        for name in ("concepts", "concept_review", "prose", "brief_check"):
             with self.subTest(name=name):
                 self.assertEqual(model_for_prompt(name, self.settings), "gemini-creative")
 
@@ -28,6 +29,17 @@ class ModelRoutingTests(unittest.TestCase):
                 self.assertEqual(
                     model_for_prompt(name, self.settings), "deepseek/deepseek-v4-flash"
                 )
+
+    @patch("app.llm_json.compile_chat", return_value=([], None))
+    @patch("app.llm_json.get_openai_client")
+    def test_story_timeout_does_not_trigger_sdk_retries(self, get_client, _compile):
+        client = get_client.return_value
+        create = client.with_options.return_value.chat.completions.create
+        create.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            complete_json("prose", temperature=0.8)
+        client.with_options.assert_called_once_with(max_retries=0)
+        create.assert_called_once()
 
     def test_empty_split_preserves_legacy_single_model(self):
         settings = SimpleNamespace(

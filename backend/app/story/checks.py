@@ -133,13 +133,3 @@ def _attach_pages(
             review["repair"] = "prose"
     review["whole_code"] = "; ".join(whole_code)
     return review
-
-
-def _review_for_model(review: dict) -> dict:
-    return {
-        **review,
-        "pages": [
-            {key: value for key, value in page.items() if key != "text"}
-            for page in review["pages"]
-        ],
-    }

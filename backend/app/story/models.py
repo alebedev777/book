@@ -131,6 +131,7 @@ class _ReviewPage(BaseModel):
     ok: StrictBool
     problem: str = ""
     fix: str = ""
+    replacement: str = ""
 
 
 class _FactEvidence(BaseModel):
