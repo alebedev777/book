@@ -1,5 +1,5 @@
 import { useEffect, useRef, ViewTransition } from "react";
-import { ClientText } from "../ClientText";
+import { WideComposeField } from "../WideComposeField";
 import { GREETING, type useOwnTalk } from "../ownTalk";
 
 type Talk = ReturnType<typeof useOwnTalk>;
@@ -29,7 +29,8 @@ export function OwnStep({ talk, initData }: { talk: Talk; initData: string }) {
           ))}
         {talk.busy ? <p className="own-bubble">…</p> : null}
       </div>
-      <ClientText
+      <WideComposeField
+        className="client-text"
         id="own-draft"
         value={talk.draft}
         onChange={talk.setDraft}

@@ -1,4 +1,4 @@
-import { ClientText } from "../ClientText";
+import { WideComposeField } from "../WideComposeField";
 import type { Register } from "../wizard";
 
 export function DetailStep({
@@ -29,7 +29,8 @@ export function DetailStep({
           </button>
         </div>
       </div>
-      <ClientText
+      <WideComposeField
+        className="client-text"
         id="story-problem"
         value={problem}
         onChange={onProblem}

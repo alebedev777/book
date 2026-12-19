@@ -307,7 +307,6 @@
 .stage:has(.detail) {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .stage:has(.detail) > .step-pane {

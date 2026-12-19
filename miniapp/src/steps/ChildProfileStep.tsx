@@ -69,7 +69,7 @@ function ProfileGroup({ group, values, onChange }: { group: Group; values: strin
       <button type="button" key={value} aria-pressed={values.includes(value)} onClick={() => toggle(value)}>{value}</button>)}
       <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Свой вариант</button>
     </div>
-    {adding && <div className="context-custom"><input aria-label={`${group.title} — свой вариант`} placeholder="Свой вариант" value={custom} maxLength={100}
+    {adding && <div className="context-custom"><input autoFocus aria-label={`${group.title} — свой вариант`} placeholder="Свой вариант" value={custom} maxLength={100}
       onChange={(event) => setCustom(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); add(); } }} />
       <button type="button" disabled={!custom.trim()} onClick={add}>Добавить</button></div>}
   </section>;

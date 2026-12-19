@@ -243,10 +243,6 @@ h1 {
   overscroll-behavior: contain;
 }
 
-.stage:has(.hero-form) {
-  overflow: hidden;
-}
-
 .stage.suggest-stage {
   padding-top: calc(8px + var(--chrome-top, 56px) * 0.5);
 }
@@ -258,8 +254,8 @@ h1 {
   transition: filter 180ms ease, opacity 180ms ease;
 }
 
-.stage:not(:has(.hero-form)) input,
-.stage:not(:has(.hero-form)) textarea {
+.stage input,
+.stage textarea {
   scroll-margin-top: 16px;
   scroll-margin-bottom: 28px;
 }

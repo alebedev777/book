@@ -9,7 +9,6 @@
 .stage:has(.own-theme) {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   padding-bottom: 6px;
 }
 

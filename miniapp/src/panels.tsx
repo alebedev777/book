@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { openSupport, sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
-import { ClientText } from "./ClientText";
+import { WideComposeField } from "./WideComposeField";
 import { explain, TELEGRAM_HINT } from "./wizard";
 import { closeMiniApp, getInitData } from "./telegram";
 
@@ -216,7 +216,9 @@ export function SuggestPanel({
 
   return (
     <div className="panel suggest-page">
-      <ClientText
+      <WideComposeField
+        className="client-text"
+        maxLength={1000}
         id="suggestion"
         value={text}
         onChange={setText}
