@@ -139,21 +139,3 @@
   margin: 0;
   font-size: 0.84rem;
 }
-
-.photo-btn {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: #fffaf3;
-  color: var(--ink);
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.photo-btn input {
-  display: none;
-}

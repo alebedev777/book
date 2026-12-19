@@ -35,7 +35,8 @@
 .photo-picker-tile span { font-size: .75rem; }
 .photo-picker-tile img { width: 100%; height: 100%; object-fit: cover; }
 .photo-picker-tile.has-photo { display: block; border-style: solid; }
-.photo-picker-tile.has-photo span { position: absolute; inset: auto 0 0; background: rgba(42, 34, 27, .65); color: white; padding: 5px; }
+.photo-picker-tile.has-photo span { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: center; gap: 4px; background: rgba(42, 34, 27, .65); color: white; padding: 5px; }
+.photo-picker-tile.has-photo span svg { width: 14px; height: 14px; }
 .photo-picker-remove { position: absolute; top: -8px; right: -8px; width: 32px; height: 32px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
 .person-photo-note { min-width: 0; }
 .person-photo-note strong { font-size: .9rem; font-weight: 600; }

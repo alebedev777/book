@@ -230,7 +230,6 @@ export function useBookWizard() {
     childAge: hero.childAge,
     editName: hero.editName,
     editAge: hero.editAge,
-    editPhoto: hero.editPhoto,
     editPhotoUrl: hero.editPhotoUrl,
     photoUrl: hero.photoUrl || (!hero.creating && !hero.photoRemoved ? selectedCharacter?.photo_url ?? null : null),
     consent: hero.consent,
