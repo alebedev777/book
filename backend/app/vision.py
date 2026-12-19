@@ -14,7 +14,7 @@ _VISION_USER_TEXT = (
     "The hero in the book is a child of {age} years old, even if the photo shows an adult. "
     "Write a character bible for illustrators: hair (color, length, texture), "
     "face shape, eyebrows, eyes, skin tone, nose, ears, "
-    "clothing colors in the photo, and any distinctive features to keep. "
+    "and distinctive facial features. Omit clothing, accessories, props and background. "
     "State that the drawn hero is {age} years old with preschool proportions "
     "if under 7: large head, short body, round cheeks, small hands. "
     "Do not describe a teenager or an adult body. Omit facial hair. "

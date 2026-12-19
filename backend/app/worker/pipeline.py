@@ -63,7 +63,7 @@ def _resolve_character_bible(
     *,
     photo: bytes | None,
 ) -> tuple[str, bytes, tuple[str, str] | None]:
-    """Общая внешность и одежда для автора и художника; reuse сохранённого образа."""
+    """Внешность только для иллюстратора, включая ранее сохранённый образ."""
     reused = _reusable_hero(session, order)
     if reused:
         if photo is None:
@@ -106,7 +106,6 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
             reused = _reusable_hero(session, order)
             character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
-            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
             generated = generate_story(
                 child_name=order.child_name,
                 child_age=order.child_age,
@@ -117,10 +116,10 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
                 register=order.story_register or "life",
                 who=order.story_who or "",
                 scene=order.story_scene or "",
-                character_bible=character_bible,
                 child_context=order.child_context,
             )
             book = generated.book
+            character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
             collect_cast(
                 book,
                 character_bible=character_bible,

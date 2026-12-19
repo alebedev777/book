@@ -59,10 +59,7 @@ def main() -> None:
 
     @observe(name="generate_book")
     def _generate_book_local() -> Path:
-        print("1/8 Описание героя по фото…", flush=True)
-        character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
-        (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
-        print("2/8 Замысел и текст сказки…", flush=True)
+        print("1/8 Замысел и текст сказки…", flush=True)
         generated = generate_story(
             child_name=args.name,
             child_age=args.age,
@@ -73,7 +70,6 @@ def main() -> None:
             register=args.register,
             who=args.who,
             scene=args.scene,
-            character_bible=character_bible,
             verbose=True,
         )
         book = generated.book
@@ -82,6 +78,9 @@ def main() -> None:
         _write_json(out / "story_review.json", generated.review)
         print(f"   «{book.title}», {len(book.pages)} стр.", flush=True)
 
+        print("2/8 Описание героя по фото…", flush=True)
+        character_bible = describe_child_from_photo(photo_bytes, child_age=args.age)
+        (out / "character_bible.txt").write_text(character_bible, encoding="utf-8")
         print("3/8 Состав…", flush=True)
         cast = collect_cast(
             book,

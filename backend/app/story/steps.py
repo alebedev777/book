@@ -3,6 +3,7 @@ from app.observability import observe
 from app.schemas import StoryBook
 from app.story.checks import _attach_pages, _code_notes, _normalize_review
 from app.story.models import (
+    StoryContractError,
     _Concepts,
     _Prose,
     _Selection,
@@ -85,7 +86,6 @@ def _reviewed(
             page_count,
         )
 
-    model = review_text("")
     code_pages, whole_code = _code_notes(
         book, spine, max_words=max_words, theme_id=theme_id, parent_request=parent_request
     )
@@ -101,10 +101,17 @@ def _reviewed(
             for fact in facts
         )
 
-    if model["ok"] and missing_evidence(model):
-        model = review_text(
-            "Исправь сверку: source копируй только из поля слов родителя, quote со страницы готового текста."
-        )
+    # An incomplete review needs another reading, not another book.
+    try:
+        model = review_text("")
+    except StoryContractError:
+        model = review_text("Верни все блоки проверки и все страницы в заданной структуре JSON.")
+    else:
+        if model["ok"] and missing_evidence(model):
+            model = review_text(
+                "Исправь сверку: скопируй короткие непрерывные фрагменты, source из parent_request, "
+                "quote из текста одной страницы. Не склеивай цитаты многоточием."
+            )
     if missing_evidence(model):
         whole_code.append("Подтверди факты заказа точными цитатами заявки и страницы")
     review = _attach_pages(
@@ -114,13 +121,14 @@ def _reviewed(
         whole_code=whole_code,
     )
     book.adult_note = review["adult_note"]
-    if review["ok"] and parent_request:
+    if review["ok"]:
         fidelity = _parse(
             _Verdict,
             complete_json(
                 "brief_check",
                 temperature=0,
-                parent_request=parent_request,
+                narrative_block=variables["narrative_block"],
+                client_block=variables["client_block"],
                 prose_json=_dump(prose.model_dump()),
             ),
             "brief_check",
