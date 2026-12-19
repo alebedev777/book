@@ -32,6 +32,9 @@ class ClassOut(BaseModel):
     age_range: str
     weight: Literal["ordinary", "careful", "adult"]
     fact_stands: bool = False
+    detail_optional: bool = False
+    conflicts: list[str] = Field(default_factory=list)
+    focus_options: list[str] = Field(default_factory=list)
     ask_scene: bool = False
     who: list[WhoOption] = Field(default_factory=list)
 

@@ -49,7 +49,7 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
     </section>
     <WideComposeField id={`person-description-${id}`} label="Описание" value={description}
       onChange={setDescription} maxLength={600} rows={3}
-      placeholder="Как выглядит, какой характер, что важно знать. Напишите или расскажите голосом." />
+      placeholder="Например, с бабушкой считают красные машины по дороге в сад. Можно надиктовать." />
     <section className="context-group"><h2>Как часто рядом?</h2><div className="context-chips">{Object.entries(FREQUENCY).map(([key, title]) =>
       <button type="button" key={key} aria-pressed={frequency === key} onClick={() => setFrequency(key as NearPerson["frequency"])}>{title}</button>)}</div></section>
     <div className="person-form-actions">

@@ -20,6 +20,8 @@ export const STYLE_LINES: Record<string, string> = {
 export const LOCAL_DOORS = doors as Door[];
 
 export const DOOR_FACE: Record<string, { tint: string }> = {
+  adventure: { tint: "#dfebf7" },
+  school: { tint: "#e5e9d8" },
   home: { tint: "#f4e2cc" },
   peers: { tint: "#dcece4" },
   family: { tint: "#f8e8c8" },

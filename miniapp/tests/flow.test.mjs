@@ -264,3 +264,18 @@ test("Возврат к сохранённому фото не создаёт в
   await wizardActions({ ...input, hero: { ...hero, photoRemoved: true } }).saveHero();
   assert.equal(destination, null, "Removing the photo still blocks advancing");
 });
+
+test("Готовая карточка ведёт к иллюстрациям и показывает завязку без пустого примера", () => {
+  const flow = bookFlow(false, false, false, false, true);
+  assert.deepEqual(flow, ["hero", "door", "class", "style", "confirm"]);
+  let destination;
+  wizardActions({ hero: {}, flow, step: "style", setStep: (next) => { destination = next; }, setError() {} }).goBack();
+  assert.equal(destination, "class");
+  const html = confirm({ problem: "", premise: "У последнего вагона крошечная дверь." });
+  assert.match(html, /У последнего вагона/);
+  assert.doesNotMatch(html, /Ваш пример/);
+  const old = contextOf({ context: { profile: { temperament: ["Любит движение"] } } });
+  assert.deepEqual(old.profile.family_rituals, []);
+  assert.deepEqual(old.profile.new_places, []);
+  assert.deepEqual(old.profile.temperament, ["Любит движение"]);
+});

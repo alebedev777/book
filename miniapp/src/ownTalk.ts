@@ -5,7 +5,7 @@ import { replyTheme, type ThemeChatMessage } from "./api";
 export type ChatLine = { role: "user" | "assistant"; text: string };
 
 export const GREETING =
-  "Опишите ситуацию. Отправьте текст, и я задам пару вопросов. Можно сразу нажать «Дальше» — текст сохранится.";
+  "О чём сочиним? Можно назвать любимую игру, семейный момент или случай, о котором хочется поговорить. Напишите или надиктуйте, затем нажмите «Дальше».";
 const MIN_MESSAGE = 2;
 
 export function useOwnTalk() {

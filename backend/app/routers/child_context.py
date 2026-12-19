@@ -57,7 +57,10 @@ async def patch_context(
     patch = parse_payload(ContextPatch, payload)
     character = await owned_character(db, character_id, init_data)
     context = deepcopy(character.context or {})
-    context.update(patch.model_dump(exclude_none=True))
+    changes = patch.model_dump(exclude_none=True, exclude_unset=True)
+    if patch.profile is not None:
+        changes["profile"] = {**context.get("profile", {}), **changes["profile"]}
+    context.update(changes)
     character.context = context
     await db.commit()
     return character_to_out(character)

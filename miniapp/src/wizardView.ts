@@ -23,7 +23,7 @@ export function storySelection(input: {
     storyClass,
     whoOwn,
     sceneOwn,
-    classTitle: input.own ? "Своя тема" : (storyClass?.title_ru ?? ""),
+    classTitle: input.own ? "Своя история" : (storyClass?.title_ru ?? ""),
     whoTitle: whoOwn || storyClass?.who.find((item) => item.id === input.whoId)?.title_ru,
     sceneTitle: sceneOwn || SCENES.find((item) => item.id === input.sceneId)?.title,
     styleTitle: input.styles.find((style) => style.id === input.styleId)?.title_ru,

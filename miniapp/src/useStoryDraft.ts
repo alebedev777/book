@@ -14,6 +14,9 @@ export function useStoryDraft(initialStyleId: string | null, resetTalk: () => vo
   const [styleId, setStyleId] = useState<string | null>(initialStyleId);
 
   function chooseDoor(id: string) {
+    if (id === doorId) return;
+    setProblem("");
+    setRegister("life");
     setDoorId(id);
     setClassId(null);
     setWhoId(null);
@@ -22,7 +25,10 @@ export function useStoryDraft(initialStyleId: string | null, resetTalk: () => vo
     setSceneCustom("");
   }
 
-  function chooseClass(id: string) {
+  function chooseClass(id: string, initialRegister: Register = "life") {
+    if (id === classId) return;
+    setProblem("");
+    setRegister(initialRegister);
     setClassId(id);
     setWhoId(null);
     setWhoCustom("");

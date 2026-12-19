@@ -5,21 +5,21 @@ from app.theme_dialog import MAX_QUESTIONS, _fallback, _transcript, clip_history
 
 
 class ThemeDialogTests(unittest.TestCase):
-    def test_fallback_collects_situation_reaction_and_goal(self):
-        self.assertIn("что именно случилось", _fallback(1).lower())
-        self.assertIn("почувствовал", _fallback(2).lower())
-        self.assertIn("изменения", _fallback(3).lower())
+    def test_fallback_collects_opening_detail_and_ending(self):
+        self.assertIn("с чего начнётся", _fallback(1).lower())
+        self.assertIn("деталь", _fallback(2).lower())
+        self.assertIn("в конце", _fallback(3).lower())
 
     def test_transcript_keeps_roles_and_clips_oldest_content(self):
-        messages = [("user", "Случилось это."), ("assistant", "Что почувствовал ребёнок?")]
+        messages = [("user", "Случилось это."), ("assistant", "Что деталь ребёнок?")]
         transcript = _transcript(messages)
         self.assertIn("Родитель: Случилось это.", transcript)
-        self.assertIn("Помощник: Что почувствовал ребёнок?", transcript)
+        self.assertIn("Помощник: Что деталь ребёнок?", transcript)
 
     def test_empty_api_key_uses_interview_fallback(self):
         settings = type("Settings", (), {"openai_api_key": ""})()
         with patch("app.theme_dialog.get_settings", return_value=settings):
-            self.assertIn("что именно случилось", reply_theme([("user", "Боюсь")]).lower())
+            self.assertIn("с чего начнётся", reply_theme([("user", "Боюсь")]).lower())
 
     def test_interview_stops_after_three_questions_without_another_model_call(self):
         settings = type("Settings", (), {"openai_api_key": "configured"})()

@@ -418,7 +418,7 @@ class ContractTests(unittest.TestCase):
 
     def test_old_production_prompts_cannot_override_new_contract(self):
         self.assertEqual(remote_prompt_name("review"), "book/v8/review")
-        self.assertEqual(remote_prompt_name("theme_chat"), "theme_chat")
+        self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
 
     def test_prompt_capture_resets_after_exception(self):
         with patch("app.prompts.configure_langfuse", return_value=False):

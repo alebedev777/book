@@ -1,32 +1,16 @@
 import json
 from functools import lru_cache
-from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from app.config import get_settings
-from app.schemas import DoorOut, StyleOut, ThemeOut
+from app.schemas import ClassOut, DoorOut, StyleOut, ThemeOut
 
 
-class _Who(BaseModel):
-    id: str
-    title_ru: str
-
-
-class _Class(BaseModel):
-    id: str
-    title_ru: str
-    line: str
-    hint: str
-    promise: str
-    age_range: str
-    weight: Literal["ordinary", "careful", "adult"]
-    learning_goal: str
-    floor: str
-    ceiling: str
-    fact_stands: bool = False
-    ask_scene: bool = False
-    who: list[_Who] = Field(default_factory=list)
+class _Class(ClassOut):
+    learning_goal: str = Field(validation_alias=AliasChoices("learning_goal", "line"))
+    floor: str = ""
+    ceiling: str = ""
     speech: str = ""
     story_beats: list[str] = Field(default_factory=list)
 
@@ -39,9 +23,9 @@ class _Door(BaseModel):
 
 
 @lru_cache
-def load_doors() -> tuple[_Door, ...]:
+def load_doors(filename: str = "doors.json") -> tuple[_Door, ...]:
     settings = get_settings()
-    raw = json.loads((settings.shared_dir / "doors.json").read_text(encoding="utf-8"))
+    raw = json.loads((settings.shared_dir / filename).read_text(encoding="utf-8"))
     return tuple(_Door.model_validate(item) for item in raw)
 
 
@@ -50,10 +34,11 @@ def load_public_doors() -> list[DoorOut]:
 
 
 def get_class(class_id: str) -> tuple[_Door, _Class] | None:
-    for door in load_doors():
-        for item in door.classes:
-            if item.id == class_id:
-                return door, item
+    for filename in ("doors.json", "doors_legacy.json"):
+        for door in load_doors(filename):
+            for item in door.classes:
+                if item.id == class_id:
+                    return door, item
     return None
 
 
@@ -92,16 +77,14 @@ def get_theme_title(theme_id: str | None) -> str:
     return theme.title_ru if theme else theme_id
 
 
+def get_theme_by_id(theme_id: str) -> ThemeOut | None:
+    found = get_class(theme_id)
+    return ThemeOut.model_validate(found[1].model_dump()) if found else None
+
+
 def get_theme_learning_goal(theme_id: str) -> str | None:
     found = get_class(theme_id)
     return found[1].learning_goal if found else None
-
-
-def get_theme_by_id(theme_id: str) -> ThemeOut | None:
-    for theme in load_themes():
-        if theme.id == theme_id:
-            return theme
-    return None
 
 
 def format_class_brief(
@@ -119,9 +102,24 @@ def format_class_brief(
     lines = [
         f"Дверь (не произносить в сказке): {door.title_ru}",
         f"Класс: {item.title_ru}",
-        f"Пол события: {item.floor}",
-        f"Потолок события: {item.ceiling}",
     ]
+    if item.detail_optional:
+        lines.extend([
+            f"Зачем читать вместе: {item.line}",
+            f"Завязка, выбранная семьёй: {item.promise}",
+            "Сохрани замысел. Имена, возраст, состав семьи и знакомые детали бери из заказа.",
+        ])
+        if child_age is not None:
+            if child_age <= 3:
+                lines.append("Для малыша покажи одно простое действие и знакомый повторяющийся жест.")
+            elif child_age <= 6:
+                lines.append("Дай дошкольнику короткий диалог и посильный выбор.")
+            else:
+                lines.append("Дай школьнику самостоятельное решение и возможность предложить свой способ.")
+        if scene in item.focus_options:
+            lines.append(f"Чему уделить больше места: {scene}")
+    else:
+        lines.extend([f"Пол события: {item.floor}", f"Потолок события: {item.ceiling}"])
     if supportive:
         lines.append(f"Смысл бережной истории: {item.learning_goal}")
     who_title = next((option.title_ru for option in item.who if option.id == who), "")
@@ -157,6 +155,8 @@ def format_class_brief(
         )
     if supportive and item.speech.strip():
         lines.append(f"Как говорят: {item.speech.strip()}")
+    if item.detail_optional:
+        return "\n".join(lines)
     lines.append(
         "Это границы темы, а не готовый сюжет. Придумай собственную причинную цепочку, "
         "в которой у героя есть личное желание и его решения меняют ситуацию."

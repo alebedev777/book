@@ -3,10 +3,12 @@ import { demoPhoto, demoProfile, isDemo, saveDemoCharacter } from "./demo";
 import { compressImage } from "./wizard";
 
 export function emptyProfile(): ChildProfile {
-  return { temperament: [], calming: [], interests: [], avoid: [], life_events: [] };
+  return { temperament: [], new_places: [], family_rituals: [], calming: [], interests: [], avoid: [], life_events: [] };
 }
 export function contextOf(character: Character | null): ChildContext {
-  return character?.context ?? { profile: emptyProfile(), profile_status: "unseen", people_status: "unseen", people: [] };
+  const context = character?.context;
+  return { profile_status: "unseen", people_status: "unseen", people: [], ...context,
+    profile: { ...emptyProfile(), ...context?.profile } };
 }
 export type ContextPatch = Partial<Pick<ChildContext, "profile" | "profile_status" | "people_status">>;
 export type PersonInput = Omit<NearPerson, "id" | "photo_url"> & { photo_consent: boolean; remove_photo: boolean };

@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import type { Door } from "../api";
 import { SCENES, type Scene } from "../wizard";
 
 export function ClassStep({
   door,
+  children,
+  conflict,
   classId,
   whoId,
   whoCustom,
@@ -15,6 +18,8 @@ export function ClassStep({
   onSceneCustom,
 }: {
   door: Door;
+  children?: ReactNode;
+  conflict?: string;
   classId: string | null;
   whoId: string | null;
   whoCustom: string;
@@ -37,6 +42,7 @@ export function ClassStep({
           <div className="class-slot" key={item.id}>
             <button
               type="button"
+              aria-expanded={selected}
               className={`class-card ${selected ? "on" : ""}`}
               onClick={() => onChooseClass(item.id)}
             >
@@ -45,10 +51,20 @@ export function ClassStep({
                 <em>{item.line}</em>
               </span>
             </button>
-            {selected && (item.who.length > 0 || item.ask_scene) && (
+            {selected && (item.detail_optional || item.who.length > 0 || item.ask_scene) && (
               <div className="class-note">
                 <div className="class-note-body">
                   <div className="class-note-card">
+                    {item.detail_optional && <p>{item.promise}</p>}
+                    {conflict && <p role="alert">В анкете выбрано «{conflict}». Выберите другую историю или измените исключение в анкете ребёнка.</p>}
+                    {item.focus_options?.length ? <>
+                      <p className="field-label">Чему уделим больше места?</p>
+                      <div className="choice-row">{item.focus_options.map((option) =>
+                        <button key={option} type="button" aria-pressed={sceneOwn === option}
+                          className={sceneOwn === option ? "on" : ""} onClick={() => onSceneCustom(sceneOwn === option ? "" : option)}>
+                          {option}
+                        </button>)}</div>
+                    </> : null}
                     {item.who.length > 0 && (
                       <>
                         <p className="field-label">О ком расскажем?</p>
@@ -68,7 +84,7 @@ export function ClassStep({
                           <span>Свой вариант</span>
                           <input
                             value={whoCustom}
-                            placeholder="Например: крёстная, воспитатель"
+                            placeholder="Например, тётя или близкий друг"
                             maxLength={160}
                             onChange={(event) => onWhoCustom(event.target.value)}
                           />
@@ -101,6 +117,7 @@ export function ClassStep({
                         </label>
                       </>
                     )}
+                    {children}
                   </div>
                 </div>
               </div>

@@ -14,8 +14,8 @@ export type Scene = "literal" | "image";
 export const TELEGRAM_HINT =
   "Откройте приложение заново из чата с ботом в Telegram.";
 
-export function bookFlow(needsPhoto: boolean, ownTheme: boolean, needsProfile = false, needsPeople = false): Step[] {
-  const afterDoor: Step[] = ownTheme ? ["own", "style", "confirm"] : ["class", "detail", "style", "confirm"];
+export function bookFlow(needsPhoto: boolean, ownTheme: boolean, needsProfile = false, needsPeople = false, inlineDetail = false): Step[] {
+  const afterDoor: Step[] = ownTheme ? ["own", "style", "confirm"] : ["class", ...(inlineDetail ? [] : ["detail" as const]), "style", "confirm"];
   const themes: Step[] = [...(needsProfile ? ["child_profile" as const] : []), ...(needsPeople ? ["near_people" as const] : []), "door", ...afterDoor];
   return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
 }
@@ -30,10 +30,10 @@ export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: str
   child_profile: { title: "Коротко о ребёнке", lede: "Интересы и знакомые детали для вашей сказки." },
   near_people: { title: "Кто рядом?", lede: "Близкие и питомцы могут появляться в сказках. Добавьте сейчас или позже." },
   photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },
-  door: { title: "О чём будет книга?", lede: "Выберите тему или предложите свою." },
-  class: { title: "Что знакомо ребёнку?", lede: "Выберите одну ситуацию." },
+  door: { title: "Какую сказку прочитаем вместе?", lede: "Выберите тему или предложите свою." },
+  class: { title: "Выберите историю", lede: "Откройте карточку, чтобы прочитать завязку." },
   detail: { title: "Что произошло?", lede: "Расскажите о случае из жизни ребёнка." },
-  own: { title: "Своя тема", lede: "" },
+  own: { title: "Своя история", lede: "" },
   style: { title: "Стиль иллюстраций", lede: "Выберите рисунок, который понравится ребёнку." },
   confirm: { title: "Проверьте детали", lede: "" },
 };

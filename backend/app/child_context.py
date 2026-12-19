@@ -18,6 +18,8 @@ StepStatus = Literal["unseen", "skipped", "completed"]
 class ChildProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
     temperament: Choices = Field(default_factory=list)
+    new_places: Choices = Field(default_factory=list)
+    family_rituals: Choices = Field(default_factory=list)
     calming: Choices = Field(default_factory=list)
     interests: Choices = Field(default_factory=list)
     avoid: Choices = Field(default_factory=list)

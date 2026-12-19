@@ -89,12 +89,14 @@ export function useBookWizard() {
   const showCreateForm = hero.creating || !hasSaved;
   const selectedCharacter = savedCharacters.find((item) => item.id === hero.characterId) ?? null;
   const context = contextOf(selectedCharacter);
+  const inlineDetail = (facts.door ?? session.doors[0])?.classes.every((item) => item.detail_optional) ?? false;
+  const conflict = facts.storyClass?.conflicts?.find((value) => context.profile.avoid.includes(value));
   const plannedFlow = bookFlow(showCreateForm, own,
     showCreateForm || context.profile_status === "unseen",
-    showCreateForm || context.people_status === "unseen");
+    showCreateForm || context.people_status === "unseen", inlineDetail);
   // Saved statuses affect the next book, not the route already being followed.
   const flow = step === "hero" || !journey ? plannedFlow : bookFlow(
-    journey.includes("photo"), own, journey.includes("child_profile"), journey.includes("near_people"));
+    journey.includes("photo"), own, journey.includes("child_profile"), journey.includes("near_people"), inlineDetail);
   const childContext = useChildContext({ character: selectedCharacter, initData, loading, setLoading, setError, setMe, setStep, flow });
   const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
@@ -104,7 +106,7 @@ export function useBookWizard() {
     canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 && validAge(hero.childAge) : hero.characterId !== null,
     canPhotoNext: Boolean(hero.photo || (!hero.creating && !hero.photoRemoved && selectedCharacter?.photo_url)) && hero.consent,
     canDoorNext: story.doorId !== null,
-    canClassNext: facts.canClassNext,
+    canClassNext: facts.canClassNext && !conflict,
     canDetailNext: story.problem.trim().length >= 2,
     canOwnNext: ownTalk.canNext,
     canStyleNext: story.styleId !== null,
@@ -165,7 +167,7 @@ export function useBookWizard() {
     factStands: Boolean(facts.storyClass?.fact_stands),
     referralBonus: session.referrals?.bonus_books,
   });
-  const numberedFlow = bookFlow(true, own, true, true);
+  const numberedFlow = bookFlow(true, own, true, true, inlineDetail);
   const progressStep = childContext.editing ? "hero" : step;
   const stepNumber = !panel && step !== "wait" ? numberedFlow.indexOf(progressStep) + 1 : null;
 
@@ -191,7 +193,7 @@ export function useBookWizard() {
     flow,
     stepNumber,
     stepCount: numberedFlow.length,
-    copy: !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
+    copy: !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,
     order,
@@ -205,6 +207,8 @@ export function useBookWizard() {
     doorId: story.doorId,
     door: facts.door,
     classId: story.classId,
+    conflict,
+    storyClass: facts.storyClass,
     whoId: story.whoId,
     whoCustom: story.whoCustom,
     sceneId: story.sceneId,
@@ -245,7 +249,7 @@ export function useBookWizard() {
     clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
     clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
     onChooseDoor: story.chooseDoor,
-    onChooseClass: story.chooseClass,
+    onChooseClass: (id: string) => story.chooseClass(id, facts.door?.id === "adventure" ? "wonder" : "life"),
     onWho: (id: string) => {
       story.setWhoId(id);
       story.setWhoCustom("");

@@ -10,6 +10,10 @@ export function ThemeGlyph({ id }: Props) {
 
 function glyph(id: string) {
   switch (id) {
+    case "adventure":
+      return <><circle cx="12" cy="12" r="8" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>;
+    case "school":
+      return <path d="M3 6q5-2 9 1 4-3 9-1v12q-5-2-9 1-4-3-9-1zM12 7v12" />;
     case "own":
       return (
         <>

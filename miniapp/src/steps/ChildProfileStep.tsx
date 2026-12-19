@@ -3,17 +3,22 @@ import type { ChildProfile } from "../apiTypes";
 
 type Group = { key: keyof ChildProfile; title: string; hint: string; options: string[] };
 const MAIN: Group[] = [{
-  key: "interests", title: "Что увлекает ребёнка?",
-  hint: "Любимые занятия и темы подскажут знакомые детали для сказки.",
+  key: "interests", title: "Что ребёнок любит делать?",
+  hint: "Например, строит станции для поездов или ищет улиток после дождя.",
   options: ["Животные", "Динозавры", "Космос", "Машины и поезда", "Волшебство", "Природа", "Рисование", "Музыка", "Конструкторы", "Спорт"],
 },
   {
-    key: "temperament", title: "Что похоже на вашего ребёнка?",
-    hint: "Можно выбрать несколько вариантов — в разных ситуациях дети бывают разными.",
-    options: ["Любит движение", "Любит спокойные занятия", "Тонко чувствует", "Сначала присматривается", "Любит решать сам", "Легко знакомится"],
+    key: "family_rituals", title: "Что у вас особенно хорошо получается вместе?",
+    hint: "В сказке может появиться ваше любимое общее дело.",
+    options: ["Готовим завтрак", "Строим из подушек", "Придумываем смешные слова", "Гуляем и ищем находки"],
   },
 ];
 const EXTRA: Group[] = [
+  {
+    key: "new_places", title: "Как ребёнок осваивается в новом месте?",
+    hint: "Выберите то, что вы замечали сами.",
+    options: ["Сначала наблюдает", "Задаёт много вопросов", "Сразу пробует", "Ищет знакомого взрослого", "Каждый раз по-разному"],
+  },
   {
     key: "calming", title: "Что помогает почувствовать себя лучше?",
     hint: "Знакомая поддержка тоже может стать частью истории.",
@@ -36,13 +41,17 @@ export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
 }) {
   const group = (item: Group) => <ProfileGroup key={item.key} group={item} values={profile[item.key]}
     onChange={(values) => onChange({ ...profile, [item.key]: values })} />;
-  const extraCount = EXTRA.reduce((count, item) => count + profile[item.key].length, 0);
+  const extras = profile.temperament.length ? [...EXTRA, {
+    key: "temperament" as const, title: "Что вы раньше отметили о характере",
+    hint: "Эти детали сохранены в анкете. Любую можно убрать.", options: [],
+  }] : EXTRA;
+  const extraCount = extras.reduce((count, item) => count + profile[item.key].length, 0);
   return <fieldset className="child-context" disabled={loading}>
     <p className="quiet">Несколько деталей сделают сказку ближе ребёнку. Все ответы необязательны, их можно изменить позже.</p>
     {MAIN.map(group)}
     <details className="context-more"><summary>Ещё немного о ребёнке{extraCount > 0 && <span className="context-count">Выбрано: {extraCount}</span>}</summary>
       <p className="quiet">Привычная поддержка, события жизни и то, чего лучше избежать в книге.</p>
-      {EXTRA.map(group)}
+      {extras.map(group)}
     </details>
     <button type="button" className="ghost" onClick={onSkip}>Пропустить</button>
   </fieldset>;

@@ -147,8 +147,8 @@ export async function fetchReferrals(initData: string): Promise<Referrals> {
 
 const THEME_FALLBACKS = [
   "Кто в этой истории рядом с ребёнком?",
-  "Как ребёнок обычно на это реагирует?",
-  "Что помогло бы ребёнку в такой ситуации?",
+  "Какая знакомая ребёнку деталь пригодится в этой сцене?",
+  "Какой момент вам хочется прочитать вместе в конце?",
 ];
 
 export async function replyTheme(initData: string, messages: ThemeChatMessage[]): Promise<string> {

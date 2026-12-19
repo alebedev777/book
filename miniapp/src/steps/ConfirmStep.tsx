@@ -12,6 +12,7 @@ export function ConfirmStep({
   styleTitle,
   registerLabel,
   me,
+  premise,
   problem,
   ownTheme,
   creditsLeft,
@@ -28,6 +29,7 @@ export function ConfirmStep({
   styleTitle?: string;
   registerLabel: string;
   me: Me | null;
+  premise?: string;
   problem: string;
   ownTheme?: boolean;
   creditsLeft: boolean;
@@ -44,10 +46,11 @@ export function ConfirmStep({
           <strong>{childName.trim()}{childAge ? `, ${age} ${years}` : ""}</strong>
         </li>
         {!ownTheme && <li><span>Тема</span><strong>{classTitle}</strong></li>}
-        <li className="story">
+        {premise && <li className="story"><span>Завязка</span><strong>{premise}</strong></li>}
+        {problem.trim() && <li className="story">
           <span>{ownTheme ? "Ваша тема" : "Ваш пример"}</span>
           <strong>{problem.trim()}</strong>
-        </li>
+        </li>}
         {whoTitle && <li><span>О ком</span><strong>{whoTitle}</strong></li>}
         {sceneTitle && <li><span>Как покажем</span><strong>{sceneTitle}</strong></li>}
         {!ownTheme && <li><span>История</span><strong>{registerLabel}</strong></li>}

@@ -16,6 +16,9 @@ export type StoryClass = {
   age_range: string;
   weight: "ordinary" | "careful" | "adult";
   fact_stands: boolean;
+  detail_optional?: boolean;
+  focus_options?: string[];
+  conflicts?: string[];
   ask_scene: boolean;
   who: WhoOption[];
 };
@@ -60,6 +63,8 @@ export type CharacterLook = {
 export type ProfileStatus = "unseen" | "skipped" | "completed";
 export type ChildProfile = {
   temperament: string[];
+  new_places: string[];
+  family_rituals: string[];
   calming: string[];
   interests: string[];
   avoid: string[];

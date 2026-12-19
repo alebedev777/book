@@ -111,9 +111,9 @@ async def create_order(
     found = get_class(theme_id or "")
     if not found:
         raise ValueError("invalid_class")
-    if not _clip(story_problem, 2000):
-        raise ValueError("story_required")
     door, story_class = found
+    if not story_class.detail_optional and not _clip(story_problem, 2000):
+        raise ValueError("story_required")
     if door.id != (door_id or "").strip():
         raise ValueError("invalid_door")
 
@@ -123,8 +123,16 @@ async def create_order(
         raise ValueError("invalid_who")
 
     scene = _known_or_custom(story_scene, {"literal", "image"}, 160) if story_class.ask_scene else None
+    if story_class.focus_options and story_scene:
+        if story_scene not in story_class.focus_options:
+            raise ValueError("invalid_scene")
+        scene = story_scene
     if story_class.ask_scene and scene is None:
         raise ValueError("invalid_scene")
+
+    register = _register(story_register or ("wonder" if door.id == "adventure" else "life"))
+    if story_class.detail_optional and story_class.fact_stands:
+        register = "life"
 
     order = _new_order(
         order_id=order_id,
@@ -138,7 +146,7 @@ async def create_order(
         child_age=child_age,
         photo_key=photo_key,
         story_problem=_clip(story_problem, 2000),
-        story_register=_register(story_register),
+        story_register=register,
         story_who=who,
         story_scene=scene,
         locale=locale,
@@ -240,6 +248,9 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
             if character is None or character.telegram_user_id != telegram_user_id:
                 raise ValueError("character_missing")
             snapshot = deepcopy(character.context or {})
+            selected = get_class(order.theme_id) if order.theme_id else None
+            if selected and set(selected[1].conflicts).intersection(snapshot.get("profile", {}).get("avoid", [])):
+                raise ValueError("excluded_theme")
             snapshot["people"] = allowed_people(snapshot)
             for person in snapshot["people"]:
                 if person.get("photo_key"):

@@ -2,6 +2,7 @@ import { WideComposeField } from "../WideComposeField";
 import type { Register } from "../wizard";
 
 export function DetailStep({
+  literalOnly,
   problem,
   hint,
   register,
@@ -9,16 +10,17 @@ export function DetailStep({
   onRegister,
   onSend,
 }: {
+  literalOnly?: boolean;
   problem: string;
   hint: string;
   register: Register;
   onProblem: (next: string) => void;
   onRegister: (next: Register) => void;
-  onSend: () => void;
+  onSend?: () => void;
 }) {
   return (
     <div className="detail">
-      <div className="story-register">
+      {!literalOnly && <div className="story-register">
         <p className="field-label">Как рассказать историю?</p>
         <div className="register">
           <button type="button" className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
@@ -28,7 +30,7 @@ export function DetailStep({
             Волшебство
           </button>
         </div>
-      </div>
+      </div>}
       <WideComposeField
         className="client-text"
         id="story-problem"
@@ -36,7 +38,7 @@ export function DetailStep({
         onChange={onProblem}
         placeholder={hint}
         maxLength={2000}
-        label="Ваш пример"
+        label="Какая деталь у вас своя?"
         onSend={onSend}
       />
     </div>

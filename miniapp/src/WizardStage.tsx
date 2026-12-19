@@ -51,6 +51,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       {props.panel === null && props.step === "class" && props.door && (
         <ClassStep
           door={props.door}
+          conflict={props.conflict}
           classId={props.classId}
           whoId={props.whoId}
           whoCustom={props.whoCustom}
@@ -61,7 +62,15 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onWhoCustom={props.onWhoCustom}
           onScene={props.onScene}
           onSceneCustom={props.onSceneCustom}
-        />
+        >
+          {props.storyClass?.detail_optional && !props.conflict && (
+            <details className="context-more" key={props.classId}>
+              <summary>{props.storyClass.fact_stands ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}</summary>
+              <DetailStep problem={props.problem} hint={props.storyClass.hint} register={props.register}
+                literalOnly={props.storyClass.fact_stands} onRegister={props.onRegister} onProblem={props.onProblem} />
+            </details>
+          )}
+        </ClassStep>
       )}
       {props.panel === null && props.step === "own" && <OwnStep talk={props.talk} initData={props.initData} />}
       {props.panel === null && props.step === "detail" && (
@@ -119,6 +128,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           styleTitle={props.styleTitle}
           registerLabel={props.registerLabel}
           me={props.me}
+          premise={props.storyClass?.detail_optional ? props.storyClass.promise : undefined}
           problem={props.own ? props.ownTheme : props.problem}
           ownTheme={props.own}
           creditsLeft={props.creditsLeft}
