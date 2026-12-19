@@ -57,7 +57,13 @@ export function DetailStep({
     return (
       <details className="card-detail" onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary>{problem.trim() ? "Изменить свою деталь" : literalOnly ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}</summary>
-        {expanded && <div className="card-detail-body">{field}{registerChoice}</div>}
+        {expanded && (
+          <div className="card-detail-reveal">
+            <div className="card-detail-clip">
+              <div className="card-detail-body">{registerChoice}{field}</div>
+            </div>
+          </div>
+        )}
       </details>
     );
   }

@@ -171,9 +171,9 @@ export function useBookWizard() {
     factStands: Boolean(facts.storyClass?.fact_stands),
     referralBonus: session.referrals?.bonus_books,
   });
-  const numberedFlow = bookFlow(true, directOwn, true, true, inlineDetail);
   const progressStep = childContext.editing ? "hero" : step;
-  const stepNumber = !panel && step !== "wait" ? numberedFlow.indexOf(progressStep) + 1 : null;
+  const stepIndex = flow.indexOf(progressStep);
+  const stepNumber = !panel && stepIndex >= 0 ? stepIndex + 1 : null;
 
   return {
     childContext,
@@ -196,7 +196,7 @@ export function useBookWizard() {
     step,
     flow,
     stepNumber,
-    stepCount: numberedFlow.length,
+    stepCount: flow.length,
     copy: !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Коротко о ребёнке: ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,

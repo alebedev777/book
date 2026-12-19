@@ -355,7 +355,7 @@ html:not([data-keyboard="open"]) .detail::after {
 }
 
 html[data-keyboard="open"] .app:has(.detail) .top,
-html[data-keyboard="open"] .story-register,
+html[data-keyboard="open"] .detail .story-register,
 html[data-keyboard="open"] .detail .voice-hint {
   display: none;
 }
