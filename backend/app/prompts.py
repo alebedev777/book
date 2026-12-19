@@ -17,6 +17,7 @@ CHAT_PROMPTS: dict[str, tuple[str, str]] = {
     "situation": ("situation_system.md", "situation_user.md"),
     "spine": ("spine_system.md", "spine_user.md"),
     "prose": ("prose_system.md", "prose_user.md"),
+    "revise": ("revise_system.md", "revise_user.md"),
     "review": ("review_system.md", "review_user.md"),
     "design": ("design_system.md", "design_user.md"),
     "cast": ("cast_system.md", "cast_user.md"),
@@ -28,7 +29,7 @@ TEXT_PROMPTS: dict[str, str] = {
     "image_cover": "image_cover.md",
 }
 
-GENERATION_PROMPT_REVISION = "v10"
+GENERATION_PROMPT_REVISION = "v11"
 _prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default=None)
 
 
@@ -60,6 +61,7 @@ def _record_prompt(name: str, fallback: Any, prompt: Any | None) -> None:
     usage[(name, digest)] = {
         "name": remote_prompt_name(name), "source": "langfuse" if prompt is not None else "local",
         "version": getattr(prompt, "version", None), "sha256": digest,
+        "uses": usage.get((name, digest), {}).get("uses", 0) + 1,
     }
 
 

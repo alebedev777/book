@@ -103,6 +103,15 @@ class _Verdict(BaseModel):
     reason: Text
 
 
+class _BriefVerdict(_Verdict):
+    repair: Literal["none", "prose", "plan", "concept"] = "none"
+    pages: list[StrictInt] = Field(default_factory=list)
+
+
+class _Corrections(BaseModel):
+    pages: list[_ProsePage] = Field(min_length=1)
+
+
 class _Criteria(BaseModel):
     interest: _Verdict
     agency: _Verdict
@@ -172,7 +181,7 @@ class StoryContractError(RuntimeError):
 
 
 def _dump(data: object) -> str:
-    return json.dumps(data, ensure_ascii=False, indent=2)
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
 def _parse(model: type[BaseModel], data: dict, name: str):

@@ -25,6 +25,7 @@ class PipelineTests(unittest.TestCase):
         self.settings = get_settings().model_copy(
             update={
                 "moderate_story_text": False,
+                "story_max_attempts": 2,
             }
         )
         self.patchers = [
@@ -78,11 +79,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v10")
+        self.assertEqual(result.review["prompt_version"], "v11")
         self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v10/") for item in result.review["prompts"]
+                item["name"].startswith("book/v11/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -97,13 +98,14 @@ class PipelineTests(unittest.TestCase):
                 _normalize_review(verdict, 4)
 
     def rejected(self, **overrides):
+        self.settings.story_max_attempts = 1
         with self.assertRaises(StoryQualityError) as raised:
             self.generate(**overrides)
         self.assertEqual(len(raised.exception.audit["attempts"]), 1)
         self.assertTrue(all(count == 1 for count in self.counts().values()))
         return raised.exception.audit
 
-    def test_sequence_failure_stops_before_another_purchase(self):
+    def test_sequence_failure_cannot_pass_with_one_attempt(self):
         verdict = review()
         verdict["sequence_editor"]["continuity"] = {"ok": False, "reason": "Pages 2 and 3 conflict"}
         self.responses["review"] = [verdict]
@@ -125,7 +127,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn("Боится лифта", variables["client_block"])
                 self.assertNotIn("character_bible", variables)
                 if name == "brief_check":
-                    self.assertEqual(set(variables), {"client_block", "narrative_block", "prose_json"})
+                    self.assertEqual(set(variables), {"client_block", "narrative_block", "prose_json", "age_hint", "register_block", "format_note"})
                     continue
                 self.assertIn("Реалистическая", variables["register_block"])
 
@@ -179,6 +181,182 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result.review["final"]["pages"][0]["original"], PROSE["pages"][0]["text"])
         self.assertEqual(self.counts(), Counter(["concepts", "concept_review", "situation", "spine", "prose", "review", "brief_check"]))
 
+    def test_selected_reason_reaches_writer_but_not_independent_reader(self):
+        self.generate()
+        calls = dict(self.calls)
+        for stage in ("situation", "spine", "prose"):
+            self.assertEqual(calls[stage]["focus"], "Specific reason 2")
+        self.assertNotIn("focus", calls["brief_check"])
+        self.assertNotIn("spine_json", calls["brief_check"])
+        self.assertIn("moves", json.loads(calls["spine"]["situation_json"]))
+        for stage in ("prose", "review"):
+            self.assertNotIn("moves", json.loads(calls[stage]["situation_json"]))
+            self.assertEqual(json.loads(calls[stage]["spine_json"]), SPINE)
+        self.assertEqual(len(self.calls), 7)
+
+    def test_repair_only_flagged_pages_then_check_the_whole_story(self):
+        bad = review("prose")
+        bad["pages"][2].update(ok=False, problem="Длинная реплика", fix="Сократить")
+        self.responses["review"] = [bad, review()]
+        self.responses["revise"] = [{"pages": [
+            {"page": 3, "text": "«Вместе?» — попросила Маша."},
+            {"page": 1, "text": "Маша сжала конверт."},
+        ]}]
+        result = self.generate()
+        self.assertEqual(self.counts()["review"], 2)
+        self.assertEqual(self.counts()["prose"], 1)
+        self.assertEqual(self.counts()["spine"], 1)
+        self.assertEqual(len(self.calls), 9)
+        self.assertEqual(result.review["attempts"][1]["changed_pages"], [1, 3])
+        uses = {p["name"]: p["uses"] for p in result.review["prompts"]}
+        self.assertEqual(uses["book/v11/prose"], 1)
+        self.assertEqual(uses["book/v11/review"], 2)
+        self.assertIn("Длинная реплика", dict(self.calls)["revise"]["feedback_json"])
+        for n in (1, 3):
+            self.assertEqual(result.book.pages[n].text, PROSE["pages"][n]["text"])
+        for stage, variables in self.calls[-2:]:
+            self.assertIn(stage, {"review", "brief_check"})
+            self.assertIn("Маша сжала конверт", variables["prose_json"])
+
+    def test_local_brief_failure_does_not_discard_approved_concept(self):
+        self.responses["brief_check"] = [
+            {"ok": False, "reason": "Уточнить мотив", "repair": "prose", "pages": [1]},
+            {"ok": True, "reason": "Мотив понятен"},
+        ]
+        self.responses["revise"] = [{"pages": [{"page": 1, "text": "Подруга ждала Машу."}]}]
+        result = self.generate()
+        self.assertTrue(result.review["final"]["ok"])
+        self.assertEqual(self.counts()["brief_check"], 2)
+        self.assertEqual(self.counts()["concepts"], 1)
+        self.assertEqual(self.counts()["prose"], 1)
+        self.assertEqual(len(self.calls), 10)
+
+    def test_disallow_unrequested_duplicate_missing_or_unchanged_pages(self):
+        for pages in ([2], [1, 1], [], [1, 4], [1]):
+            self.calls.clear()
+            self.responses["review"] = [review("prose")]
+            self.responses["revise"] = [{"pages": [
+                {"page": n, "text": PROSE["pages"][n-1]["text"]} for n in pages
+            ]}]
+            with self.subTest(pages=pages), self.assertRaises(StoryQualityError):
+                self.generate()
+            self.assertEqual(self.calls[-1][0], "revise")
+
+    def test_repaired_text_must_still_pass_independent_reading(self):
+        self.responses["review"] = [review("prose"), review()]
+        self.responses["revise"] = [{"pages": [{"page": 1, "text": "Дверь исчезла."}]}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Нарушена логика", "repair": "plan"}]
+        with self.assertRaises(StoryQualityError) as error:
+            self.generate()
+        self.assertEqual(len(error.exception.audit["attempts"]), 2)
+        self.assertFalse(error.exception.audit["final"]["brief_check"]["ok"])
+        self.assertEqual(self.counts()["prose"], 1)
+
+    def test_invalid_brief_verdict_does_not_repeat_the_writer_or_editor(self):
+        self.responses["brief_check"] = [{"ok": False, "reason": "Нет указания на тип проблемы"}]
+        result = self.generate()
+        self.assertEqual(result.review["attempts"][1]["stage"], "brief_check")
+        self.assertEqual(self.counts()["brief_check"], 2)
+        self.assertEqual(len(self.calls), 8)
+
+    def test_bad_evidence_or_incomplete_review_only_rechecks_the_text(self):
+        invalid, incomplete = review(), review()
+        invalid["facts"][0]["quote"] = "Чужая цитата"
+        del incomplete["sequence_editor"]
+        for bad in (invalid, incomplete):
+            self.calls.clear()
+            self.responses["review"] = [bad, review()]
+            result = self.generate()
+            self.assertEqual(result.review["attempts"][1]["stage"], "review")
+            self.assertEqual(self.counts()["review"], 2)
+            self.assertEqual(len(self.calls), 8)
+            self.assertNotEqual(dict(self.calls)["review"]["review_feedback"], "{}")
+
+    def test_plan_repair_preserves_concept_and_passes_reasons(self):
+        self.responses["review"] = [review("plan", "causality"), review()]
+        revised = deepcopy(SPINE)
+        revised["pages"][0]["action"] = "Маша спешит к подруге на праздник."
+        self.responses["spine"] = [SPINE, revised]
+        result = self.generate()
+        self.assertEqual(self.counts()["concepts"], 1)
+        self.assertEqual(self.counts()["situation"], 2)
+        self.assertIn("A specific defect", dict(self.calls)["situation"]["feedback_json"])
+        self.assertEqual(result.review["attempts"][1]["selected"]["id"], 2)
+
+    def test_identical_rejected_plan_stops_before_another_text_or_review(self):
+        self.responses["review"] = [review("plan", "causality")]
+        with self.assertRaises(StoryQualityError):
+            self.generate()
+        self.assertEqual(self.counts()["review"], 1)
+        self.assertEqual(self.counts()["prose"], 1)
+
+    def test_missing_plan_fields_repair_only_the_bad_stage(self):
+        for stage, valid, field in (("situation", SITUATION, "moves"), ("spine", SPINE, "pages")):
+            self.calls.clear()
+            invalid = deepcopy(valid)
+            del invalid[field]
+            self.responses[stage] = [invalid, valid]
+            result = self.generate()
+            self.assertEqual(result.review["attempts"][1]["stage"], stage)
+            self.assertIn(field, dict(self.calls)[stage]["format_note"])
+            self.assertEqual(self.counts()[stage], 2)
+            self.assertEqual(len(self.calls), 8)
+
+    def test_different_approved_idea_used_only_on_actual_concept_failure(self):
+        selection = deepcopy(SELECTION)
+        selection["candidates"][0]["ok"] = False
+        self.responses["concept_review"] = [selection]
+        alternate = deepcopy(SITUATION)
+        alternate["hero_want"] = "Meet a friend"
+        self.responses["situation"] = [SITUATION, alternate]
+        other = deepcopy(PROSE)
+        other["pages"][0]["text"] = "За дверью ждала подруга."
+        self.responses["prose"] = [PROSE, other]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена", "repair": "concept"}]
+        result = self.generate()
+        self.assertEqual(self.counts()["concepts"], 1)
+        self.assertEqual(self.counts()["concept_review"], 1)
+        self.assertEqual(result.review["attempts"][1]["selected"]["id"], 3)
+        self.assertIn("Подмена", dict(self.calls)["situation"]["feedback_json"])
+
+    def test_failed_ideas_and_failed_book_share_one_budget_even_with_old_setting(self):
+        self.settings.story_max_attempts = 3
+        selection = deepcopy(SELECTION)
+        selection["selected_id"] = None
+        for item in selection["candidates"]:
+            item["ok"] = False
+        self.responses["concept_review"] = [selection, SELECTION]
+        self.responses["review"] = [review("prose")]
+        with self.assertRaises(StoryQualityError) as error:
+            self.generate()
+        self.assertEqual(len(error.exception.audit["attempts"]), 2)
+        self.assertEqual(self.counts()["concepts"], 2)
+        self.assertEqual(self.counts()["prose"], 1)
+        self.assertEqual(self.counts()["revise"], 0)
+
+    def test_no_backup_idea_allows_one_new_selection_but_never_a_third_book(self):
+        only_one = deepcopy(SELECTION)
+        for candidate in only_one["candidates"]:
+            candidate["ok"] = candidate["id"] == only_one["selected_id"]
+        other = deepcopy(CONCEPTS)
+        other["candidates"][1]["premise"] = "Новый замысел"
+        alternate = deepcopy(SITUATION)
+        alternate["hero_want"] = "Help a friend"
+        second = deepcopy(PROSE)
+        second["pages"][0]["text"] = "Маша спешила к подруге."
+        self.responses["concept_review"] = [only_one, SELECTION]
+        self.responses["concepts"] = [CONCEPTS, other]
+        self.responses["situation"] = [SITUATION, alternate]
+        self.responses["prose"] = [PROSE, second]
+        self.responses["brief_check"] = [
+            {"ok": False, "reason": "Подмена главного обстоятельства", "repair": "concept"}
+        ] * 2
+        with self.assertRaises(StoryQualityError) as error:
+            self.generate()
+        self.assertEqual(len(error.exception.audit["attempts"]), 2)
+        self.assertEqual(self.counts()["prose"], 2)
+        self.assertEqual(len(self.calls), 14)
+
     def test_editor_receives_local_issues_and_can_fix_them_in_one_response(self):
         prose = deepcopy(PROSE)
         prose["pages"][0]["text"] = "слово " * 100
@@ -199,9 +377,13 @@ class PipelineTests(unittest.TestCase):
             for page, edit in zip(verdict["pages"], edits):
                 page["replacement"] = edit
             self.responses["review"] = [verdict]
-            self.assertFalse(self.rejected()["final"]["ok"])
+            audit = self.rejected()
+            if len(edits) > 1:
+                self.assertIn("несколько страниц", audit["attempts"][0]["contract_error"])
+            else:
+                self.assertFalse(audit["final"]["ok"])
 
-    def test_every_kind_of_rejection_stops_in_one_pass(self):
+    def test_explicit_single_attempt_budget_stops_after_rejection(self):
         for kind, criterion in (("plan", "causality"), ("concept", "interest"), ("prose", None)):
             self.calls.clear()
             self.responses["review"] = [review(kind, criterion)]
@@ -210,7 +392,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(self.counts()["prose"], 1)
             self.assertTrue(audit["prompts"])
 
-    def test_all_concepts_rejected_does_not_write_prose(self):
+    def test_single_attempt_budget_rejects_bad_concepts_before_prose(self):
         rejected = deepcopy(SELECTION)
         rejected["selected_id"] = None
         for item in rejected["candidates"]:
@@ -247,7 +429,7 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(self.rejected()["final"]["ok"])
 
     def test_invented_fact_evidence_requires_revision(self):
-        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена запроса"}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена запроса", "repair": "concept"}]
         self.assertEqual(self.rejected()["final"]["repair"], "concept")
 
     def test_paraphrase_is_decided_by_semantic_editor(self):
@@ -335,9 +517,13 @@ class PipelineTests(unittest.TestCase):
             "reason": "The moral is only stated in the last sentence",
         }
         self.responses["review"] = [data, data]
+        revised = deepcopy(SPINE)
+        revised["pages"][-1]["action"] = "Маша вручает подруге приглашение."
+        self.responses["spine"] = [SPINE, revised]
         with self.assertRaises(StoryQualityError):
             self.generate()
         self.assertEqual(self.calls[-1][0], "review")
+        self.assertEqual(self.counts()["review"], 2)
         self.assertEqual(
             self.calls[0][1].get("page_count"), 4
         )
@@ -444,7 +630,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v10/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v11/review")
         self.assertEqual(remote_prompt_name("design"), "book/v9/design")
         self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
@@ -459,7 +645,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v10/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v11/review")
 
 
 if __name__ == "__main__":
