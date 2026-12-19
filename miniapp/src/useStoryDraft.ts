@@ -25,10 +25,10 @@ export function useStoryDraft(initialStyleId: string | null, resetTalk: () => vo
     setSceneCustom("");
   }
 
-  function chooseClass(id: string, initialRegister: Register = "life") {
+  function chooseClass(id: string) {
     if (id === classId) return;
     setProblem("");
-    setRegister(initialRegister);
+    setRegister("life");
     setClassId(id);
     setWhoId(null);
     setWhoCustom("");

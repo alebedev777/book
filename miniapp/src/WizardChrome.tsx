@@ -15,7 +15,7 @@ export function WizardHeader({
   stepNumber: number | null;
   stepCount: number;
 }) {
-  const fill = stepNumber ? Math.min(100, (stepNumber / stepCount) * 100) : 0;
+  const fill = stepNumber && stepNumber > 1 ? Math.min(100, (stepNumber / stepCount) * 100) : 0;
   return (
     <header className="top">
       <div className={stepNumber ? "step-meta on" : "step-meta"} aria-hidden={stepNumber === null}>
@@ -23,9 +23,9 @@ export function WizardHeader({
           <p className="step-label">
             Шаг <span className="step-index">{stepNumber}</span>{stepNumber && stepNumber > 1 ? ` из ${stepCount}` : ""}
           </p>
-          {stepNumber !== null && stepNumber > 1 && <div className="meter" aria-hidden="true">
+          <div className="meter" aria-hidden="true">
             <span style={{ width: `${fill}%` }} />
-          </div>}
+          </div>
         </div>
       </div>
       <h1 key={title}>{title}</h1>

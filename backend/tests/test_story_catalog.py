@@ -45,7 +45,9 @@ class StoryCatalogTests(unittest.IsolatedAsyncioTestCase):
     async def test_adventure_keeps_parent_detail_and_archived_books_keep_their_plot(self):
         order = await self.order("adventure", "treasure-hunt", story_problem="Капитан любит звёзды")
         self.assertEqual(order.story_problem, "Капитан любит звёзды")
-        self.assertEqual(order.story_register, "wonder")
+        self.assertEqual(order.story_register, "life")
+        magical = await self.order("adventure", "treasure-hunt", story_register="wonder")
+        self.assertEqual(magical.story_register, "wonder")
         self.assertIn("карту", format_class_brief(order.theme_id))
         self.assertIn("вагон", format_class_brief("last-carriage"))
 

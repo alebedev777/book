@@ -253,7 +253,7 @@ export function useBookWizard() {
     clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
     clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
     onChooseDoor: story.chooseDoor,
-    onChooseClass: (id: string) => story.chooseClass(id, facts.door?.id === "adventure" ? "wonder" : "life"),
+    onChooseClass: story.chooseClass,
     onWho: (id: string) => {
       story.setWhoId(id);
       story.setWhoCustom("");

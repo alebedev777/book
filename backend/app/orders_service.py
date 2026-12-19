@@ -130,7 +130,7 @@ async def create_order(
     if story_class.ask_scene and scene is None:
         raise ValueError("invalid_scene")
 
-    register = _register(story_register or ("wonder" if door.id == "adventure" else "life"))
+    register = _register(story_register)
     if story_class.detail_optional and story_class.fact_stands:
         register = "life"
 

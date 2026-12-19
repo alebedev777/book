@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { WideComposeField } from "../WideComposeField";
 import type { Register } from "../wizard";
 
@@ -24,6 +24,20 @@ export function DetailStep({
   canSend: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const reveal = useRef<HTMLDivElement>(null);
+  const contentId = useId();
+
+  useEffect(() => {
+    if (expanded || !mounted) return;
+    let cancelled = false;
+    const transitions = reveal.current?.getAnimations?.() ?? [];
+    Promise.allSettled(transitions.map((animation) => animation.finished)).then(() => {
+      if (!cancelled) setMounted(false);
+    });
+    return () => { cancelled = true; };
+  }, [expanded, mounted]);
+
   const field = (
     <WideComposeField
       className={compact ? "card-input" : "client-text"}
@@ -55,16 +69,20 @@ export function DetailStep({
 
   if (compact) {
     return (
-      <details className="card-detail" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary>{problem.trim() ? "Изменить свою деталь" : literalOnly ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}</summary>
-        {expanded && (
-          <div className="card-detail-reveal">
-            <div className="card-detail-clip">
-              <div className="card-detail-body">{registerChoice}{field}</div>
-            </div>
+      <div className="card-detail">
+        <button type="button" className="card-detail-toggle" aria-expanded={expanded} aria-controls={contentId}
+          onClick={() => {
+            if (!expanded) setMounted(true);
+            setExpanded(!expanded);
+          }}>
+          {problem.trim() ? "Изменить свою деталь" : literalOnly ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}
+        </button>
+        <div ref={reveal} id={contentId} className="card-detail-reveal" inert={!expanded}>
+          <div className="card-detail-clip">
+            {mounted && <div className="card-detail-body">{registerChoice}{field}</div>}
           </div>
-        )}
-      </details>
+        </div>
+      </div>
     );
   }
   return <div className="detail">{registerChoice}{field}</div>;
