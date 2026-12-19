@@ -5,12 +5,14 @@ from app.observability import observe
 from app.schemas import StoryBook
 from app.story.checks import _attach_pages, _code_notes, _normalize_review
 from app.story.models import (
+    StoryContractError,
+    _BriefVerdict,
     _Concepts,
+    _Corrections,
     _Prose,
     _Selection,
     _Situation,
     _Spine,
-    _Verdict,
     _dump,
     _parse,
 )
@@ -52,6 +54,24 @@ def _prose(**variables: object) -> _Prose:
     return _parse(_Prose, complete_json("prose", temperature=0.8, **variables), "prose")
 
 
+@observe(name="revise")
+def _revise(prose: _Prose, targets: list[int], **variables: object) -> _Prose:
+    response = complete_json(
+        "revise", temperature=0.4, targets=targets,
+        prose_json=_dump(prose.model_dump()), **variables,
+    )
+    edits = _parse(_Corrections, response, "revise").pages
+    if sorted(edit.page for edit in edits) != targets:
+        raise StoryContractError("revise: нужны только указанные страницы, по одной правке на каждую")
+    updated = prose.model_copy(deep=True)
+    for edit in edits:
+        page = updated.pages[edit.page - 1]
+        if page.text == edit.text:
+            raise StoryContractError("revise: замечание оставлено без исправления")
+        page.text = edit.text
+    return updated
+
+
 def _verbatim_excerpt(text: str, excerpt: str) -> str | None:
     """Keep the original whitespace in the audit even if the reviewer flattened dialogue."""
     if excerpt in text:
@@ -70,6 +90,7 @@ def _reviewed(
     page_count: int,
     max_words: int,
     parent_request: str,
+    changed_pages: list[int] | None = None,
     theme_id: str | None = None,
     **variables: object,
 ) -> tuple[dict, StoryBook]:
@@ -90,6 +111,11 @@ def _reviewed(
             parent_request=parent_request,
             max_words=max_words,
             page_warnings=_dump(warnings),
+            book_warnings=_dump(whole_code),
+            edit_scope=(
+                f"После доработки проверь всю книгу. Допустима правка только внутри {changed_pages}."
+                if changed_pages else ""
+            ),
             prose_json=_dump(prose.model_dump()),
             **variables,
         ),
@@ -97,14 +123,16 @@ def _reviewed(
     )
     # Only a single local edit is allowed, inside the existing review response.
     edits = [page for page in model["pages"] if page["replacement"].strip()]
+    if model["ok"] and changed_pages and any(e["page"] not in changed_pages for e in edits):
+        raise StoryContractError("review: редактор изменил страницу вне задания")
     if model["ok"] and len(edits) == 1:
         edit = edits[0]
         page = prose.pages[edit["page"] - 1]
         edit["original"] = page.text
         page.text = edit["replacement"].strip()
         book, code_pages, whole_code = check_text()
-    elif len(edits) > 1:
-        model.update(ok=False, repair="prose", book="Редактор заменил несколько страниц")
+    elif model["ok"] and len(edits) > 1:
+        raise StoryContractError("review: редактор заменил несколько страниц")
 
     def missing_evidence(verdict: dict) -> bool:
         if not parent_request or not verdict["criteria"]["brief_fidelity"]["ok"]:
@@ -129,19 +157,33 @@ def _reviewed(
         whole_code=whole_code,
     )
     book.adult_note = review["adult_note"]
-    if review["ok"]:
-        fidelity = _parse(
-            _Verdict,
-            complete_json(
-                "brief_check",
-                temperature=0,
-                narrative_block=variables["narrative_block"],
-                client_block=variables["client_block"],
-                prose_json=_dump(prose.model_dump()),
-            ),
-            "brief_check",
-        )
-        review["brief_check"] = fidelity.model_dump()
-        if not fidelity.ok:
-            review.update(ok=False, repair="concept", book=fidelity.reason)
     return review, book
+
+
+@observe(name="brief_check")
+def _brief_check(prose: _Prose, review: dict, variables: dict, format_note: str) -> None:
+    """The independent reader sees the request and actual pages, never the outline or verdict."""
+    fidelity = _parse(
+        _BriefVerdict,
+        complete_json(
+            "brief_check",
+            temperature=0,
+            narrative_block=variables["narrative_block"],
+            client_block=variables["client_block"],
+            age_hint=variables["age_hint"],
+            register_block=variables["register_block"],
+            prose_json=_dump(prose.model_dump()),
+            format_note=format_note,
+        ),
+        "brief_check",
+    )
+    if fidelity.ok != (fidelity.repair == "none"):
+        raise StoryContractError("brief_check: оценка и вид исправления противоречат друг другу")
+    if fidelity.repair == "prose":
+        if not fidelity.pages or not set(fidelity.pages) <= set(range(1, len(prose.pages) + 1)):
+            raise StoryContractError("brief_check: укажи страницы для правки текста")
+        for number in fidelity.pages:
+            review["pages"][number - 1].update(ok=False, problem=fidelity.reason)
+    review["brief_check"] = fidelity.model_dump()
+    if not fidelity.ok:
+        review.update(ok=False, repair=fidelity.repair, book=fidelity.reason)

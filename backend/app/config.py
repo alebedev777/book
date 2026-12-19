@@ -63,11 +63,12 @@ class Settings(BaseSettings):
     suggestion_timezone: str = "Europe/Moscow"
     photo_ttl_days: int = 30
     max_pages: int = 10
+    story_max_attempts: int = Field(default=2, ge=1)
     mvp_pages: int = 10
     rate_limit_active_orders: int = 1
 
     shared_dir: Path = _REPO_ROOT / "shared"
-    prompt_version: str = "v10"
+    prompt_version: str = "v11"
 
 
 @lru_cache

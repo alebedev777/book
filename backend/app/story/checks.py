@@ -100,7 +100,15 @@ def _normalize_review(data: dict, page_count: int) -> dict:
     )
     if not review["ok"]:
         # Изменение замысла/плана нельзя подменить косметической правкой текста.
-        if failed_criteria and review["repair"] in ("none", "prose"):
+        local = (
+            review["repair"] == "prose"
+            and any(not page["ok"] for page in review["pages"])
+            and set(failed_criteria) <= {
+                "sequence_editor.pacing", "meaning_editor.age_fit",
+                "non_didactic", "child_editor.non_didactic",
+            }
+        )
+        if failed_criteria and not local and review["repair"] in ("none", "prose"):
             review["repair"] = "plan"
         elif review["repair"] == "none":
             review["repair"] = "prose"
