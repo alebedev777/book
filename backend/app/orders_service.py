@@ -1,4 +1,5 @@
 import uuid
+from asyncio import to_thread
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
@@ -243,7 +244,8 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
             for person in snapshot["people"]:
                 if person.get("photo_key"):
                     key = f"orders/{order.id}/people/{person['id']}.jpg"
-                    upload_bytes(download_bytes(person["photo_key"]), key, "image/jpeg")
+                    photo = await to_thread(download_bytes, person["photo_key"])
+                    await to_thread(upload_bytes, photo, key, "image/jpeg")
                     copied.append(key)
                     person["photo_key"] = key
             order.child_context = snapshot
@@ -252,7 +254,7 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
         await session.rollback()
         for key in copied:
             try:
-                delete_object(key)
+                await to_thread(delete_object, key)
             except Exception:
                 pass
         raise

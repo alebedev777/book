@@ -2,7 +2,7 @@ import io
 import uuid
 from copy import deepcopy
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -132,7 +132,7 @@ async def put_person(
 async def delete_person(
     character_id: uuid.UUID,
     person_id: uuid.UUID,
-    init_data: str = Query(...),
+    init_data: str = Form(...),
     db: AsyncSession = Depends(get_db),
 ) -> CharacterOut:
     character = await owned_character(db, character_id, init_data)

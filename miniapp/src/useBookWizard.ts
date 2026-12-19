@@ -174,8 +174,12 @@ export function useBookWizard() {
     nearPeople: context.people,
     onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
       if (!character) return;
-      actions.chooseDraft(character);
-      childContext.open(character, next);
+      if (character.id !== hero.characterId) {
+        const look = latestReadyLook(character);
+        if (look) actions.chooseLook(character, look.style_id);
+        else actions.chooseDraft(character);
+      }
+      childContext.open(next);
     },
     profileReady: session.profileReady,
     profileLoaded: session.profileLoaded,

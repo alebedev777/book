@@ -57,6 +57,6 @@ export async function removePerson(id: string, personId: string, initData: strin
     const context = contextOf(character);
     return saveDemoCharacter({ ...character, context: { ...context, people: context.people.filter((person) => person.id !== personId) } });
   }
-  const query = new URLSearchParams({ init_data: initData });
-  return responseCharacter(await fetch(`${API}/api/characters/${id}/people/${personId}?${query}`, { method: "DELETE" }));
+  const body = new URLSearchParams({ init_data: initData });
+  return responseCharacter(await fetch(`${API}/api/characters/${id}/people/${personId}`, { method: "DELETE", body }));
 }

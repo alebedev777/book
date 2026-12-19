@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import type { Character, ChildProfile, Me, NearPerson } from "./apiTypes";
 import { contextOf, removePerson, saveContext, savePerson, type PersonInput } from "./childContext";
 import { explain, withCharacter, type Step } from "./wizard";
@@ -14,10 +14,13 @@ export function useChildContext(input: {
   setStep: Dispatch<SetStateAction<Step>>;
 }) {
   const { character, initData, loading, setLoading, setError, setMe, setStep, flow } = input;
-  const [profile, setProfile] = useState<ChildProfile>(() => contextOf(character).profile);
+  const [draft, setDraft] = useState<{ id: string; profile: ChildProfile } | null>(null);
+  const profile = draft && draft.id === character?.id ? draft.profile : contextOf(character).profile;
+  function setProfile(value: ChildProfile) {
+    if (character) setDraft({ id: character.id, profile: value });
+  }
   const [editing, setEditing] = useState(false);
   const [personEditor, setPersonEditor] = useState<NearPerson | "new" | null>(null);
-  useEffect(() => { setProfile(contextOf(character).profile); }, [character?.id, character?.context?.profile]);
 
   async function mutate(task: () => Promise<Character>, done?: (next: Character) => void) {
     if (loading) return;
@@ -30,10 +33,10 @@ export function useChildContext(input: {
     } catch (reason) { setError(explain(reason)); }
     finally { setLoading(false); }
   }
-  function open(target: Character, step: "child_profile" | "near_people") {
+  function open(step: "child_profile" | "near_people") {
     setEditing(true);
     setPersonEditor(null);
-    setProfile(contextOf(target).profile);
+    setDraft(null);
     setStep(step);
     setError(null);
   }
@@ -42,6 +45,7 @@ export function useChildContext(input: {
     void mutate(() => saveContext(character.id, initData, skip
       ? { profile_status: "skipped" }
       : { profile, profile_status: "completed" }), () => {
+      setDraft(null);
       setStep(editing ? "hero" : flow[flow.indexOf("child_profile") + 1] ?? "door");
       setEditing(false);
     });
@@ -56,6 +60,7 @@ export function useChildContext(input: {
   function back(step: "child_profile" | "near_people") {
     if (loading) return;
     if (personEditor) { setPersonEditor(null); setError(null); return; }
+    setDraft(null);
     setStep(editing ? "hero" : flow[flow.indexOf(step) - 1] ?? "hero");
     setEditing(false);
     setError(null);

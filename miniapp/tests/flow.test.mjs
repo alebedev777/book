@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
@@ -192,6 +193,32 @@ test("Демо сохраняет пропуск, профиль и близки
 
 const { wizardActions } = await vite.ssrLoadModule("/src/wizardActions.ts");
 const { useChildContext } = await vite.ssrLoadModule("/src/useChildContext.ts");
+
+test("Обновление данных ребёнка сохраняет черновик до выхода из анкеты", async (t) => {
+  const document = Object.assign(new EventTarget(), { nodeType: 9 });
+  const container = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: document });
+  globalThis.window = { document, HTMLIFrameElement: class {} };
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    delete globalThis.window;
+  });
+  let context;
+  function Form({ character }) {
+    context = useChildContext({ character, flow: ["hero", "child_profile"], setStep() {}, setError() {} });
+    return null;
+  }
+  const child = { id: "1", context: { profile: { interests: ["Музыка"] } } };
+  const render = (character) => act(() => root.render(createElement(Form, { character })));
+  await render(child);
+  await act(() => context.setProfile({ interests: ["Космос"] }));
+  await render(structuredClone(child));
+  assert.deepEqual(context.profile.interests, ["Космос"]);
+  await act(() => context.back("child_profile"));
+  assert.deepEqual(context.profile.interests, ["Музыка"]);
+});
 
 function contextBack(flow, step) {
   let context;
