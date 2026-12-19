@@ -1,24 +1,8 @@
-import type { FocusEvent } from "react";
-
 function cleanAge(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 2);
   if (!digits) return "";
   if (Number(digits) > 12) return digits.slice(0, 1);
   return digits;
-}
-
-function pinStage(event: FocusEvent<HTMLInputElement>) {
-  const stage = event.currentTarget.closest(".stage");
-  const reset = () => {
-    if (stage instanceof HTMLElement) stage.scrollTop = 0;
-    window.scrollTo(0, 0);
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  };
-  reset();
-  window.requestAnimationFrame(reset);
-  window.setTimeout(reset, 60);
-  window.setTimeout(reset, 280);
 }
 
 export function HeroChildForm({
@@ -53,7 +37,6 @@ export function HeroChildForm({
           event.preventDefault();
           event.currentTarget.focus({ preventScroll: true });
         }}
-        onFocus={pinStage}
         onChange={(event) => onName(event.target.value)}
       />
       <div className="hero-form__age">
@@ -74,7 +57,6 @@ export function HeroChildForm({
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
           }}
-          onFocus={pinStage}
           onChange={(event) => onAge(cleanAge(event.target.value))}
         />
       </div>

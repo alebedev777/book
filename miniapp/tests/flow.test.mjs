@@ -66,9 +66,17 @@ test("Поле прячет навигацию, а смена шага возв�
   });
   const unbind = bindViewport();
   assert.equal(root.dataset.keyboard, "open");
+  const stage = { scrollTop: 0, getBoundingClientRect: () => ({ top: 100, bottom: viewport.height }) };
+  document.activeElement.closest = () => stage;
+  document.activeElement.getBoundingClientRect = () => ({
+    top: 580 - stage.scrollTop, bottom: 640 - stage.scrollTop, height: 60,
+  });
   viewport.height = 460;
   viewport.dispatchEvent(new Event("resize"));
   assert.equal(root.dataset.keyboard, "open");
+  assert.equal(stage.scrollTop, 192, "Поле полностью видно над клавиатурой");
+  viewport.dispatchEvent(new Event("scroll"));
+  assert.equal(stage.scrollTop, 192, "Видимое поле остаётся на месте");
   releaseKeyboard();
   assert.equal(root.dataset.keyboard, undefined);
   viewport.dispatchEvent(new Event("resize"));

@@ -141,6 +141,16 @@ function applyLayout(): void {
   const slice = open ? viewportSlice() : null;
   if (!slice) pinPage();
   paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open);
+  const field = document.activeElement;
+  if (!isFieldFocus(field)) return;
+  const stage = field?.closest?.<HTMLElement>(".stage");
+  if (!field || !stage) return;
+  const bounds = stage.getBoundingClientRect();
+  const input = field.getBoundingClientRect();
+  const top = bounds.top + 12;
+  const bottom = bounds.bottom - 12;
+  if (input.top < top || input.height > bottom - top) stage.scrollTop += input.top - top;
+  else if (input.bottom > bottom) stage.scrollTop += input.bottom - bottom;
 }
 
 export function releaseKeyboard(): void {
