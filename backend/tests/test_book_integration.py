@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from app.art_director import direct_book
 from app.config import get_settings
-from app.image_generator import generate_page_image
+from app.image_generator import generate_hero_reference, generate_page_image
 from app.models import OrderStatus
 from app.pdf_builder import build_pdf
 from app.prompts import capture_prompts, compile_chat
@@ -104,6 +104,7 @@ class WorkerTests(unittest.TestCase):
         self.mocks["generate_story"].side_effect = StoryQualityError(audit)
         with self.assertRaisesRegex(RuntimeError, "generation_failed"):
             pipeline.run_book_pipeline(self.task, self.order, self.session)
+        self.mocks["_resolve_character_bible"].assert_not_called()
         self.mocks["collect_cast"].assert_not_called()
         self.mocks["render_book"].assert_not_called()
         self.mocks["build_pdf"].assert_not_called()
@@ -121,13 +122,12 @@ class WorkerTests(unittest.TestCase):
         pipeline.run_book_pipeline(self.task, self.order, self.session)
         names = [call[0] for call in self.workflow.mock_calls]
         self.assertLess(
-            names.index("_resolve_character_bible"), names.index("generate_story")
+            names.index("generate_story"), names.index("_resolve_character_bible")
         )
         self.assertLess(names.index("generate_story"), names.index("render_book"))
-        self.assertEqual(
-            self.mocks["generate_story"].call_args.kwargs["character_bible"],
-            "white T-shirt",
-        )
+        self.assertNotIn("character_bible", self.mocks["generate_story"].call_args.kwargs)
+        for stage in ("collect_cast", "direct_book", "render_book"):
+            self.assertEqual(self.mocks[stage].call_args.kwargs["character_bible"], "white T-shirt")
         self.assertEqual(self.mocks["direct_book"].call_args.kwargs["spine"], SPINE)
         self.assertEqual(self.mocks["generate_story"].call_args.kwargs["page_count"], 10)
         self.assertEqual(self.order.status, OrderStatus.done)
@@ -145,6 +145,14 @@ class WorkerTests(unittest.TestCase):
 
 
 class ArtTests(unittest.TestCase):
+    def test_portrait_uses_photo_for_likeness_only(self):
+        with patch("app.image_generator._request_image", return_value=b"image") as request:
+            generate_hero_reference(
+                style_prompt="watercolor", character_bible="child", photo_reference=b"photo",
+            )
+        self.assertIn("Ignore the reference outfit", request.call_args.args[0])
+        self.assertEqual(request.call_args.kwargs["references"], [b"photo"])
+
     def test_art_director_receives_plan_and_preserves_canonical_page_world(self):
         item = book()
         with patch(

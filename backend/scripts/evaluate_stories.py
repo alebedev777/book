@@ -69,6 +69,7 @@ def main() -> int:
         help="Also generate a one-call baseline",
     )
     parser.add_argument("--output", type=Path, help="New results directory")
+    parser.add_argument("--cases-file", type=Path, default=BACKEND / "tests" / "story_cases.json")
     parser.add_argument(
         "--timeout", type=float, default=90, help="Timeout per model call, seconds"
     )
@@ -102,10 +103,12 @@ def main() -> int:
     settings = get_settings()
     if not settings.openai_api_key:
         parser.error("OPENAI_API_KEY is required for live evaluation")
-    cases = json.loads(
-        (BACKEND / "tests" / "story_cases.json").read_text(encoding="utf-8")
-    )
+    cases = json.loads(args.cases_file.read_text(encoding="utf-8"))
     known = {case["id"] for case in cases}
+    if len(known) != len(cases) or any(
+        not name or Path(name).name != name or name == ".." for name in known
+    ):
+        parser.error("Case ids must be unique directory names")
     if args.cases and not set(args.cases) <= known:
         parser.error(f"Unknown case; choose from {sorted(known)}")
     selected = [case for case in cases if not args.cases or case["id"] in args.cases]
@@ -115,7 +118,6 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=False)
     client = get_openai_client().with_options(timeout=args.timeout, max_retries=0)
     llm_json.get_openai_client = lambda: client
-    appearance = "A child with short brown hair, a white T-shirt and blue trousers. No jacket or bag."
     summary = {
         "models": {
             "creative": model_for_prompt("prose", settings),
@@ -134,7 +136,6 @@ def main() -> int:
             folder = output / case_id
             folder.mkdir()
             inputs = {key: value for key, value in case.items() if key != "id"}
-            inputs["character_bible"] = appearance
             write_json(folder / "input.json", inputs)
             row = {"id": case_id}
             summary["cases"].append(row)
@@ -211,7 +212,6 @@ def main() -> int:
                     "child_name": case["child_name"],
                     "age": case["child_age"],
                     "page_count": row.get("generated_pages", case["page_count"]),
-                    "appearance": appearance,
                     "length": guidance,
                     "max_words_per_page": maximum,
                 }

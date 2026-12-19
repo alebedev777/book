@@ -9,9 +9,6 @@
 {{narrative_block}}
 {{meaning_block}}
 
-=== Внешность и одежда героя ===
-{{character_bible}}
-
 === История и общий мир ===
 {{situation_json}}
 === Замечания к предыдущей попытке ===

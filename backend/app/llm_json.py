@@ -9,16 +9,12 @@ from app.openai_client import get_openai_client
 from app.prompts import compile_chat
 
 
-# Keep the prose-producing path on the quality model. These prompts return
-# short, structured judgements; using a cheaper model here has no effect on
-# the wording of the book itself.
+# Concept selection and the independent final reading also use the creative model.
 FAST_PROMPTS = frozenset(
     {
-        "concept_review",
         "situation",
         "spine",
         "review",
-        "brief_check",
         "theme_chat",
         "moderation",
         "insights",

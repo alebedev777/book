@@ -1,4 +1,4 @@
-from app.catalog import class_fact_stands, format_class_brief, get_class
+from app.catalog import class_fact_stands
 from app.child_context import story_context
 from app.config import get_settings
 from app.moderation import moderate_text
@@ -9,7 +9,7 @@ from app.story.brief import (
     _client_block,
     _purpose_block,
     _register_block,
-    _theme_guidance,
+    _theme_blocks,
     _word_budget,
 )
 from app.story.checks import _review_for_model
@@ -54,7 +54,6 @@ def generate_story(
     register: str = "life",
     who: str = "",
     scene: str = "",
-    character_bible: str = "",
     verbose: bool = False,
     child_context: dict | None = None,
 ) -> GeneratedStory:
@@ -62,37 +61,19 @@ def generate_story(
     if not 2 <= page_count <= settings.max_pages:
         raise ValueError(f"page_count должен быть от 2 до {settings.max_pages}")
     word_guidance, max_words = _word_budget(child_age)
-    found = get_class(theme_id) if theme_id else None
-    if found and not (found[1].fact_stands or found[1].weight == "adult"):
-        meaning = (
-            f"Тема: {found[1].title_ru}. Это обстоятельство личного дела героя, "
-            "а не задание показать полезное поведение. Герой не обязан назвать чувство, "
-            "освоить приём или продемонстрировать исправление."
-        )
-    else:
-        goal = found[1].learning_goal if found else learning_goal
-        meaning = f"Смысл для автора, не готовая мораль: {goal}"
-    theme_brief = (
-        format_class_brief(theme_id, who=who, scene=scene, child_age=child_age)
-        if theme_id
-        else None
-    )
+    narrative, meaning = _theme_blocks(theme_id, learning_goal, problem, who, scene, child_age)
     common = {
         "page_count": page_count,
         "min_moves": _min_moves(page_count),
         "theme_id": theme_id,
         "child_name": child_name,
         "age_hint": str(child_age) if child_age else "4–6",
-        "narrative_block": (
-            theme_brief or f"Тема и границы запроса: {learning_goal}"
-        ) + _theme_guidance(theme_id),
+        "narrative_block": narrative,
         "meaning_block": meaning,
         "client_block": _client_block(problem) + story_context(child_context),
-        "parent_request": problem.strip() + story_context(child_context),
+        "parent_request": problem.strip(),
         "register_block": _register_block(register, class_fact_stands(theme_id)),
         "purpose_block": _purpose_block(theme_id),
-        "character_bible": character_bible
-        or "Внешность не задана. Не делай одежду причиной сюжетного действия.",
         "word_guidance": word_guidance,
         "max_words": max_words,
     }

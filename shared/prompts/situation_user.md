@@ -9,9 +9,6 @@
 {{narrative_block}}
 {{meaning_block}}
 
-=== Внешность и одежда героя ===
-{{character_bible}}
-
 === Выбранный замысел ===
 {{concept_json}}
 === Замечания к предыдущему плану ===

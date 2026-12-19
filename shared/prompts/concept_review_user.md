@@ -9,9 +9,6 @@
 {{narrative_block}}
 {{meaning_block}}
 
-=== Внешность и одежда героя ===
-{{character_bible}}
-
 === Три замысла ===
 {{concepts_json}}
 Верни вердикт по каждому id ровно один раз:

@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     rate_limit_active_orders: int = 1
 
     shared_dir: Path = _REPO_ROOT / "shared"
-    prompt_version: str = "v8"
+    prompt_version: str = "v9"
     story_max_attempts: int = Field(default=3, ge=1, le=5)
 
 

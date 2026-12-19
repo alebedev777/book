@@ -9,7 +9,7 @@ from app.catalog import format_class_brief, get_class
 from app.config import get_settings
 from app.prompts import capture_prompts, compile_chat, remote_prompt_name
 from app.story import StoryQualityError, generate_story
-from app.story.brief import _purpose_block, _word_budget
+from app.story.brief import _purpose_block, _theme_blocks, _word_budget
 from app.story.checks import _normalize_review
 from app.story.models import _Concepts, _Selection, _Situation, _Spine
 from app.story.shape import _ensure_situation, _ensure_spine, _select_concept
@@ -64,7 +64,6 @@ class PipelineTests(unittest.TestCase):
             "theme_id": "fear",
             "page_count": 4,
             "problem": "Боится лифта.",
-            "character_bible": "A child wearing a white T-shirt, no jacket.",
         }
         return generate_story(**{**args, **overrides})
 
@@ -81,11 +80,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v8")
+        self.assertEqual(result.review["prompt_version"], "v9")
         self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v8/") for item in result.review["prompts"]
+                item["name"].startswith("book/v9/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -116,18 +115,28 @@ class PipelineTests(unittest.TestCase):
             _ensure_spine(spine, 4, situation, [1, 1, 2, 3])
         _ensure_spine(spine, 4, situation, [1, 2, 3, 3])
 
-    def test_original_facts_and_appearance_reach_every_editorial_step(self):
+    def test_every_editorial_step_receives_request_without_photo_description(self):
         self.responses["review"] = [review("prose"), review()]
         self.generate()
         for name, variables in self.calls:
             with self.subTest(stage=name):
-                if name == "brief_check":
-                    self.assertEqual(set(variables), {"parent_request", "prose_json"})
-                    self.assertIn("Боится лифта", variables["parent_request"])
-                    continue
                 self.assertIn("Боится лифта", variables["client_block"])
-                self.assertIn("white T-shirt", variables["character_bible"])
+                self.assertNotIn("character_bible", variables)
+                if name == "brief_check":
+                    self.assertEqual(set(variables), {"client_block", "narrative_block", "prose_json"})
+                    continue
                 self.assertIn("Реалистическая", variables["register_block"])
+
+    def test_profile_is_context_not_evidence_and_card_alone_gets_independent_review(self):
+        context = {"profile": {"interests": ["кометы"], "avoid": ["пауки"]}}
+        self.generate(child_context=context)
+        self.assertEqual(self.calls[0][1]["parent_request"], "Боится лифта.")
+        self.assertIn("кометы", self.calls[0][1]["client_block"])
+        self.assertIn("пауки", self.calls[-1][1]["client_block"])
+        self.generate(problem="", theme_id="treasure-hunt")
+        name, variables = self.calls[-1]
+        self.assertEqual(name, "brief_check")
+        self.assertIn("карту", variables["narrative_block"])
 
     def test_ordinary_theme_does_not_inject_a_prescribed_teaching_script(self):
         self.generate()
@@ -147,6 +156,16 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("Смысл бережной истории", brief)
         self.assertIn("Один раз говорят «умер»", brief)
         self.assertIn("Питомец", brief)
+
+    def test_incident_is_not_replaced_by_a_catalog_example(self):
+        for theme in ("move", "friend-left", "kindergarten"):
+            item = get_class(theme)[1]
+            blocks = _theme_blocks(theme, "", "Планируем перемены", "", "", 5)
+            self.assertNotIn(item.floor, " ".join(blocks))
+            self.assertIn(item.floor, _theme_blocks(theme, "", "", "", "", 5)[0])
+        for theme, who in (("death", "pet"), ("friend-surprise", "")):
+            expected = format_class_brief(theme, who=who, child_age=5)
+            self.assertIn(expected, _theme_blocks(theme, "", "Деталь", who, "", 5)[0])
 
     def test_prose_defect_rewrites_without_replanning(self):
         self.responses["review"] = [review("prose"), review()]
@@ -215,6 +234,13 @@ class PipelineTests(unittest.TestCase):
         self.responses["prose"] = [prose]
         self.assertTrue(self.generate().review["final"]["ok"])
 
+    def test_mixed_alphabet_word_requires_prose_repair(self):
+        prose = deepcopy(PROSE)
+        prose["pages"][0]["text"] += " Тuk!"
+        self.responses["prose"] = [prose]
+        self.assertTrue(self.generate().review["rewritten"])
+        self.assertEqual(self.counts()["rewrite"], 1)
+
     def test_invented_fact_evidence_requires_revision(self):
         self.responses["brief_check"] = [{"ok": False, "reason": "Страх зеркала подменил страх лифта"}]
         result = self.generate()
@@ -261,12 +287,27 @@ class PipelineTests(unittest.TestCase):
     def test_missing_review_criterion_fails_closed(self):
         bad = review()
         del bad["criteria"]["interest"]
-        self.responses["review"] = [bad, bad]
+        self.responses["review"] = [bad] * 4
         with self.assertRaises(StoryQualityError) as raised:
             self.generate()
         self.assertIn(
             "review_schema", raised.exception.audit["attempts"][-1]["contract_error"]
         )
+
+    def test_incomplete_review_retries_reading_without_regenerating_story(self):
+        self.responses["review"] = [{"ok": True}, review()]
+        result = self.generate()
+        self.assertTrue(result.review["final"]["ok"])
+        self.assertEqual(self.counts()["review"], 2)
+        self.assertEqual(self.counts()["prose"], 1)
+        self.assertEqual(self.counts()["situation"], 1)
+
+    def test_family_can_explicitly_request_a_story_about_clothing(self):
+        request = "Боится лифта. Надо вернуть другу его шарф."
+        self.generate(problem=request)
+        for _, variables in self.calls:
+            self.assertIn(request, variables["client_block"])
+            self.assertNotIn("character_bible", variables)
 
     def test_invalid_plan_is_repaired_inside_the_editorial_budget(self):
         invalid = deepcopy(SPINE)
@@ -417,7 +458,9 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v8/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v9/review")
+        self.assertEqual(remote_prompt_name("design"), "book/v9/design")
+        self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
 
     def test_prompt_capture_resets_after_exception(self):
@@ -430,7 +473,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v8/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v9/review")
 
 
 if __name__ == "__main__":

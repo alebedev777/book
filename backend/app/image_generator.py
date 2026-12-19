@@ -34,7 +34,8 @@ def generate_hero_reference(
         "If under 7: preschool proportions, large head, short body, round cheeks, small hands. "
         "Not a teenager, not an adult. "
         f"Character: {character_bible or 'a friendly child hero'}. "
-        "Match hair, eyes, skin tone, and clothes from the reference photo. "
+        "Match facial features, hair, eyes and skin tone. Choose simple everyday clothing. "
+        "Ignore the reference outfit and accessories. "
         "Do not copy the photo's crop, pose, or background. "
         "No text, no watermark, wholesome, child-safe."
     )

@@ -41,7 +41,10 @@ def _code_notes(
         if planned.speech and not any(mark in page.text for mark in ("«", "—", '"')):
             notes.append("в запланированном диалоге нет прямой речи")
         lowered = page.text.lower()
-        foreign = set(re.findall(r"\b[a-z]{2,}\b", page.text)) - _tokens(parent_request)
+        foreign = {
+            token for token in _tokens(page.text) - _tokens(parent_request)
+            if re.search(r"[a-z]{2,}|[а-я][a-z]|[a-z][а-я]", token)
+        }
         if foreign:
             notes.append("Проверь случайную вставку на латинице в русском тексте: " + ", ".join(sorted(foreign)))
         for phrase in _BANNED:

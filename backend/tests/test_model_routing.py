@@ -13,17 +13,15 @@ class ModelRoutingTests(unittest.TestCase):
         )
 
     def test_creative_prompts_stay_on_quality_model(self):
-        for name in ("concepts", "prose", "rewrite"):
+        for name in ("concepts", "concept_review", "prose", "rewrite", "brief_check"):
             with self.subTest(name=name):
                 self.assertEqual(model_for_prompt(name, self.settings), "gemini-creative")
 
     def test_short_structured_checks_use_fast_model(self):
         for name in (
-            "concept_review",
             "situation",
             "spine",
             "review",
-            "brief_check",
             "theme_chat",
         ):
             with self.subTest(name=name):
