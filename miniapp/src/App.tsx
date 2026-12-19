@@ -65,16 +65,12 @@ export function App() {
           onOpenFlow={wizard.showFlow}
           showMenu={wizard.profileLoaded}
         />
-        {wizard.deleting && (
-          <DeleteSheet
-            character={wizard.deleting}
-            loading={wizard.loading}
-            onKeep={() => wizard.onAskDelete(null)}
-            onDelete={() => {
-              if (wizard.deleting) void wizard.removeHero(wizard.deleting);
-            }}
-          />
-        )}
+        <DeleteSheet
+          character={wizard.deleting}
+          loading={wizard.loading}
+          onKeep={() => wizard.onAskDelete(null)}
+          onDelete={wizard.removeHero}
+        />
       </div>
       <SuggestionThanks open={wizard.suggestionThanks} />
     </div>
