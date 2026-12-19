@@ -60,9 +60,33 @@
   position: absolute;
   inset: 0;
   z-index: 20;
+  overflow: hidden;
   display: flex;
   align-items: flex-end;
   background: rgba(42, 34, 27, 0.28);
+  visibility: hidden;
+  opacity: 0;
+}
+
+.sheet-back[data-open="true"] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.sheet-back[data-open="false"] .sheet {
+  transform: translateY(24px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .sheet-back {
+    transition: opacity 220ms ease, visibility 0s linear 220ms;
+  }
+  html:not([data-motion="off"]) .sheet-back[data-open="true"] {
+    transition-delay: 0s;
+  }
+  html:not([data-motion="off"]) .sheet {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 .sheet {
