@@ -25,29 +25,13 @@ def generate_for_length(inputs, folder, row, generate):
 
     requested = inputs["page_count"]
     row["requested_pages"] = requested
-    for length in (10, 8) if requested == 10 else (requested,):
-        row["last_requested_pages"] = length
-        try:
-            result = generate(**{**inputs, "page_count": length}, verbose=True)
-        except StoryQualityError as exc:
-            write_json(folder / f"rejected-{length}.json", exc.audit)
-            row.setdefault("rejections", []).append(
-                {
-                    "pages": length,
-                    "attempts": [
-                        attempt.get("contract_error")
-                        or attempt.get("final", {}).get("book")
-                        or attempt.get("selection", {})
-                        for attempt in exc.audit.get("attempts", [])
-                    ],
-                }
-            )
-            if length != 10:
-                raise
-            print("Повтор на 8 страницах", flush=True)
-        else:
-            row["generated_pages"] = len(result.book.pages)
-            return result
+    try:
+        result = generate(**inputs, verbose=True)
+    except StoryQualityError as exc:
+        write_json(folder / f"rejected-{requested}.json", exc.audit)
+        raise
+    row["generated_pages"] = len(result.book.pages)
+    return result
 
 
 def main() -> int:

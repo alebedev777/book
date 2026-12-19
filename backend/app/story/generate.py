@@ -12,7 +12,6 @@ from app.story.brief import (
     _theme_blocks,
     _word_budget,
 )
-from app.story.checks import _review_for_model
 from app.story.models import (
     GeneratedStory,
     StoryContractError,
@@ -31,7 +30,6 @@ from app.story.steps import (
     _concepts,
     _prose,
     _reviewed,
-    _rewrite,
     _situation,
     _spine,
 )
@@ -85,7 +83,7 @@ def generate_story(
     }
     with capture_prompts() as used_prompts:
         try:
-            generated = _draft_book(common, audit, settings.story_max_attempts, verbose)
+            generated = _draft_book(common, audit, verbose)
             if settings.moderate_story_text:
                 moderate_text("\n".join(page.text for page in generated.book.pages))
             return generated
@@ -93,100 +91,42 @@ def generate_story(
             audit["prompts"] = list(used_prompts.values())
 
 
-def _draft_book(
-    common: dict, audit: dict, max_attempts: int, verbose: bool
-) -> GeneratedStory:
-    selected = None
-    feedback: dict = {}
+def _draft_book(common: dict, audit: dict, verbose: bool) -> GeneratedStory:
     page_count = common["page_count"]
-    for number in range(1, max_attempts + 1):
-        attempt: dict = {"attempt": number}
-        audit["attempts"].append(attempt)
-        try:
-            if selected is None:
-                _say(verbose, f"   попытка {number}: три замысла и выбор…")
-                concepts = _concepts(**common, feedback_json=_dump(feedback))
-                selection = _choose(
-                    **common, concepts_json=_dump(concepts.model_dump())
-                )
-                attempt["concepts"] = concepts.model_dump()
-                attempt["selection"] = selection.model_dump()
-                selected = _select_concept(concepts, selection)
-                if selected is None:
-                    feedback = {
-                        "rejected_concepts": concepts.model_dump(),
-                        "selection": selection.model_dump(),
-                    }
-                    continue
-            attempt["selected"] = selected.model_dump()
-            _say(verbose, f"   попытка {number}: причинный план и общий мир…")
-            situation = _situation(
-                **common,
-                concept_json=_dump(selected.model_dump()),
-                feedback_json=_dump(feedback),
-            )
-            attempt["situation"] = situation.model_dump()
-            _ensure_situation(situation, page_count)
-            situation_json = _dump(situation.model_dump())
-            move_count = len(situation.moves)
-            page_moves = [1 + i * move_count // page_count for i in range(page_count)]
-            spine = _spine(
-                **common,
-                situation_json=situation_json,
-                feedback_json=_dump(feedback),
-                page_moves=page_moves,
-            )
-            attempt["spine"] = spine.model_dump()
-            if spine.hero_name.casefold() != common["child_name"].strip().casefold():
-                raise StoryContractError("spine: верни имя героя из заказа")
-            _ensure_spine(spine, page_count, situation, page_moves)
-            variables = {
-                **common,
-                "situation_json": situation_json,
-                "spine_json": _dump(spine.model_dump()),
-            }
+    attempt = {"attempt": 1}
+    audit["attempts"].append(attempt)
+    try:
+        _say(verbose, "   три замысла и выбор…")
+        concepts = _concepts(**common)
+        attempt["concepts"] = concepts.model_dump()
+        selection = _choose(**common, concepts_json=_dump(attempt["concepts"]))
+        attempt["selection"] = selection.model_dump()
+        selected = _select_concept(concepts, selection)
+        if selected is None:
+            raise StoryQualityError(audit)
+        attempt["selected"] = selected.model_dump()
 
-            _say(verbose, "   цельный текст и редакторская проверка…")
-            prose = _prose(**variables)
-            _require_pages(prose.pages, page_count, "prose")
-            draft, book = _reviewed(prose, situation, spine, **variables)
-            attempt["draft"] = draft
-            audit.setdefault("draft", draft)
-            final = draft
-            if not draft["ok"] and draft["repair"] == "prose":
-                _say(verbose, "   правка прозы по замечаниям…")
-                rewritten = _rewrite(
-                    **variables,
-                    prose_json=_dump(prose.model_dump()),
-                    review_json=_dump(_review_for_model(draft)),
-                )
-                _require_pages(rewritten.pages, page_count, "rewrite")
-                final, book = _reviewed(rewritten, situation, spine, **variables)
-                audit["rewritten"] = True
-            attempt["final"] = final
-            audit["final"] = final
-            if final["ok"]:
-                return GeneratedStory(
-                    book=book,
-                    situation=situation.model_dump(),
-                    spine=spine.model_dump(),
-                    review=audit,
-                )
-            feedback = {
-                "previous_concept": selected.model_dump(),
-                "previous_plan": spine.model_dump(),
-                "review": _review_for_model(final),
-            }
-            if final["repair"] == "concept":
-                selected = None
-            _say(verbose, f"   история отклонена: {final['repair']}")
-        except StoryContractError as exc:
-            attempt["contract_error"] = str(exc)
-            feedback = {
-                "previous_concept": selected.model_dump()
-                if selected is not None
-                else None,
-                "contract_error": str(exc),
-            }
-            _say(verbose, f"   invalid artifact: {exc}")
-    raise StoryQualityError(audit)
+        _say(verbose, "   причинный план и общий мир…")
+        situation = _situation(**common, concept_json=_dump(attempt["selected"]))
+        attempt["situation"] = situation.model_dump()
+        _ensure_situation(situation, page_count)
+        page_moves = [1 + i * len(situation.moves) // page_count for i in range(page_count)]
+        variables = {**common, "situation_json": _dump(attempt["situation"])}
+        spine = _spine(**variables, page_moves=page_moves)
+        attempt["spine"] = spine.model_dump()
+        if spine.hero_name.casefold() != common["child_name"].strip().casefold():
+            raise StoryContractError("spine: неверное имя героя")
+        _ensure_spine(spine, page_count, situation, page_moves)
+        variables["spine_json"] = _dump(attempt["spine"])
+
+        _say(verbose, "   текст и редакторская проверка…")
+        prose = _prose(**variables)
+        _require_pages(prose.pages, page_count, "prose")
+        final, book = _reviewed(prose, situation, spine, **variables)
+        attempt["final"] = audit["final"] = final
+        if not final["ok"]:
+            raise StoryQualityError(audit)
+        return GeneratedStory(book, attempt["situation"], attempt["spine"], audit)
+    except StoryContractError as exc:
+        attempt["contract_error"] = str(exc)
+        raise StoryQualityError(audit) from exc

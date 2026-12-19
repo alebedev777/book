@@ -18,7 +18,6 @@ CHAT_PROMPTS: dict[str, tuple[str, str]] = {
     "spine": ("spine_system.md", "spine_user.md"),
     "prose": ("prose_system.md", "prose_user.md"),
     "review": ("review_system.md", "review_user.md"),
-    "rewrite": ("rewrite_system.md", "rewrite_user.md"),
     "design": ("design_system.md", "design_user.md"),
     "cast": ("cast_system.md", "cast_user.md"),
     "theme_chat": ("theme_chat_system.md", "theme_chat_user.md"),
@@ -29,13 +28,15 @@ TEXT_PROMPTS: dict[str, str] = {
     "image_cover": "image_cover.md",
 }
 
-GENERATION_PROMPT_REVISION = "v9"
+GENERATION_PROMPT_REVISION = "v10"
 _prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default=None)
 
 
 def remote_prompt_name(name: str) -> str:
     if name == "theme_chat":
         return "book/v2/theme_chat"
+    if name == "design":
+        return "book/v9/design"
     revision = "v6" if name in {"cast", *TEXT_PROMPTS} else GENERATION_PROMPT_REVISION
     return f"book/{revision}/{name}"
 

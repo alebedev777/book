@@ -60,7 +60,6 @@ class WorkerTests(unittest.TestCase):
         )
         self.session = Mock()
         self.session.get.return_value = self.order
-        self.task = Mock(request=SimpleNamespace(retries=0), max_retries=2)
         self.workflow = Mock()
         self.mocks = {}
         for name in (
@@ -103,12 +102,11 @@ class WorkerTests(unittest.TestCase):
         audit = {"final": {"ok": False}, "attempts": [{"attempt": 2}]}
         self.mocks["generate_story"].side_effect = StoryQualityError(audit)
         with self.assertRaisesRegex(RuntimeError, "generation_failed"):
-            pipeline.run_book_pipeline(self.task, self.order, self.session)
+            pipeline.run_book_pipeline(self.order, self.session)
         self.mocks["_resolve_character_bible"].assert_not_called()
         self.mocks["collect_cast"].assert_not_called()
         self.mocks["render_book"].assert_not_called()
         self.mocks["build_pdf"].assert_not_called()
-        self.task.retry.assert_not_called()
         self.mocks["refund_order_book"].assert_called_once()
         self.assertEqual(self.order.status, OrderStatus.failed)
         self.assertEqual(self.order.error_code, "story_quality_failed")
@@ -119,7 +117,7 @@ class WorkerTests(unittest.TestCase):
             book(), SITUATION, SPINE, {"final": review(), "prompt_version": "v6"}
         )
         self.mocks["generate_story"].return_value = generated
-        pipeline.run_book_pipeline(self.task, self.order, self.session)
+        pipeline.run_book_pipeline(self.order, self.session)
         names = [call[0] for call in self.workflow.mock_calls]
         self.assertLess(
             names.index("generate_story"), names.index("_resolve_character_bible")
@@ -135,12 +133,37 @@ class WorkerTests(unittest.TestCase):
             self.order.story_json["generation"]["review"]["prompt_version"], "v6"
         )
 
+    def test_image_error_refunds_without_restarting_paid_generation(self):
+        self.mocks["generate_story"].return_value = GeneratedStory(book(), SITUATION, SPINE, {})
+        self.mocks["render_book"].side_effect = TimeoutError
+        with self.assertRaisesRegex(RuntimeError, "generation_failed"):
+            pipeline.run_book_pipeline(self.order, self.session)
+        self.mocks["generate_story"].assert_called_once()
+        self.mocks["render_book"].assert_called_once()
+        self.mocks["refund_order_book"].assert_called_once()
+        self.assertEqual(self.order.status, OrderStatus.failed)
+
+    def test_duplicate_delivery_cannot_restart_a_claimed_order(self):
+        from app.worker import tasks
+
+        with patch.object(tasks, "SyncSession") as sessions, patch.object(
+            tasks, "run_book_pipeline"
+        ) as run, patch.object(tasks, "flush_langfuse"):
+            session = sessions.return_value.__enter__.return_value
+            session.get.return_value = self.order
+            for status in OrderStatus:
+                if status != OrderStatus.pending:
+                    self.order.status = status
+                    tasks.generate_book_task.run(str(self.order.id))
+            run.assert_not_called()
+            self.assertTrue(session.get.call_args.kwargs["with_for_update"])
+
     def test_gift_uses_four_pages(self):
         self.order.is_gift = True
         self.mocks["generate_story"].return_value = GeneratedStory(
             book(), SITUATION, SPINE, {"final": review()}
         )
-        pipeline.run_book_pipeline(self.task, self.order, self.session)
+        pipeline.run_book_pipeline(self.order, self.session)
         self.assertEqual(self.mocks["generate_story"].call_args.kwargs["page_count"], 4)
 
 

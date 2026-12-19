@@ -87,7 +87,7 @@ def _resolve_character_bible(
 
 
 @observe(name="generate_book")
-def run_book_pipeline(self, order: Order, session: Session) -> None:
+def run_book_pipeline(order: Order, session: Session) -> None:
     page_count = 4 if order.is_gift else 10
     learning_goal = _resolve_learning_goal(order)
     style_prompt = get_style_illustration_brief(order.style_id) or ""
@@ -202,23 +202,21 @@ def run_book_pipeline(self, order: Order, session: Session) -> None:
         if failed.status == OrderStatus.done:
             celery_app.send_task("app.worker.tasks.send_book_task", args=[str(failed.id)])
             return
-        if isinstance(exc, StoryQualityError) or self.request.retries >= self.max_retries:
-            failed.status = OrderStatus.failed
-            failed.error_code = "story_quality_failed" if isinstance(exc, StoryQualityError) else "generation_failed"
-            if isinstance(exc, StoryQualityError):
-                failed.story_json = {**(failed.story_json or {}), "generation": {"review": exc.audit}}
-            failed.error_message = "Не удалось создать книгу. Попробуйте позже."
-            failed.progress_percent = 0
-            refund_order_book(session, failed)
-            session.commit()
-            try:
-                send_text_sync(
-                    telegram_user_id=user_id,
-                    text=("Не удалось создать мини-книгу. Подарок снова доступен, можно попробовать ещё раз."
-                          if failed.is_gift else
-                          "Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз."),
-                )
-            except Exception:
-                logger.exception("failure notice failed order=%s", order_id)
-            raise RuntimeError("generation_failed") from exc
-        raise self.retry(exc=exc, countdown=30) from exc
+        failed.status = OrderStatus.failed
+        failed.error_code = "story_quality_failed" if isinstance(exc, StoryQualityError) else "generation_failed"
+        if isinstance(exc, StoryQualityError):
+            failed.story_json = {**(failed.story_json or {}), "generation": {"review": exc.audit}}
+        failed.error_message = "Не удалось создать книгу. Попробуйте позже."
+        failed.progress_percent = 0
+        refund_order_book(session, failed)
+        session.commit()
+        try:
+            send_text_sync(
+                telegram_user_id=user_id,
+                text=("Не удалось создать мини-книгу. Подарок снова доступен, можно попробовать ещё раз."
+                      if failed.is_gift else
+                      "Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз."),
+            )
+        except Exception:
+            logger.exception("failure notice failed order=%s", order_id)
+        raise RuntimeError("generation_failed") from exc

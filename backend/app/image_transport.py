@@ -78,7 +78,7 @@ def _request_image(
             raise RuntimeError("image_empty")
         return _decode_image_item(items[0])
 
-    client = get_openai_client()
+    client = get_openai_client().with_options(max_retries=0)
     result = client.images.generate(
         model=settings.openai_image_model,
         prompt=prompt,
