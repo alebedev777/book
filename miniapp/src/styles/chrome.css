@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: calc(148px + env(safe-area-inset-bottom));
+  padding-bottom: max(0px, calc(var(--dock-space, 148px) + env(safe-area-inset-bottom) - var(--keyboard-cover, 0px)));
   background: linear-gradient(180deg, #fffaf3 0%, var(--paper) 220px);
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
 }

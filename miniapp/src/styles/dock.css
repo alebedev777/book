@@ -75,21 +75,20 @@
 }
 
 .app:has(.own-theme) {
-  padding-bottom: calc(132px + env(safe-area-inset-bottom));
-}
-
-html[data-keyboard="open"] .app {
-  padding-bottom: 0;
+  --dock-space: 132px;
 }
 
 html[data-keyboard="open"] .menu-bar,
-html[data-keyboard="open"] footer.dock,
-html[data-keyboard="open"] .suggest-actions {
+html[data-keyboard="open"] footer.dock {
   display: none;
 }
 
+html[data-keyboard="open"] .suggest-actions {
+  visibility: hidden;
+}
+
 .app.menu-pending {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  --dock-space: 88px;
 }
 
 .app.menu-pending .dock {
