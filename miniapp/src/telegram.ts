@@ -80,22 +80,26 @@ function stableHeight(): number {
   return Math.round(window.innerHeight);
 }
 
-function viewportSlice(): { height: number; offset: number } | null {
-  const stable = stableHeight();
+// Some WebViews resize both the layout and visual viewport for the keyboard.
+let editingHeight = 0;
+let editingWidth = 0;
+
+function viewportSlice(): { height: number; offset: number; covered: number } | null {
+  const stable = Math.max(stableHeight(), editingWidth === window.innerWidth ? editingHeight : 0);
   const viewport = window.visualViewport;
   const vvHeight = viewport && viewport.height >= 80 ? Math.round(viewport.height) : 0;
   const tg = window.Telegram?.WebApp;
   const tgHeight =
     tg && typeof tg.viewportHeight === "number" && tg.viewportHeight >= 80 ? Math.round(tg.viewportHeight) : 0;
-  const shrunk = [vvHeight, tgHeight].filter((value) => value >= 80 && value < stable - 24);
-  if (shrunk.length === 0) return null;
+  const height = [vvHeight, tgHeight, window.innerHeight].find(value => value >= 80 && value < stable - 24);
+  if (!height) return null;
   const offset = viewport ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
-  return { height: Math.min(...shrunk), offset };
+  return { height, offset, covered: stable - height };
 }
 
 function keyboardOpen(): boolean {
   const slice = viewportSlice();
-  return slice != null && slice.height < stableHeight() - 80;
+  return slice != null && slice.covered > 80;
 }
 
 function setKeyboard(open: boolean): void {
@@ -113,10 +117,11 @@ function fieldFocused(): boolean {
   return isFieldFocus(document.activeElement);
 }
 
-function paintLayout(height: number, offset: number, open: boolean): void {
+function paintLayout(height: number, offset: number, open: boolean, covered = 0): void {
   const root = document.documentElement;
   if (height >= 80) root.style.setProperty("--app-height", `${height}px`);
   root.style.setProperty("--vv-offset", `${offset}px`);
+  root.style.setProperty("--keyboard-cover", `${covered}px`);
   setKeyboard(open);
 }
 
@@ -139,8 +144,12 @@ function applyLayout(): void {
   // Keep the dc6a69e behavior: Telegram can report full height during text input.
   const open = fieldFocused() || keyboardOpen();
   const slice = open ? viewportSlice() : null;
-  if (!slice) pinPage();
-  paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open);
+  if (!open) {
+    editingHeight = 0;
+    if (window.scrollY) pinPage();
+  }
+  paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open, slice?.covered);
+  if (!slice) return;
   const field = document.activeElement;
   if (!isFieldFocus(field)) return;
   const stage = field?.closest?.<HTMLElement>(".stage");
@@ -168,44 +177,47 @@ export function bindViewport(): () => void {
   const app = window.Telegram?.WebApp;
   applyChromeTop();
   let revealTimer = 0;
-  const onViewport = () => applyLayout();
+  let frame: number | null = null;
+  const onViewport = () => {
+    if (frame !== null) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = null;
+      applyLayout();
+    });
+  };
   const onFocusIn = (event: FocusEvent) => {
     if (!isFieldFocus(event.target)) return;
+    window.clearTimeout(revealTimer);
     holdFullUntil = 0;
-    applyLayout();
+    if (!editingHeight || editingWidth !== window.innerWidth) {
+      editingWidth = window.innerWidth;
+      editingHeight = stableHeight();
+    }
+    setKeyboard(true);
+    onViewport();
   };
   const onFocusOut = () => {
     window.clearTimeout(revealTimer);
-    revealTimer = window.setTimeout(() => {
-      if (typeof document === "undefined" || typeof window === "undefined") return;
-      applyLayout();
-    }, 320);
+    revealTimer = window.setTimeout(onViewport, 320);
   };
   applyLayout();
   window.visualViewport?.addEventListener("resize", onViewport);
   window.visualViewport?.addEventListener("scroll", onViewport);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("focusout", onFocusOut);
-  if (!app?.onEvent || !app.offEvent) {
-    return () => {
-      window.clearTimeout(revealTimer);
-      window.visualViewport?.removeEventListener("resize", onViewport);
-      window.visualViewport?.removeEventListener("scroll", onViewport);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
-    };
-  }
   const onChange = (payload: { isStateStable?: boolean }) => {
-    if (payload?.isStateStable) applyLayout();
+    if (payload?.isStateStable) onViewport();
   };
-  app.onEvent("viewportChanged", onChange);
-  app.onEvent("safeAreaChanged", applyChromeTop);
-  app.onEvent("contentSafeAreaChanged", applyChromeTop);
+  app?.onEvent?.("viewportChanged", onChange);
+  app?.onEvent?.("safeAreaChanged", applyChromeTop);
+  app?.onEvent?.("contentSafeAreaChanged", applyChromeTop);
   return () => {
-    app.offEvent?.("viewportChanged", onChange);
-    app.offEvent?.("safeAreaChanged", applyChromeTop);
-    app.offEvent?.("contentSafeAreaChanged", applyChromeTop);
+    app?.offEvent?.("viewportChanged", onChange);
+    app?.offEvent?.("safeAreaChanged", applyChromeTop);
+    app?.offEvent?.("contentSafeAreaChanged", applyChromeTop);
     window.clearTimeout(revealTimer);
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    editingHeight = 0;
     window.visualViewport?.removeEventListener("resize", onViewport);
     window.visualViewport?.removeEventListener("scroll", onViewport);
     document.removeEventListener("focusin", onFocusIn);

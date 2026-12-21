@@ -52,11 +52,27 @@ test("При сбое нет обещания PDF, технических дет
   assert.doesNotMatch(copy.lede + html + explain(new Error("INTERNAL_ERROR")), /PDF|INTERNAL_ERROR|progress/);
 });
 
+function animationFrames() {
+  const callbacks = new Map();
+  let next = 0;
+  return {
+    requestAnimationFrame(fn) { callbacks.set(++next, fn); return next; },
+    cancelAnimationFrame(id) { callbacks.delete(id); },
+    pending() { return callbacks.size; },
+    flush() {
+      const queued = [...callbacks.values()];
+      callbacks.clear();
+      queued.forEach(fn => fn());
+    },
+  };
+}
+
 test("Поле прячет навигацию, а смена шага возвращает её до закрытия клавиатуры", (t) => {
+  const frames = animationFrames();
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
   const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
   globalThis.HTMLTextAreaElement = class {};
-  globalThis.window = { visualViewport: viewport, innerHeight: 800, scrollTo() {}, clearTimeout };
+  globalThis.window = { ...frames, visualViewport: viewport, innerHeight: 800, scrollTo() {}, clearTimeout };
   globalThis.document = Object.assign(new EventTarget(), {
     documentElement: root, body: {}, activeElement: new HTMLTextAreaElement(),
   });
@@ -74,22 +90,30 @@ test("Поле прячет навигацию, а смена шага возв�
   });
   viewport.height = 460;
   viewport.dispatchEvent(new Event("resize"));
+  viewport.dispatchEvent(new Event("scroll"));
+  assert.equal(frames.pending(), 1);
+  assert.equal(stage.scrollTop, 0);
+  frames.flush();
   assert.equal(root.dataset.keyboard, "open");
   assert.equal(stage.scrollTop, 192, "Поле полностью видно над клавиатурой");
   viewport.dispatchEvent(new Event("scroll"));
+  frames.flush();
   assert.equal(stage.scrollTop, 192, "Видимое поле остаётся на месте");
   releaseKeyboard();
   assert.equal(root.dataset.keyboard, undefined);
   viewport.dispatchEvent(new Event("resize"));
+  frames.flush();
   assert.equal(root.dataset.keyboard, undefined);
   document.activeElement = null;
   viewport.height = 800;
   viewport.dispatchEvent(new Event("resize"));
+  frames.flush();
   assert.equal(root.dataset.keyboard, undefined);
   unbind();
 });
 
 test("Имя, возраст и сообщения скрывают кнопки, включая ввод сразу после смены шага", (t) => {
+  const frames = animationFrames();
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
   const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
   const timers = new Map();
@@ -104,7 +128,7 @@ test("Имя, возраст и сообщения скрывают кнопки
     constructor(type) { super(); this.type = type; }
   };
   globalThis.HTMLTextAreaElement = class extends HTMLElement {};
-  globalThis.window = {
+  globalThis.window = { ...frames,
     visualViewport: viewport, innerHeight: 800, scrollTo() {},
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
     clearTimeout(id) { timers.delete(id); },
@@ -115,8 +139,9 @@ test("Имя, возраст и сообщения скрывают кнопки
   const unbind = bindViewport();
   t.after(() => {
     document.activeElement = null;
-    viewport.height = 800;
+    viewport.height = window.innerHeight = 800;
     viewport.dispatchEvent(new Event("resize"));
+    frames.flush();
     unbind();
     for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement"]) delete globalThis[key];
   });
@@ -129,15 +154,21 @@ test("Имя, возраст и сообщения скрывают кнопки
     for (const callback of timers.values()) callback();
     timers.clear();
   }
+  const stage = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: viewport.height }) };
   // Telegram may report the full viewport while its keyboard is opening.
   for (const field of [new HTMLInputElement("text"), new HTMLInputElement("number"), new HTMLTextAreaElement()]) {
+    field.closest = () => stage;
+    field.getBoundingClientRect = () => ({ top: 120, bottom: 160, height: 40 });
     focus(field);
+    assert.equal(stage.scrollTop, 0);
     assert.equal(root.dataset.keyboard, "open", "Focus and name → age must keep the buttons hidden");
-    viewport.height = 460;
+    viewport.height = window.innerHeight = 460;
     viewport.dispatchEvent(new Event("resize"));
+    frames.flush();
     assert.equal(root.dataset.keyboard, "open");
-    viewport.height = 800;
+    viewport.height = window.innerHeight = 800;
     viewport.dispatchEvent(new Event("resize"));
+    frames.flush();
     assert.equal(root.dataset.keyboard, "open", "Unstable viewport must not reveal buttons during input");
   }
   viewport.height = 460;
@@ -147,9 +178,11 @@ test("Имя, возраст и сообщения скрывают кнопки
   assert.equal(root.dataset.keyboard, "open", "New input must cancel the previous step's keyboard closing delay");
   document.activeElement.blur();
   viewport.dispatchEvent(new Event("resize"));
+  frames.flush();
   assert.equal(root.dataset.keyboard, "open", "Blur alone must not reveal buttons while the keyboard is visible");
   viewport.height = 800;
   viewport.dispatchEvent(new Event("resize"));
+  frames.flush();
   assert.equal(root.dataset.keyboard, undefined);
 });
 
