@@ -177,6 +177,9 @@ def _brief_check(prose: _Prose, review: dict, variables: dict, format_note: str)
         ),
         "brief_check",
     )
+    if not fidelity.premise_ok:
+        fidelity.ok = False
+        fidelity.repair = "concept"
     if fidelity.ok != (fidelity.repair == "none"):
         raise StoryContractError("brief_check: оценка и вид исправления противоречат друг другу")
     if fidelity.repair == "prose":

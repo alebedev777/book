@@ -72,6 +72,8 @@ def _normalize_review(data: dict, page_count: int) -> dict:
     if sorted(numbers) != list(range(1, page_count + 1)):
         raise StoryContractError("review: нужен один вердикт по каждой странице")
     review["pages"].sort(key=lambda page: page["page"])
+    if not review["premise_ok"]:
+        review.update(ok=False, repair="concept")
     for page in review["pages"]:
         if page["problem"].strip():
             page["ok"] = False

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { WideComposeField } from "../WideComposeField";
-import type { Register } from "../wizard";
+import { REGISTER_LABELS, type Register } from "../wizard";
 
 export function DetailStep({
   compact = false,
@@ -58,10 +58,10 @@ export function DetailStep({
       {!compact && <p className="field-label">Как рассказать историю?</p>}
       <div className="register" role="group" aria-label="Как рассказать историю">
         <button type="button" aria-pressed={register === "life"} className={register === "life" ? "on" : ""} onClick={() => onRegister("life")}>
-          Как в жизни
+          {REGISTER_LABELS.life}
         </button>
         <button type="button" aria-pressed={register === "wonder"} className={register === "wonder" ? "on" : ""} onClick={() => onRegister("wonder")}>
-          Волшебство
+          {REGISTER_LABELS.wonder}
         </button>
       </div>
     </div>

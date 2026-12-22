@@ -12,4 +12,4 @@
 === Три замысла ===
 {{concepts_json}}
 Верни вердикт по каждому id ровно один раз:
-{"selected_id":null,"candidates":[{"id":1,"ok":false,"reason":"конкретный диагноз"},{"id":2,"ok":false,"reason":"конкретный диагноз"},{"id":3,"ok":false,"reason":"конкретный диагноз"}]}
+{"selected_id":null,"candidates":[{"id":1,"premise_ok":true,"ok":false,"reason":"основание"},{"id":2,"premise_ok":true,"ok":false,"reason":"основание"},{"id":3,"premise_ok":true,"ok":false,"reason":"основание"}]}

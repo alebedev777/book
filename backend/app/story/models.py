@@ -33,6 +33,7 @@ class _Concepts(BaseModel):
 
 class _ConceptVerdict(BaseModel):
     id: StrictInt
+    premise_ok: StrictBool
     ok: StrictBool
     reason: Text
 
@@ -104,6 +105,7 @@ class _Verdict(BaseModel):
 
 
 class _BriefVerdict(_Verdict):
+    premise_ok: StrictBool
     repair: Literal["none", "prose", "plan", "concept"] = "none"
     pages: list[StrictInt] = Field(default_factory=list)
 
@@ -151,6 +153,7 @@ class _FactEvidence(BaseModel):
 
 class _Review(BaseModel):
     facts: list[_FactEvidence]
+    premise_ok: StrictBool
     ok: StrictBool
     repair: Literal["none", "prose", "plan", "concept"]
     book: Text

@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     rate_limit_active_orders: int = 1
 
     shared_dir: Path = _REPO_ROOT / "shared"
-    prompt_version: str = "v11"
+    prompt_version: str = "v12"
 
 
     @property

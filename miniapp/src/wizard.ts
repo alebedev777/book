@@ -8,7 +8,8 @@ export function withCharacter(profile: Me, created: Character): Me {
 export type Step = "hero" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
 
 export const OWN_DOOR = "own";
-export type Register = "life" | "wonder";
+export const REGISTER_LABELS = { life: "Без волшебства", wonder: "Волшебство" } as const;
+export type Register = keyof typeof REGISTER_LABELS;
 export type Scene = "literal" | "image";
 
 export const TELEGRAM_HINT =

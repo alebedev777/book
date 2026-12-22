@@ -38,7 +38,7 @@ def _require_pages(pages: list, page_count: int, name: str) -> None:
         raise StoryContractError(f"{name}: страницы {numbers}, нужно 1..{page_count}")
 
 
-def _select_concept(concepts: _Concepts, selection: _Selection):
+def _rank_concepts(concepts: _Concepts, selection: _Selection) -> list[tuple[dict, str]]:
     ids = [candidate.id for candidate in concepts.candidates]
     reviewed = [candidate.id for candidate in selection.candidates]
     if len(set(ids)) != 3 or sorted(ids) != sorted(reviewed):
@@ -46,17 +46,16 @@ def _select_concept(concepts: _Concepts, selection: _Selection):
             "concept_review: нужны три разных замысла и вердикт по каждому"
         )
     if selection.selected_id is None:
-        return None
-    approved = {candidate.id for candidate in selection.candidates if candidate.ok}
-    if selection.selected_id not in approved:
+        return []
+    selected = next((v for v in selection.candidates if v.id == selection.selected_id), None)
+    if selected is None or (selected.premise_ok and not selected.ok):
         raise StoryContractError(
             "concept_review: выбран отклонённый или неизвестный замысел"
         )
-    return next(
-        candidate
-        for candidate in concepts.candidates
-        if candidate.id == selection.selected_id
-    )
+    # A misplaced setting disqualifies both the first choice and any reserve idea.
+    by_id = {idea.id: idea.model_dump() for idea in concepts.candidates}
+    ranked = sorted(selection.candidates, key=lambda v: v.id != selected.id)
+    return [(by_id[v.id], v.reason) for v in ranked if v.ok and v.premise_ok]
 
 
 def _min_moves(page_count: int) -> int:
