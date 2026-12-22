@@ -32,7 +32,7 @@ from app.billing import (  # noqa: E402
     format_rub,
     referral_link,
 )
-from app.bot_notify import send_text  # noqa: E402
+from app.bot_notify import api_call, delete_message, send_text  # noqa: E402
 from app.characters_service import upsert_user  # noqa: E402
 from app.client_threads import relay_client_message, relay_manager_message, sync_topic_icons  # noqa: E402
 from app.config import get_settings  # noqa: E402
@@ -433,18 +433,32 @@ async def on_book_navigation(callback: CallbackQuery) -> None:
     await callback.answer("Книга отправлена в чат")
 
 
-def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
-    from redis import Redis
+async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
+    from redis.asyncio import Redis
     from app.worker.celery_app import celery_app
 
-    with Redis.from_url(get_settings().celery_broker_url, socket_timeout=3) as redis:
+    async with Redis.from_url(get_settings().celery_broker_url, socket_timeout=3) as redis:
         key = f"book-video:{order_id}:requested"
-        if not redis.set(key, "1", nx=True, ex=1800):
+        if not await redis.set(key, "1", nx=True, ex=1800):
             return False
+        # Publish only after we have the message ID. A cached video can arrive immediately.
+        status_id = None
         try:
-            celery_app.send_task("app.worker.tasks.send_video_task", args=[str(order_id), user_id], retry=False)
+            status = await api_call("sendMessage", {
+                "chat_id": user_id,
+                "text": "🎬 Готовлю видео с озвучкой…\nЧат можно закрыть. Готовое видео придёт сюда.",
+                "disable_notification": True,
+            }, timeout=3)
+            if status.get("ok"):
+                status_id = status["result"]["message_id"]
+            await asyncio.to_thread(
+                celery_app.send_task, "app.worker.tasks.send_video_task",
+                args=[str(order_id), user_id, status_id], retry=False,
+            )
         except Exception:
-            redis.delete(key)
+            await redis.delete(key)
+            if status_id:
+                await delete_message(user_id, status_id)
             raise
     return True
 
@@ -466,12 +480,12 @@ async def on_book_video(callback: CallbackQuery) -> None:
             await callback.answer("Книга недоступна", show_alert=True)
             return
     try:
-        queued = await asyncio.to_thread(enqueue_video, order_id, user_id)
+        queued = await enqueue_video(order_id, user_id)
     except Exception:
         logger.exception("Could not enqueue video order=%s", order_id)
         await callback.answer("Не удалось запустить озвучку. Попробуйте позже.", show_alert=True)
         return
-    await callback.answer("Пришлю видео в личный чат с ботом" if queued else "Видео уже готовится")
+    await callback.answer("Готовлю видео. Пришлю его в чат" if queued else "Видео уже готовится")
 
 
 async def on_balance_click(callback: CallbackQuery) -> None:

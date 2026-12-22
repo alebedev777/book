@@ -120,48 +120,13 @@ def _book_buttons(order_id: str | None, gift: bool = False) -> dict[str, str]:
     return {"reply_markup": json.dumps({"inline_keyboard": rows})} if rows else {}
 
 
-async def send_book_to_user(
-    *,
-    telegram_user_id: int,
-    pdf_bytes: bytes,
-    title: str,
-    adult_note: str = "",
-    preview_images: list[bytes],
-    order_id: str | None = None,
-) -> None:
-    settings = get_settings()
-    token = settings.bot_token
-    base = f"https://api.telegram.org/bot{token}"
-    caption = book_delivery_caption(title=title, adult_note=adult_note)
-
-    async with httpx.AsyncClient(timeout=120) as client:
-        files = {"document": (f"{title}.pdf", pdf_bytes, "application/pdf")}
-        await client.post(
-            f"{base}/sendDocument",
-            data={"chat_id": str(telegram_user_id), "caption": caption, **_book_buttons(order_id)},
-            files=files,
-        )
-        if preview_images:
-            media = []
-            buffers = []
-            for i, img in enumerate(preview_images[:4]):
-                field = f"photo{i}"
-                buffers.append((field, (f"page_{i}.jpg", img, "image/jpeg")))
-                media.append({"type": "photo", "media": f"attach://{field}"})
-            multipart: list[tuple[str, tuple]] = [("chat_id", (None, str(telegram_user_id)))]
-            multipart.append(("media", (None, json.dumps(media))))
-            for b in buffers:
-                multipart.append(b)
-            await client.post(f"{base}/sendMediaGroup", files=multipart)
-
-
 def send_book_to_user_sync(
     *,
     telegram_user_id: int,
     pdf_bytes: bytes,
     title: str,
     adult_note: str = "",
-    preview_images: list[bytes],
+    thumbnail: bytes | None,
     order_id: str | None = None,
     gift: bool = False,
 ) -> None:
@@ -176,10 +141,13 @@ def send_book_to_user_sync(
     with httpx.Client(timeout=120) as client:
         data = {"chat_id": str(telegram_user_id), "caption": caption}
         data.update(_book_buttons(order_id, gift))
+        files = {"document": (f"{title}.pdf", io.BytesIO(pdf_bytes), "application/pdf")}
+        if thumbnail:
+            files["thumbnail"] = ("cover.jpg", io.BytesIO(thumbnail), "image/jpeg")
         document = client.post(
             f"{base}/sendDocument",
             data=data,
-            files={"document": (f"{title}.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            files=files,
         )
         document.raise_for_status()
 

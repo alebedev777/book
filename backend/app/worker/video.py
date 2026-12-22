@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 from redis import Redis
 
 from app.book_video import render_video, synthesize
-from app.bot_notify import deliver_file, send_text_sync
+from app.bot_notify import api_call, delete_message, deliver_file, send_text_sync
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import Order, OrderStatus
@@ -51,10 +51,33 @@ def video_for_book(order_id: uuid.UUID, pages: list[StoryPage]) -> bytes:
     return video
 
 
-def deliver_video(order_id: str, user_id: int) -> None:
+async def _show_video_activity(user_id: int) -> None:
+    # Telegram clears the native animation after at most five seconds.
+    while True:
+        response = await api_call("sendChatAction", {"chat_id": user_id, "action": "upload_video"}, timeout=3)
+        if not response.get("ok"):
+            return
+        await asyncio.sleep(4)
+
+
+async def _send_video(oid: uuid.UUID, user_id: int, title: str, pages: list[StoryPage]) -> None:
+    async with asyncio.TaskGroup() as group:
+        activity = group.create_task(_show_video_activity(user_id))
+        try:
+            video = await asyncio.to_thread(video_for_book, oid, pages)
+            result = await deliver_file(
+                "sendVideo", chat_id=user_id, field="video", filename="book.mp4",
+                content=video, mime="video/mp4",
+                extra={"caption": f"«{title}»"[:1024], "supports_streaming": "true"},
+            )
+            if not result.ok:
+                raise RuntimeError("Telegram video delivery failed")
+        finally:
+            activity.cancel()
+
+
+def deliver_video(order_id: str, user_id: int, status_id: int | None = None) -> None:
     settings = get_settings()
-    if not settings.book_video_enabled or not settings.narration_key:
-        return
     oid = uuid.UUID(order_id)
     with Redis.from_url(settings.celery_broker_url) as redis:
         lock = redis.lock(f"book-video:{oid}", timeout=1800, blocking=False)
@@ -65,17 +88,12 @@ def deliver_video(order_id: str, user_id: int) -> None:
                 order = session.get(Order, oid)
                 if not order or order.telegram_user_id != user_id or order.status != OrderStatus.done:
                     return
+                if not settings.book_video_enabled or not settings.narration_key:
+                    raise RuntimeError("Book video disabled")
                 story = order.story_json or {}
                 title = story.get("title") or "Сказка"
                 pages = [StoryPage.model_validate(page) for page in story["pages"]]
-            video = video_for_book(oid, pages)
-            result = asyncio.run(deliver_file(
-                "sendVideo", chat_id=user_id, field="video", filename="book.mp4",
-                content=video, mime="video/mp4",
-                extra={"caption": f"«{title}»"[:1024], "supports_streaming": "true"},
-            ))
-            if not result.ok:
-                raise RuntimeError("Telegram video delivery failed")
+            asyncio.run(_send_video(oid, user_id, title, pages))
         except Exception:
             logger.exception("Book video failed order=%s", oid)
             send_text_sync(
@@ -85,3 +103,5 @@ def deliver_video(order_id: str, user_id: int) -> None:
         finally:
             lock.release()
             redis.delete(f"book-video:{oid}:requested")
+            if status_id:
+                asyncio.run(delete_message(user_id, status_id))

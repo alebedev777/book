@@ -20,7 +20,7 @@ from app.reading_light import ReadingLight, speech_progress
 from app.schemas import StoryPage
 from app.worker.demo_book import demo_image
 from app.worker.video import deliver_video, video_for_book
-from bot.main import on_book_video
+from bot.main import enqueue_video, on_book_video
 
 
 class VideoTests(unittest.TestCase):
@@ -137,6 +137,9 @@ class VideoTests(unittest.TestCase):
             patch("app.worker.video.SyncSession") as sessions,
             patch("app.worker.video.video_for_book", return_value=b"movie") as video,
             patch("app.worker.video.deliver_file", return_value=SimpleNamespace(ok=True)) as send,
+            patch("app.worker.video.api_call", return_value={"ok": True}) as activity,
+            patch("app.worker.video.delete_message") as remove,
+            patch("app.worker.video.send_text_sync") as error,
         ):
             sessions.return_value.__enter__.return_value.get.return_value = order
             lock = redis.return_value.__enter__.return_value.lock.return_value
@@ -144,11 +147,33 @@ class VideoTests(unittest.TestCase):
             deliver_video(str(self.oid), 42)
             deliver_video(str(self.oid), 7)
             video.assert_not_called()
-            deliver_video(str(self.oid), 42)
+            activity.assert_not_awaited()
+            deliver_video(str(self.oid), 42, 123)
             video.assert_called_once_with(self.oid, self.pages)
+            activity.assert_awaited_once_with("sendChatAction", {"chat_id": 42, "action": "upload_video"}, timeout=3)
             send.assert_awaited_once()
             self.assertEqual(send.await_args.kwargs["chat_id"], 42)
             self.assertEqual(send.await_args.kwargs["content"], b"movie")
+            remove.assert_awaited_once_with(42, 123)
+            error.assert_not_called()
+
+    def test_video_failure_clears_status_and_allows_retry(self):
+        order = SimpleNamespace(telegram_user_id=42, status=OrderStatus.done,
+                                story_json={"pages": [page.model_dump() for page in self.pages]})
+        with (
+            patch("app.worker.video.Redis.from_url") as redis,
+            patch("app.worker.video.SyncSession") as sessions,
+            patch("app.worker.video.api_call", return_value={"ok": False}),
+            patch("app.worker.video.video_for_book", side_effect=TimeoutError()),
+            patch("app.worker.video.delete_message") as remove,
+            patch("app.worker.video.send_text_sync") as error,
+            self.assertLogs("app.worker.video", level="ERROR"),
+        ):
+            sessions.return_value.__enter__.return_value.get.return_value = order
+            deliver_video(str(self.oid), 42, 123)
+            error.assert_called_once()
+            remove.assert_awaited_once_with(42, 123)
+            redis.return_value.__enter__.return_value.delete.assert_called_once_with(f"book-video:{self.oid}:requested")
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "requires ffmpeg")
     def test_encode_two_pages_offline(self):
@@ -165,6 +190,39 @@ class VideoTests(unittest.TestCase):
 
 
 class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_one_silent_status_even_when_tapped_twice(self):
+        oid = uuid.uuid4()
+        with (
+            patch("redis.asyncio.Redis.from_url") as redis,
+            patch("bot.main.api_call", return_value={"ok": True, "result": {"message_id": 123}}) as status,
+            patch("app.worker.celery_app.celery_app.send_task") as queue,
+        ):
+            redis.return_value.__aenter__.return_value.set = AsyncMock(side_effect=[True, False])
+            self.assertTrue(await enqueue_video(oid, 42))
+            self.assertFalse(await enqueue_video(oid, 42))
+            status.assert_awaited_once()
+            method, body = status.await_args.args
+            self.assertEqual(method, "sendMessage")
+            self.assertEqual(body["chat_id"], 42)
+            self.assertTrue(body["disable_notification"])
+            queue.assert_called_once_with("app.worker.tasks.send_video_task", args=[str(oid), 42, 123], retry=False)
+
+    async def test_queue_failure_removes_wait_message(self):
+        oid = uuid.uuid4()
+        with (
+            patch("redis.asyncio.Redis.from_url") as redis,
+            patch("bot.main.api_call", return_value={"ok": True, "result": {"message_id": 123}}),
+            patch("app.worker.celery_app.celery_app.send_task", side_effect=ConnectionError()),
+            patch("bot.main.delete_message") as remove,
+        ):
+            client = redis.return_value.__aenter__.return_value
+            client.set = AsyncMock(return_value=True)
+            client.delete = AsyncMock()
+            with self.assertRaises(ConnectionError):
+                await enqueue_video(oid, 42)
+            client.delete.assert_awaited_once_with(f"book-video:{oid}:requested")
+            remove.assert_awaited_once_with(42, 123)
+
     async def test_only_owners_finished_book_can_be_queued(self):
         oid = uuid.uuid4()
         callback = SimpleNamespace(data="video:bad", from_user=SimpleNamespace(id=42), answer=AsyncMock())

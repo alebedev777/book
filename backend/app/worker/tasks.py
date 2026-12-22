@@ -15,10 +15,10 @@ def send_book_task(order_id: str) -> None:
 
 
 @celery_app.task(name="app.worker.tasks.send_video_task", time_limit=1650)
-def send_video_task(order_id: str, user_id: int) -> None:
+def send_video_task(order_id: str, user_id: int, status_id: int | None = None) -> None:
     from app.worker.video import deliver_video
 
-    deliver_video(order_id, user_id)
+    deliver_video(order_id, user_id, status_id)
 
 
 @celery_app.task(name="app.worker.tasks.retry_undelivered_books")
