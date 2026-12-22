@@ -45,7 +45,13 @@
     "brief_fidelity":{"ok":true,"reason":"эпизод"},
     "visual_consistency":{"ok":true,"reason":"эпизод"}
   },
-  "sequence_editor":{"continuity":{"ok":true,"reason":"страницы и наблюдение"},"pacing":{"ok":true,"reason":"страницы и наблюдение"}},
+  "sequence_editor":{
+    "continuity":{"ok":true,"reason":"связь сцен"},
+    "pacing":{"ok":true,"reason":"темп"},
+    "motivation":{"basis_page":1,"scene_page":2,"reason":"что знал и почему выбрал","ok":true},
+    "setup":{"basis_page":1,"scene_page":2,"reason":"подсказка и решающее применение","ok":true},
+    "emotional_payoff":{"basis_page":1,"scene_page":{{page_count}},"reason":"что было важно и как герой отозвался","ok":true}
+  },
   "meaning_editor":{
     "meaning_in_action":{"ok":true,"reason":"эпизод"},
     "emotional_safety":{"ok":true,"reason":"эпизод"},

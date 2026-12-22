@@ -99,14 +99,21 @@ def generate_story(
 
 def _feedback(review: dict) -> dict:
     """Pass only actionable findings to the author, never the successful verdicts."""
+    def reason(name: str, verdict: dict) -> str:
+        if "scene_page" not in verdict:
+            return verdict["reason"]
+        basis, scene = verdict["basis_page"], verdict["scene_page"]
+        pages = f"{basis} → {scene}" if basis and basis != scene else str(scene)
+        return f"{name} (стр. {pages}): {verdict['reason']}"
+
     return {
         "repair": review["repair"],
         "book": review["book"],
         "checks": review["whole_code"],
         "reasons": list(dict.fromkeys(
-            verdict["reason"]
+            reason(name, verdict)
             for block in ("criteria", "child_editor", "sequence_editor", "meaning_editor")
-            for verdict in review[block].values() if not verdict["ok"]
+            for name, verdict in review[block].items() if not verdict["ok"]
         )),
         "pages": {
             page["page"]: [page["problem"], page["fix"], *page["code"]]

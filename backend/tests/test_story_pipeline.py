@@ -79,11 +79,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v12")
+        self.assertEqual(result.review["prompt_version"], "v13")
         self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v12/") for item in result.review["prompts"]
+                item["name"].startswith("book/v13/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -110,6 +110,69 @@ class PipelineTests(unittest.TestCase):
         verdict["sequence_editor"]["continuity"] = {"ok": False, "reason": "Pages 2 and 3 conflict"}
         self.responses["review"] = [verdict]
         self.assertEqual(self.rejected()["final"]["repair"], "plan")
+
+    def test_story_checks_overrule_general_approval_and_unrelated_wording_edits(self):
+        for name, reason in (
+            ("motivation", "Уже прочла предупреждение, но повторяет тот же шаг без причины"),
+            ("setup", "В последней сцене появляется неизвестный спасательный механизм"),
+            ("emotional_payoff", "Завершён только список дел"),
+        ):
+            with self.subTest(check=name):
+                self.calls.clear()
+                verdict = review("prose")
+                verdict["ok"] = True
+                verdict["sequence_editor"][name].update(ok=False, reason=reason)
+                self.responses["review"] = [verdict]
+                final = self.rejected()["final"]
+                self.assertFalse(final["ok"])
+                self.assertEqual(final["repair"], "plan")
+                feedback = generation._feedback(final)
+                pages = "1 → 4" if name == "emotional_payoff" else "2 → 3"
+                self.assertEqual(feedback["reasons"], [f"{name} (стр. {pages}): {reason}"])
+
+    def test_ending_can_be_repaired_on_its_page_without_replanning(self):
+        bad = review("prose", "ending")
+        bad["sequence_editor"]["emotional_payoff"].update(
+            ok=False, reason="Пропал ответ на приглашение",
+        )
+        bad["pages"][3].update(ok=False, problem="Сухая концовка", fix="Вернуть отклик")
+        self.responses["review"] = [bad, review()]
+        ending = "«Это мне?» Маша протянула конверт и затаила дыхание. «Приду!»"
+        self.responses["revise"] = [{"pages": [{"page": 4, "text": ending}]}]
+        result = self.generate()
+        self.assertEqual(result.review["attempts"][1]["changed_pages"], [4])
+        self.assertEqual(self.counts()["prose"], 1)
+        self.assertEqual(self.counts()["spine"], 1)
+        self.assertEqual(self.counts()["review"], 2)
+        self.assertIn(ending, self.calls[-1][1]["prose_json"])
+
+    def test_scene_evidence_is_required_and_must_follow_text_order(self):
+        for name in ("motivation", "setup", "emotional_payoff"):
+            missing = review()
+            del missing["sequence_editor"][name]
+            with self.subTest(missing=name), self.assertRaisesRegex(RuntimeError, "review_schema"):
+                _normalize_review(missing, 4)
+            for basis, scene in ((None, 3), (0, 3), (4, 2), (1, 5)):
+                data = review()
+                data["sequence_editor"][name].update(basis_page=basis, scene_page=scene)
+                with self.subTest(check=name, pages=(basis, scene)), self.assertRaisesRegex(RuntimeError, name):
+                    _normalize_review(data, 4)
+
+    def test_missing_setup_is_a_story_defect_not_a_format_retry(self):
+        verdict = review()
+        verdict["sequence_editor"]["setup"].update(
+            ok=False, basis_page=None, reason="Дверь открывает внезапно появившийся ключ",
+        )
+        self.responses["review"] = [verdict]
+        self.assertEqual(self.rejected()["final"]["repair"], "plan")
+        self.assertEqual(self.counts()["review"], 1)
+
+    def test_quiet_ending_can_resolve_the_story_within_one_scene(self):
+        verdict = review()
+        verdict["sequence_editor"]["emotional_payoff"].update(
+            basis_page=4, scene_page=4, reason="Подвинулась, оставив рядом место для друга",
+        )
+        self.assertTrue(_normalize_review(verdict, 4)["ok"])
 
     def test_world_mismatch_skips_first_choice_and_bad_reserves_in_one_pass(self):
         selection = deepcopy(SELECTION)
@@ -260,8 +323,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 9)
         self.assertEqual(result.review["attempts"][1]["changed_pages"], [1, 3])
         uses = {p["name"]: p["uses"] for p in result.review["prompts"]}
-        self.assertEqual(uses["book/v12/prose"], 1)
-        self.assertEqual(uses["book/v12/review"], 2)
+        self.assertEqual(uses["book/v13/prose"], 1)
+        self.assertEqual(uses["book/v13/review"], 2)
         self.assertIn("Длинная реплика", dict(self.calls)["revise"]["feedback_json"])
         for n in (1, 3):
             self.assertEqual(result.book.pages[n].text, PROSE["pages"][n]["text"])
@@ -681,7 +744,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v12/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v13/review")
         self.assertEqual(remote_prompt_name("design"), "book/v9/design")
         self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
@@ -696,7 +759,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v12/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v13/review")
 
 
 if __name__ == "__main__":

@@ -124,9 +124,17 @@ class _Criteria(BaseModel):
     visual_consistency: _Verdict
 
 
+class _SceneVerdict(_Verdict):
+    basis_page: StrictInt | None
+    scene_page: StrictInt
+
+
 class _SequenceCriteria(BaseModel):
     continuity: _Verdict
     pacing: _Verdict
+    motivation: _SceneVerdict
+    setup: _SceneVerdict
+    emotional_payoff: _SceneVerdict
 
 
 class _MeaningCriteria(BaseModel):
