@@ -10,11 +10,13 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 from botocore.exceptions import ClientError
+from PIL import ImageChops
 
-from app.book_video import RATE, render_video, synthesize
+from app.book_video import FPS, RATE, render_video, synthesize
 from app.bot_notify import _book_buttons
 from app.config import get_settings
 from app.models import OrderStatus
+from app.reading_light import ReadingLight, speech_progress
 from app.schemas import StoryPage
 from app.worker.demo_book import demo_image
 from app.worker.video import deliver_video, video_for_book
@@ -41,11 +43,55 @@ class VideoTests(unittest.TestCase):
             body = json.loads(request.content)
             self.assertEqual(body["input"], self.pages[0].text)
             self.assertEqual(body["response_format"], "wav")
+            self.assertEqual(body["voice"], get_settings().book_video_voice)
             self.assertEqual(body["model"], "qwen/qwen-audio-3.1-tts-flash")
             return httpx.Response(200, content=bytes(data))
 
         with httpx.Client(transport=httpx.MockTransport(speak)) as client:
             self.assertEqual(len(synthesize(client, self.pages[0].text)), RATE)
+
+    def test_reading_light_waits_at_punctuation_and_skips_silence(self):
+        syllable = b"\x00\x10" * (RATE // 2)
+        silence = bytes(RATE // 2)
+        pcm = silence + syllable + silence + syllable + silence
+        progress = speech_progress(pcm, RATE, FPS, [0.45])
+        self.assertEqual(progress[:5], [0.0] * 5)
+        self.assertEqual(progress[15:20], [0.45] * 5)
+        self.assertEqual(progress[-5:], [1.0] * 5)
+        self.assertEqual(progress, sorted(progress))
+        self.assertEqual(speech_progress(silence, RATE, FPS, []), [])
+
+    def test_highlight_moves_between_lines_without_moving_text(self):
+        caption = ReadingLight(
+            "На площадке было тихо. За дверями лифта кто-то еле слышно напевал.",
+            (720, 560), (246, 241, 232), (44, 36, 28),
+        )
+        base = caption.frame(0)
+        first = ImageChops.difference(base, caption.frame(0.1)).getbbox()
+        last = ImageChops.difference(base, caption.frame(0.9)).getbbox()
+        self.assertLess(first[3], last[1])
+        self.assertEqual(caption.frame(1), base)
+
+    def test_previous_static_video_reuses_audio_and_builds_new_frames(self):
+        def read(key):
+            if key.endswith("/book.mp4"):
+                return b"static"
+            if key.endswith(".pcm"):
+                return b"cached voice"
+            return None
+
+        def render(pages, illustration, narration):
+            self.assertEqual(narration(pages[0]), b"cached voice")
+            return b"animated"
+
+        with (
+            patch("app.worker.video._cached", side_effect=read),
+            patch("app.worker.video.upload_bytes"),
+            patch("app.worker.video.render_video", side_effect=render),
+            patch("app.worker.video.synthesize") as tts,
+        ):
+            self.assertEqual(video_for_book(self.oid, self.pages), b"animated")
+            tts.assert_not_called()
 
     def test_video_button_preserves_gift_action_and_can_be_disabled(self):
         markup = _book_buttons(str(self.oid), gift=True)
@@ -111,7 +157,7 @@ class VideoTests(unittest.TestCase):
              "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"],
             input=movie, stdout=subprocess.PIPE, check=True, timeout=15,
         )
-        self.assertAlmostEqual(len(frames.stdout), 29, delta=1)
+        self.assertAlmostEqual(len(frames.stdout), round(FPS * 2.9), delta=1)
 
 
 class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
