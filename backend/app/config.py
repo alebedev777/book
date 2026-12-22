@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     openai_image_model: str = "gpt-image-1"
     book_video_enabled: bool = False
     routerai_api_key: str = ""
-    book_video_voice: str = "qwen-audio-3.1-tts-flash-veter_ru"
+    book_video_voice: str = "longanhuan_v3.1"
 
     moderate_custom_themes: bool = True
     moderate_story_text: bool = False
