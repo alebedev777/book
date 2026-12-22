@@ -18,6 +18,8 @@ PALETTE: {{palette}}
 SCENE:
 {{scene}}
 
+Keep the scene gentle. Never introduce scary figures, chases, danger, arguments, fights, family separation, illness, hospitals, death or loss as extra drama or background. If the scene already deals with a difficult topic, focus on the child's experience and support, without frightening details.
+
 Show the turning point as one readable action with a clear consequence or possibility. The cover should invite a question about what happens next; it must not state the lesson, depict a generic happy pose, or repeat the first page literally. Use only the named objects that carry this turn.
 
 STAGING:

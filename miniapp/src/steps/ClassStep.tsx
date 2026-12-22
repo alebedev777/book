@@ -62,7 +62,7 @@ export function ClassStep({
               <div className="class-note">
                 <div className="class-note-body">
                   <div className="class-note-card">
-                    {conflict && <p role="alert">В анкете выбрано «{conflict}». Выберите другую историю или измените исключение в анкете ребёнка.</p>}
+                    {conflict && <p role="alert">Раньше вы попросили не включать в книги тему «{conflict}». Пожалуйста, выберите другую историю.</p>}
                     {item.focus_options?.length ? <>
                       <p className="field-label">Чему уделим больше места?</p>
                       <div className="choice-row">{item.focus_options.map((option) =>

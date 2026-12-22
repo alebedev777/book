@@ -28,7 +28,7 @@ export const SCENES: { id: Scene; title: string }[] = [
 
 export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: string }> = {
   hero: { title: "Как зовут ребёнка?", lede: "Так мы будем называть героя книги." },
-  child_profile: { title: "Коротко о ребёнке", lede: "Интересы и знакомые детали для вашей сказки." },
+  child_profile: { title: "Расскажите о ребёнке", lede: "Можно ответить выборочно и дополнить анкету позже." },
   near_people: { title: "Кто рядом?", lede: "Близкие и питомцы могут появляться в сказках. Добавьте сейчас или позже." },
   photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },
   door: { title: "Какую сказку прочитаем вместе?", lede: "Выберите тему или предложите свою." },

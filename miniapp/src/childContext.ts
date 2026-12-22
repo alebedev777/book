@@ -3,7 +3,10 @@ import { demoPhoto, demoProfile, isDemo, saveDemoCharacter } from "./demo";
 import { compressImage } from "./wizard";
 
 export function emptyProfile(): ChildProfile {
-  return { temperament: [], new_places: [], family_rituals: [], calming: [], interests: [], avoid: [], life_events: [] };
+  return {
+    temperament: [], new_places: [], family_rituals: [], calming: [], interests: [],
+    setbacks: [], personal_detail: "", avoid: [], life_events: [],
+  };
 }
 export function contextOf(character: Character | null): ChildContext {
   const context = character?.context;

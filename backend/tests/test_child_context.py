@@ -33,12 +33,26 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(data.profile_status, "unseen")
         self.assertEqual(data.people_status, "unseen")
         self.assertEqual(data.profile.interests, [])
+        self.assertEqual(data.profile.personal_detail, "")
+        self.assertEqual(data.profile.setbacks, [])
+
+    def test_scene_boundaries_apply_without_a_profile_and_preserve_explicit_topics(self):
+        for context in (None, {}, {"profile_status": "skipped"}, {"profile": ChildProfile().model_dump()}):
+            with self.subTest(context=context):
+                text = story_context(context)
+                for phrase in ("страшных персонажей", "погони и опасности", "ссоры и драки",
+                               "разлуку с близкими", "болезни и больницы", "смерть и утрату"):
+                    self.assertIn(phrase, text)
+                self.assertIn("семья прямо выбрала", text)
+                self.assertNotIn("avoid", text)
 
     def test_skip_is_distinct_from_empty_completed(self):
         for status in ("unseen", "skipped", "completed"):
             self.assertEqual(ContextPatch(profile_status=status).profile_status, status)
         with self.assertRaises(ValidationError):
             ChildProfile(interests=["x" * 161])
+        with self.assertRaises(ValidationError):
+            ChildProfile(personal_detail="x" * 301)
         with self.assertRaises(ValidationError):
             ContextPatch(people=[{}])
 
@@ -95,6 +109,21 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.context.profile.interests, ["космос"])
         self.assertEqual(result.context.people_status, "completed")
         self.assertNotIn("profile", old)
+
+    async def test_new_profile_answers_preserve_previous_family_boundaries(self):
+        child = character({"profile": {"avoid": ["Смерть и утрата"], "temperament": ["Любит движение"]}})
+        db = SimpleNamespace(commit=AsyncMock())
+        with patch.object(routes, "owned_character", AsyncMock(return_value=child)):
+            result = await routes.patch_context(
+                child.id, "signed",
+                json.dumps({"profile": {"personal_detail": "  Шепчет «ракета!»  ", "setbacks": ["Просит помочь"]}}),
+                db,
+            )
+        profile = result.context.profile
+        self.assertEqual(profile.personal_detail, "Шепчет «ракета!»")
+        self.assertEqual(profile.setbacks, ["Просит помочь"])
+        self.assertEqual(profile.avoid, ["Смерть и утрата"])
+        self.assertEqual(profile.temperament, ["Любит движение"])
 
     async def test_without_consent_photo_is_never_read_or_uploaded(self):
         child = character()

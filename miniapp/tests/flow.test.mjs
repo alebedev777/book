@@ -207,6 +207,22 @@ test("Имя, возраст и сообщения скрывают кнопки
 const { bookFlow } = await vite.ssrLoadModule("/src/wizard.ts");
 const { contextOf, saveContext, savePerson, removePerson } = await vite.ssrLoadModule("/src/childContext.ts");
 const { demoProfile, saveDemoCharacter } = await vite.ssrLoadModule("/src/demo.ts");
+const { ChildProfileStep } = await vite.ssrLoadModule("/src/steps/ChildProfileStep.tsx");
+
+test("Анкета показывает поведение и личные детали, прежние запреты не попадают в вопросы и счётчик", () => {
+  const { profile } = contextOf({ context: { profile: { avoid: ["Смерть и утрата"], temperament: ["Любит движение"] } } });
+  const render = (values) => renderToStaticMarkup(createElement(ChildProfileStep, { profile: values }));
+  const html = render(profile);
+  assert.doesNotMatch(html, /Смерть и утрата|Какие темы и сцены|Погони и опасности/);
+  assert.match(html, /Любит движение/);
+  assert.match(html, /Ответили на 1 из 6/);
+  assert.match(html, /если сразу не получается/);
+  assert.match(html, /Пропустить/);
+  const updated = render({ ...profile, personal_detail: "А теперь ракета!", setbacks: ["Зовёт на помощь"] });
+  assert.match(updated, /Ответили на 3 из 6/);
+  assert.match(updated, /А теперь ракета!/);
+  assert.match(updated, /aria-pressed="true"[^>]*>Зовёт на помощь/);
+});
 
 test("Анкетные шаги независимы, обязательное фото нового героя остаётся", () => {
   assert.deepEqual(bookFlow(true, true, true, true), ["hero", "photo", "child_profile", "near_people", "door", "own", "style", "confirm"]);
