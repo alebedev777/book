@@ -43,7 +43,7 @@ def build_pdf(
         raise ValueError("page_image_mismatch")
 
     _ensure_fonts()
-    paper, ink = _book_colors(cover_image)
+    paper, ink = map(_hex, book_colors(cover_image))
     buf = io.BytesIO()
     width, height = A4
     pdf = canvas.Canvas(buf, pagesize=A4)
@@ -74,7 +74,7 @@ def _hex(rgb: tuple[int, int, int]) -> HexColor:
     return HexColor("#%02x%02x%02x" % rgb)
 
 
-def _book_colors(cover: bytes | None) -> tuple[HexColor, HexColor]:
+def book_colors(cover: bytes | None) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
     """One ground for the whole book, taken from the top edge of the cover."""
     paper = _FALLBACK_PAPER
     ink = _DARK_INK
@@ -95,7 +95,7 @@ def _book_colors(cover: bytes | None) -> tuple[HexColor, HexColor]:
             paper, ink = muted, _DARK_INK
         elif luminosity <= 95:
             paper, ink = muted, _LIGHT_INK
-    return _hex(paper), _hex(ink)
+    return paper, ink
 
 
 def _fill(pdf: canvas.Canvas, width: float, height: float, color: HexColor) -> None:
