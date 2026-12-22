@@ -29,7 +29,7 @@ def _cached(key: str) -> bytes | None:
 def video_for_book(order_id: uuid.UUID, pages: list[StoryPage]) -> bytes:
     prefix = f"orders/{order_id}"
     folder = f"{prefix}/video/{get_settings().book_video_voice}"
-    key = f"{folder}/book-highlight-v1.mp4"
+    key = f"{folder}/book-highlight-v2.mp4"
     video = _cached(key)
     if video:
         return video
