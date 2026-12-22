@@ -12,6 +12,12 @@
   box-shadow: 0 0 0 1px rgba(90, 52, 18, 0.05);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html[data-keyboard-restoring]:not([data-motion="off"]) .app {
+    transition: height 200ms ease-out, padding-bottom 200ms ease-out, transform 200ms ease-out;
+  }
+}
+
 .app-column {
   display: flex;
   flex: 1;
