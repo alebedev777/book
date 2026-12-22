@@ -1,11 +1,13 @@
 import asyncio
+import io
 import logging
 import uuid
 
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import send_book_to_user
+from app.bot_notify import send_book_to_user_sync
 from app.models import Order, OrderStatus
 from app.schemas import BookOut, OrderOut
 from app.storage import download_bytes, public_url
@@ -42,27 +44,39 @@ async def list_done_books(session: AsyncSession, telegram_user_id: int) -> list[
     return list(result.scalars().all())
 
 
-async def resend_book(order: Order) -> None:
+def _book_thumbnail(order: Order) -> bytes | None:
+    for key in [order.cover_key, *(order.preview_keys or [])[:4]]:
+        if not key:
+            continue
+        try:
+            with Image.open(io.BytesIO(download_bytes(key))) as image:
+                image.thumbnail((320, 320), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                image.convert("RGB").save(output, "JPEG", quality=85)
+                if output.tell() < 200_000:
+                    return output.getvalue()
+        except Exception:
+            logger.warning("Book thumbnail unavailable key=%s", key)
+    return None
+
+
+def send_order_book(order: Order) -> None:
     if order.status != OrderStatus.done or not order.pdf_key:
         raise ValueError("not_ready")
     story = order.story_json if isinstance(order.story_json, dict) else {}
-    title = book_title(order)
-    adult_note = str(story.get("adult_note") or "")
-    pdf_bytes = await asyncio.to_thread(download_bytes, order.pdf_key)
-    previews: list[bytes] = []
-    for key in list(order.preview_keys or [])[:4]:
-        try:
-            previews.append(await asyncio.to_thread(download_bytes, key))
-        except Exception:
-            logger.exception("preview download failed key=%s", key)
-    await send_book_to_user(
+    send_book_to_user_sync(
         telegram_user_id=order.telegram_user_id,
-        pdf_bytes=pdf_bytes,
-        title=title,
-        adult_note=adult_note,
-        preview_images=previews,
+        pdf_bytes=download_bytes(order.pdf_key),
+        title=book_title(order),
+        adult_note=str(story.get("adult_note") or ""),
+        thumbnail=_book_thumbnail(order),
         order_id=str(order.id) if story.get("pages") else None,
+        gift=order.is_gift,
     )
+
+
+async def resend_book(order: Order) -> None:
+    await asyncio.to_thread(send_order_book, order)
 
 
 async def get_order_for_user(session: AsyncSession, order_id: uuid.UUID, telegram_user_id: int) -> Order | None:
