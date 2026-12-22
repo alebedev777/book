@@ -12,7 +12,7 @@ from app.story import StoryQualityError, generate_story
 from app.story.brief import _purpose_block, _theme_blocks, _word_budget
 from app.story.checks import _normalize_review
 from app.story.models import _Concepts, _Selection, _Situation, _Spine
-from app.story.shape import _ensure_situation, _ensure_spine, _select_concept
+from app.story.shape import _ensure_situation, _ensure_spine, _rank_concepts
 from story_fixtures import CONCEPTS, PROSE, SELECTION, SITUATION, SPINE, review
 
 generation = importlib.import_module("app.story.generate")
@@ -45,7 +45,7 @@ class PipelineTests(unittest.TestCase):
         if queued:
             return deepcopy(queued.pop(0))
         defaults = {
-            "brief_check": {"ok": True, "reason": "Факты сохранены"},
+            "brief_check": {"ok": True, "reason": "Факты сохранены", "premise_ok": True},
             "concepts": CONCEPTS,
             "concept_review": SELECTION,
             "situation": SITUATION,
@@ -79,11 +79,11 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(result.book.pages[0].props, "A red folded paper envelope")
         self.assertEqual(result.book.pages[-1].props, "")
-        self.assertEqual(result.review["prompt_version"], "v11")
+        self.assertEqual(result.review["prompt_version"], "v12")
         self.assertEqual(len(result.review["prompts"]), 7)
         self.assertTrue(
             all(
-                item["name"].startswith("book/v11/") for item in result.review["prompts"]
+                item["name"].startswith("book/v12/") for item in result.review["prompts"]
             )
         )
         self.assertTrue(
@@ -91,7 +91,7 @@ class PipelineTests(unittest.TestCase):
         )
 
     def test_missing_editor_cannot_pass_as_a_positive_review(self):
-        for key in ("child_editor", "sequence_editor", "meaning_editor"):
+        for key in ("child_editor", "sequence_editor", "meaning_editor", "premise_ok"):
             verdict = review()
             del verdict[key]
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "review_schema"):
@@ -111,6 +111,57 @@ class PipelineTests(unittest.TestCase):
         self.responses["review"] = [verdict]
         self.assertEqual(self.rejected()["final"]["repair"], "plan")
 
+    def test_world_mismatch_skips_first_choice_and_bad_reserves_in_one_pass(self):
+        selection = deepcopy(SELECTION)
+        for item in selection["candidates"][:2]:
+            item.update(premise_ok=False, reason="Экспедицию заменили игрой на кухне")
+        self.responses["concept_review"] = [selection]
+        result = self.generate(theme_id="dinosaur-expedition", problem="")
+        self.assertEqual(result.review["attempts"][0]["selected"]["id"], 3)
+        self.assertEqual(len(self.calls), 7)
+        self.assertEqual(self.counts()["prose"], 1)
+
+    def test_three_imitation_plots_stop_before_planning(self):
+        selection = deepcopy(SELECTION)
+        for item in selection["candidates"]:
+            item.update(premise_ok=False, reason="Вместо погружения показан сон")
+        self.responses["concept_review"] = [selection, selection]
+        with self.assertRaises(StoryQualityError):
+            self.generate(theme_id="undersea-voyage", problem="")
+        self.assertEqual(self.counts(), {"concepts": 2, "concept_review": 2})
+
+    def test_world_mismatch_overrides_approval_at_either_reading(self):
+        for stage in ("review", "brief_check"):
+            self.calls.clear()
+            bad = review() if stage == "review" else {"ok": True, "reason": "Всё было сном"}
+            self.responses[stage] = [{**bad, "premise_ok": False}]
+            with self.subTest(stage=stage):
+                result = self.rejected(theme_id="treasure-hunt", problem="")["final"]
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["repair"], "concept")
+                self.assertEqual(self.calls[-1][0], stage)
+
+    def test_requested_play_and_custom_settings_reach_both_readers(self):
+        for theme, request, expected in (
+            ("pretend-play", "", "придумать роли"),
+            ("dragon-flight", "", "дракончик"),
+            ("family-evening", "", "дома"),
+            (None, "Башня стоит на облаке.", "на облаке"),
+            ("treasure-hunt", "Разыграем поиск дома.", "Разыграем поиск дома"),
+        ):
+            for register in ("life", "wonder"):
+                with self.subTest(theme=theme, register=register):
+                    self.calls.clear()
+                    verdict = review()
+                    verdict["facts"] = (
+                        [{"source": request, "page": 1, "quote": "Маша"}] if request else []
+                    )
+                    self.responses["review"] = [verdict]
+                    self.generate(theme_id=theme, learning_goal=request, problem=request, register=register)
+                    for _, variables in self.calls:
+                        self.assertIn(expected, variables["narrative_block"] + variables["client_block"])
+                    self.assertEqual(len(self.calls), 7)
+
     def test_new_spine_cannot_silently_change_assigned_moves(self):
         situation = _Situation.model_validate(SITUATION)
         situation.moves.pop()
@@ -129,7 +180,7 @@ class PipelineTests(unittest.TestCase):
                 if name == "brief_check":
                     self.assertEqual(set(variables), {"client_block", "narrative_block", "prose_json", "age_hint", "register_block", "format_note"})
                     continue
-                self.assertIn("Реалистическая", variables["register_block"])
+                self.assertIn("Без волшебства", variables["register_block"])
 
     def test_profile_is_context_not_evidence_and_card_alone_gets_independent_review(self):
         context = {"profile": {"interests": ["кометы"], "avoid": ["пауки"]}}
@@ -209,8 +260,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 9)
         self.assertEqual(result.review["attempts"][1]["changed_pages"], [1, 3])
         uses = {p["name"]: p["uses"] for p in result.review["prompts"]}
-        self.assertEqual(uses["book/v11/prose"], 1)
-        self.assertEqual(uses["book/v11/review"], 2)
+        self.assertEqual(uses["book/v12/prose"], 1)
+        self.assertEqual(uses["book/v12/review"], 2)
         self.assertIn("Длинная реплика", dict(self.calls)["revise"]["feedback_json"])
         for n in (1, 3):
             self.assertEqual(result.book.pages[n].text, PROSE["pages"][n]["text"])
@@ -220,8 +271,8 @@ class PipelineTests(unittest.TestCase):
 
     def test_local_brief_failure_does_not_discard_approved_concept(self):
         self.responses["brief_check"] = [
-            {"ok": False, "reason": "Уточнить мотив", "repair": "prose", "pages": [1]},
-            {"ok": True, "reason": "Мотив понятен"},
+            {"ok": False, "reason": "Уточнить мотив", "premise_ok": True, "repair": "prose", "pages": [1]},
+            {"ok": True, "reason": "Мотив понятен", "premise_ok": True},
         ]
         self.responses["revise"] = [{"pages": [{"page": 1, "text": "Подруга ждала Машу."}]}]
         result = self.generate()
@@ -245,7 +296,7 @@ class PipelineTests(unittest.TestCase):
     def test_repaired_text_must_still_pass_independent_reading(self):
         self.responses["review"] = [review("prose"), review()]
         self.responses["revise"] = [{"pages": [{"page": 1, "text": "Дверь исчезла."}]}]
-        self.responses["brief_check"] = [{"ok": False, "reason": "Нарушена логика", "repair": "plan"}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Нарушена логика", "premise_ok": True, "repair": "plan"}]
         with self.assertRaises(StoryQualityError) as error:
             self.generate()
         self.assertEqual(len(error.exception.audit["attempts"]), 2)
@@ -253,7 +304,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.counts()["prose"], 1)
 
     def test_invalid_brief_verdict_does_not_repeat_the_writer_or_editor(self):
-        self.responses["brief_check"] = [{"ok": False, "reason": "Нет указания на тип проблемы"}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Нет указания на тип проблемы", "premise_ok": True}]
         result = self.generate()
         self.assertEqual(result.review["attempts"][1]["stage"], "brief_check")
         self.assertEqual(self.counts()["brief_check"], 2)
@@ -312,7 +363,7 @@ class PipelineTests(unittest.TestCase):
         other = deepcopy(PROSE)
         other["pages"][0]["text"] = "За дверью ждала подруга."
         self.responses["prose"] = [PROSE, other]
-        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена", "repair": "concept"}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена", "premise_ok": True, "repair": "concept"}]
         result = self.generate()
         self.assertEqual(self.counts()["concepts"], 1)
         self.assertEqual(self.counts()["concept_review"], 1)
@@ -349,7 +400,7 @@ class PipelineTests(unittest.TestCase):
         self.responses["situation"] = [SITUATION, alternate]
         self.responses["prose"] = [PROSE, second]
         self.responses["brief_check"] = [
-            {"ok": False, "reason": "Подмена главного обстоятельства", "repair": "concept"}
+            {"ok": False, "reason": "Подмена главного обстоятельства", "premise_ok": True, "repair": "concept"}
         ] * 2
         with self.assertRaises(StoryQualityError) as error:
             self.generate()
@@ -429,7 +480,7 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(self.rejected()["final"]["ok"])
 
     def test_invented_fact_evidence_requires_revision(self):
-        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена запроса", "repair": "concept"}]
+        self.responses["brief_check"] = [{"ok": False, "reason": "Подмена запроса", "premise_ok": True, "repair": "concept"}]
         self.assertEqual(self.rejected()["final"]["repair"], "concept")
 
     def test_paraphrase_is_decided_by_semantic_editor(self):
@@ -583,13 +634,13 @@ class ContractTests(unittest.TestCase):
             selection["selected_id"] = selected_id
             selection["candidates"][1]["ok"] = False
             with self.subTest(selected=selected_id), self.assertRaises(RuntimeError):
-                _select_concept(concepts, _Selection.model_validate(selection))
+                _rank_concepts(concepts, _Selection.model_validate(selection))
 
     def test_duplicate_concept_reviews_are_rejected(self):
         selection = deepcopy(SELECTION)
         selection["candidates"][1]["id"] = 1
         with self.assertRaises(RuntimeError):
-            _select_concept(
+            _rank_concepts(
                 _Concepts.model_validate(CONCEPTS), _Selection.model_validate(selection)
             )
 
@@ -630,7 +681,7 @@ class ContractTests(unittest.TestCase):
         self.assertLess(_word_budget(4)[1], _word_budget(10)[1])
 
     def test_old_production_prompts_cannot_override_new_contract(self):
-        self.assertEqual(remote_prompt_name("review"), "book/v11/review")
+        self.assertEqual(remote_prompt_name("review"), "book/v12/review")
         self.assertEqual(remote_prompt_name("design"), "book/v9/design")
         self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
@@ -645,7 +696,7 @@ class ContractTests(unittest.TestCase):
                 compile_chat("review")
             self.assertEqual(len(first), 1)
             self.assertEqual(len(second), 1)
-            self.assertEqual(next(iter(second.values()))["name"], "book/v11/review")
+            self.assertEqual(next(iter(second.values()))["name"], "book/v12/review")
 
 
 if __name__ == "__main__":

@@ -22,8 +22,8 @@ from app.story.shape import (
     _ensure_situation,
     _ensure_spine,
     _min_moves,
+    _rank_concepts,
     _require_pages,
-    _select_concept,
 )
 from app.story.steps import (
     _brief_check,
@@ -148,12 +148,7 @@ class _EditorialRun:
         self.attempt["concepts"] = concepts.model_dump()
         selection = _choose(**self.common, concepts_json=_dump(self.attempt["concepts"]))
         self.attempt["selection"] = selection.model_dump()
-        selected = _select_concept(concepts, selection)
-        if selected is None:
-            return []
-        by_id = {idea.id: idea.model_dump() for idea in concepts.candidates}
-        ranked = sorted(selection.candidates, key=lambda v: v.id != selected.id)
-        return [(by_id[v.id], v.reason) for v in ranked if v.ok]
+        return _rank_concepts(concepts, selection)
 
     def _draft(self, choice: tuple[dict, str], feedback: dict, previous_plan=None):
         page_count = self.common["page_count"]

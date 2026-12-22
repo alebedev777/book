@@ -13,15 +13,29 @@ after(() => vite.close());
 const { withCharacter, explain } = await vite.ssrLoadModule("/src/wizard.ts");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
+const { DetailStep } = await vite.ssrLoadModule("/src/steps/DetailStep.tsx");
+const { storySelection } = await vite.ssrLoadModule("/src/wizardView.ts");
+const { orderForm } = await vite.ssrLoadModule("/src/orderForm.ts");
 const { WaitStep } = await vite.ssrLoadModule("/src/steps/WaitStep.tsx");
 const { bindViewport, releaseKeyboard } = await vite.ssrLoadModule("/src/telegram.ts");
 
 const props = {
   childName: "Лена", childAge: "4", classTitle: "Новый сад",
-  problem: "Не хочет расставаться утром", registerLabel: "Как в жизни",
+  problem: "Не хочет расставаться утром", registerLabel: "Без волшебства",
   styleTitle: "Аниме", paymentsEnabled: true, creditsLeft: true,
 };
 const confirm = (extra) => renderToStaticMarkup(createElement(ConfirmStep, { ...props, ...extra }));
+
+test("Режим совпадает в выборе и подтверждении, заказ сохраняет код", () => {
+  for (const [register, label] of [["life", "Без волшебства"], ["wonder", "Волшебство"]]) {
+    const input = { register, problem: "", doors: [], styles: [], whoCustom: "", sceneCustom: "" };
+    const detail = renderToStaticMarkup(createElement(DetailStep, input));
+    const { registerLabel } = storySelection(input);
+    assert.match(detail, new RegExp(`aria-pressed="true"[^>]*>${label}</button>`));
+    assert.ok(confirm({ registerLabel }).includes(label));
+    assert.equal(orderForm(input).get("story_register"), register);
+  }
+});
 
 test("Добавление ребёнка сохраняет подарок при нулевом балансе", () => {
   const profile = { characters: [], books_balance: 0, gift_available: true, payments_enabled: true };
@@ -37,7 +51,7 @@ test("Добавление ребёнка сохраняет подарок пр
 test("Своя тема показывает слова родителя без полей готовой темы", () => {
   const html = confirm({ ownTheme: true, classTitle: "Своя тема" });
   assert.ok(html.includes(props.problem));
-  assert.doesNotMatch(html, /Своя тема|Как в жизни|Дверь/);
+  assert.doesNotMatch(html, /Своя тема|Без волшебства|Дверь/);
   assert.match(html, /Спишем одну книгу/);
   assert.match(confirm({ creditsLeft: false }), /«Баланс»/);
 });

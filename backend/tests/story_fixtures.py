@@ -18,7 +18,7 @@ CONCEPTS = {
 SELECTION = {
     "selected_id": 2,
     "candidates": [
-        {"id": n, "ok": True, "reason": f"Specific reason {n}"} for n in range(1, 4)
+        {"id": n, "premise_ok": True, "ok": True, "reason": f"Specific reason {n}"} for n in range(1, 4)
     ],
 }
 SITUATION = {
@@ -105,6 +105,7 @@ DESIGN = {
 
 def review(repair="none", criterion=None):
     data = {
+        "premise_ok": True,
         "ok": repair == "none",
         "repair": repair,
         "book": "A concrete editorial diagnosis",

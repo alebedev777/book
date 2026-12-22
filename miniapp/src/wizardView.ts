@@ -1,5 +1,5 @@
 import type { Door, Style } from "./api";
-import { SCENES, type Register, type Scene } from "./wizard";
+import { REGISTER_LABELS, SCENES, type Register, type Scene } from "./wizard";
 
 export function storySelection(input: {
   doors: Door[];
@@ -27,7 +27,7 @@ export function storySelection(input: {
     whoTitle: whoOwn || storyClass?.who.find((item) => item.id === input.whoId)?.title_ru,
     sceneTitle: sceneOwn || SCENES.find((item) => item.id === input.sceneId)?.title,
     styleTitle: input.styles.find((style) => style.id === input.styleId)?.title_ru,
-    registerLabel: input.register === "wonder" ? "Волшебство" : "Как в жизни",
+    registerLabel: REGISTER_LABELS[input.register],
     canClassNext:
       storyClass !== null &&
       (storyClass.who.length === 0 || input.whoId !== null || whoOwn.length >= 2) &&
