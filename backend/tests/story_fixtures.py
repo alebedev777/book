@@ -110,7 +110,13 @@ def review(repair="none", criterion=None):
         "repair": repair,
         "book": "A concrete editorial diagnosis",
         "facts": [{"source": "Боится лифта", "page": 2, "quote": "Маша отступила"}],
-        "sequence_editor": {k: {"ok": True, "reason": "Specific page evidence"} for k in ("continuity", "pacing")},
+        "sequence_editor": {
+            "continuity": {"ok": True, "reason": "Specific page evidence"},
+            "pacing": {"ok": True, "reason": "Specific page evidence"},
+            "motivation": {"ok": True, "basis_page": 2, "scene_page": 3, "reason": "Испугалась и просит поехать вместе"},
+            "setup": {"ok": True, "basis_page": 2, "scene_page": 3, "reason": "Сосед придержал дверь"},
+            "emotional_payoff": {"ok": True, "basis_page": 1, "scene_page": 4, "reason": "Вопрос о приглашении получил ответ"},
+        },
         "criteria": {
             name: {"ok": True, "reason": "Evidence from a specific scene"}
             for name in (

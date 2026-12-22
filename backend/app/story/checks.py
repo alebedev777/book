@@ -72,6 +72,13 @@ def _normalize_review(data: dict, page_count: int) -> dict:
     if sorted(numbers) != list(range(1, page_count + 1)):
         raise StoryContractError("review: нужен один вердикт по каждой странице")
     review["pages"].sort(key=lambda page: page["page"])
+    for name in ("motivation", "setup", "emotional_payoff"):
+        check = review["sequence_editor"][name]
+        basis, scene = check["basis_page"], check["scene_page"]
+        if not 1 <= scene <= page_count or (basis is not None and not 1 <= basis <= scene):
+            raise StoryContractError(f"review: {name} требует страницы основания и действия по порядку")
+        if check["ok"] and basis is None:
+            raise StoryContractError(f"review: {name} принят без основания в тексте")
     if not review["premise_ok"]:
         review.update(ok=False, repair="concept")
     for page in review["pages"]:
@@ -102,13 +109,17 @@ def _normalize_review(data: dict, page_count: int) -> dict:
     )
     if not review["ok"]:
         # Изменение замысла/плана нельзя подменить косметической правкой текста.
+        local_criteria = {
+            "sequence_editor.pacing", "meaning_editor.age_fit",
+            "non_didactic", "child_editor.non_didactic",
+        }
+        payoff = review["sequence_editor"]["emotional_payoff"]
+        if not payoff["ok"] and not review["pages"][payoff["scene_page"] - 1]["ok"]:
+            local_criteria.update({"sequence_editor.emotional_payoff", "ending", "child_editor.ending"})
         local = (
             review["repair"] == "prose"
             and any(not page["ok"] for page in review["pages"])
-            and set(failed_criteria) <= {
-                "sequence_editor.pacing", "meaning_editor.age_fit",
-                "non_didactic", "child_editor.non_didactic",
-            }
+            and set(failed_criteria) <= local_criteria
         )
         if failed_criteria and not local and review["repair"] in ("none", "prose"):
             review["repair"] = "plan"
