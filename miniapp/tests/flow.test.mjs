@@ -70,9 +70,10 @@ function animationFrames() {
 test("Поле прячет навигацию, а смена шага возвращает её до закрытия клавиатуры", (t) => {
   const frames = animationFrames();
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
-  const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
+  const styles = new Map();
+  const root = { style: { setProperty: (key, value) => styles.set(key, value) }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
   globalThis.HTMLTextAreaElement = class {};
-  globalThis.window = { ...frames, visualViewport: viewport, innerHeight: 800, scrollTo() {}, clearTimeout };
+  globalThis.window = { ...frames, visualViewport: viewport, innerHeight: 800, scrollTo() {}, clearTimeout, setTimeout };
   globalThis.document = Object.assign(new EventTarget(), {
     documentElement: root, body: {}, activeElement: new HTMLTextAreaElement(),
   });
@@ -101,6 +102,7 @@ test("Поле прячет навигацию, а смена шага возв�
   assert.equal(stage.scrollTop, 192, "Видимое поле остаётся на месте");
   releaseKeyboard();
   assert.equal(root.dataset.keyboard, undefined);
+  assert.equal(styles.get("--app-height"), "460px", "Переход не разворачивает форму раньше клавиатуры");
   viewport.dispatchEvent(new Event("resize"));
   frames.flush();
   assert.equal(root.dataset.keyboard, undefined);
@@ -109,6 +111,8 @@ test("Поле прячет навигацию, а смена шага возв�
   viewport.dispatchEvent(new Event("resize"));
   frames.flush();
   assert.equal(root.dataset.keyboard, undefined);
+  assert.equal(styles.get("--app-height"), "800px");
+  assert.equal(root.dataset.keyboardRestoring, "true", "Один большой скачок высоты сглаживается");
   unbind();
 });
 

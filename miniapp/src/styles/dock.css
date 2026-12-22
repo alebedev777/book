@@ -79,13 +79,13 @@
 }
 
 html[data-keyboard="open"] .menu-bar,
-html[data-keyboard="open"] footer.dock {
-  display: none;
-}
-
+html[data-keyboard="open"] footer.dock,
 html[data-keyboard="open"] .suggest-actions {
+  opacity: 0;
   visibility: hidden;
 }
+
+.suggest-actions { transition: opacity var(--focus-move); }
 
 .app.menu-pending {
   --dock-space: 88px;

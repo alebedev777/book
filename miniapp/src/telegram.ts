@@ -117,39 +117,46 @@ function fieldFocused(): boolean {
   return isFieldFocus(document.activeElement);
 }
 
+let paintedCover = 0;
+let restoreTimer: number | undefined;
+
+function endRestore(): void {
+  window.clearTimeout(restoreTimer);
+  delete document.documentElement.dataset.keyboardRestoring;
+}
+
 function paintLayout(height: number, offset: number, open: boolean, covered = 0): void {
   const root = document.documentElement;
+  // Native resize frames already animate the layout. Ease only coarse closing jumps.
+  if (paintedCover - covered > 80) {
+    endRestore();
+    root.dataset.keyboardRestoring = "true";
+    restoreTimer = window.setTimeout(endRestore, 220);
+  } else if (covered > paintedCover) {
+    endRestore();
+  }
+  paintedCover = covered;
   if (height >= 80) root.style.setProperty("--app-height", `${height}px`);
   root.style.setProperty("--vv-offset", `${offset}px`);
   root.style.setProperty("--keyboard-cover", `${covered}px`);
   setKeyboard(open);
 }
 
-/** Пока клавиатура закрывается после смены шага, высоту не сжимаем второй раз. */
-let holdFullUntil = 0;
-
-function holdFullLayout(): boolean {
-  if (!holdFullUntil) return false;
-  if (Date.now() >= holdFullUntil || (!keyboardOpen() && !fieldFocused())) {
-    holdFullUntil = 0;
-    return false;
-  }
-  pinPage();
-  paintLayout(stableHeight(), 0, false);
-  return true;
-}
+// A step change releases navigation immediately, even while the viewport is recovering.
+let releasedUntil = 0;
 
 function applyLayout(): void {
-  if (holdFullLayout()) return;
-  // Keep the dc6a69e behavior: Telegram can report full height during text input.
-  const open = fieldFocused() || keyboardOpen();
-  const slice = open ? viewportSlice() : null;
-  if (!open) {
+  const slice = viewportSlice();
+  const released = Date.now() < releasedUntil;
+  if (!slice && !fieldFocused()) releasedUntil = 0;
+  // Telegram may still report full height when a field first receives focus.
+  const open = !released && (fieldFocused() || (slice?.covered ?? 0) > 80);
+  if (!open && !slice) {
     editingHeight = 0;
     if (window.scrollY) pinPage();
   }
   paintLayout(slice?.height ?? stableHeight(), slice?.offset ?? 0, open, slice?.covered);
-  if (!slice) return;
+  if (!slice || released) return;
   const field = document.activeElement;
   if (!isFieldFocus(field)) return;
   const stage = field?.closest?.<HTMLElement>(".stage");
@@ -167,9 +174,9 @@ export function releaseKeyboard(): void {
   const active = document.activeElement;
   const covered = isFieldFocus(active) || keyboardOpen() || document.documentElement.dataset.keyboard === "open";
   if (!covered) return;
-  holdFullUntil = Date.now() + 800;
-  pinPage();
-  paintLayout(stableHeight(), 0, false);
+  releasedUntil = Date.now() + 800;
+  setKeyboard(false);
+  applyLayout();
   if (typeof HTMLElement !== "undefined" && active instanceof HTMLElement && isFieldFocus(active)) active.blur();
 }
 
@@ -188,7 +195,8 @@ export function bindViewport(): () => void {
   const onFocusIn = (event: FocusEvent) => {
     if (!isFieldFocus(event.target)) return;
     window.clearTimeout(revealTimer);
-    holdFullUntil = 0;
+    releasedUntil = 0;
+    endRestore();
     if (!editingHeight || editingWidth !== window.innerWidth) {
       editingWidth = window.innerWidth;
       editingHeight = stableHeight();
@@ -218,6 +226,9 @@ export function bindViewport(): () => void {
     window.clearTimeout(revealTimer);
     if (frame !== null) window.cancelAnimationFrame(frame);
     editingHeight = 0;
+    releasedUntil = 0;
+    paintedCover = 0;
+    endRestore();
     window.visualViewport?.removeEventListener("resize", onViewport);
     window.visualViewport?.removeEventListener("scroll", onViewport);
     document.removeEventListener("focusin", onFocusIn);
