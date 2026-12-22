@@ -55,9 +55,13 @@ class VideoTests(unittest.TestCase):
         silence = bytes(RATE // 2)
         pcm = silence + syllable + silence + syllable + silence
         progress = speech_progress(pcm, RATE, FPS, [0.45])
-        self.assertEqual(progress[:5], [0.0] * 5)
-        self.assertEqual(progress[15:20], [0.45] * 5)
-        self.assertEqual(progress[-5:], [1.0] * 5)
+        # Check the middle of each pause, allowing the motion to ease at its edges.
+        self.assertEqual(progress[round(0.1 * FPS)], 0.0)
+        middle = round(0.875 * FPS)
+        self.assertEqual(progress[middle - 1:middle + 2], [0.45] * 3)
+        self.assertEqual(progress[round(1.65 * FPS)], 1.0)
+        approach = progress[round(0.7 * FPS)] - progress[round(0.7 * FPS) - 1]
+        self.assertLess(approach, progress[round(0.5 * FPS)] - progress[round(0.5 * FPS) - 1])
         self.assertEqual(progress, sorted(progress))
         self.assertEqual(speech_progress(silence, RATE, FPS, []), [])
 
@@ -74,7 +78,7 @@ class VideoTests(unittest.TestCase):
 
     def test_previous_static_video_reuses_audio_and_builds_new_frames(self):
         def read(key):
-            if key.endswith("/book.mp4"):
+            if key.endswith(("/book.mp4", "/book-highlight-v1.mp4")):
                 return b"static"
             if key.endswith(".pcm"):
                 return b"cached voice"

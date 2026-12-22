@@ -4,7 +4,7 @@ import re
 from array import array
 from itertools import groupby
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from app.config import get_settings
 
@@ -46,7 +46,13 @@ def speech_progress(
     positions = [0.0]
     for (start, left), (end, right) in zip(anchors, anchors[1:]):
         positions.extend(left + (right - left) * i / (end - start) for i in range(1, end - start + 1))
-    return [positions[tick] for tick in timeline]
+    # Ease into and out of a pause without shifting the audio timeline.
+    path = [positions[tick] for tick in timeline]
+    padded = [path[0]] * 2 + path + [path[-1]] * 2
+    return [
+        (a + 4 * b + 6 * c + 4 * d + e) / 16
+        for a, b, c, d, e in zip(padded, padded[1:], padded[2:], padded[3:], padded[4:])
+    ]
 
 
 def _wrap(text: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
@@ -65,8 +71,18 @@ def _wrap(text: str, font: ImageFont.FreeTypeFont, width: int) -> list[str]:
     return lines
 
 
+# Colors are ordered from the trailing ink to the center of the highlight.
+LIGHT_PAPER = ("#4F4197", "#006669")
+DARK_PAPER = ("#C6B9FF", "#84EADA")
+
+
+def _smoothstep(value: float) -> float:
+    x = max(0.0, min(1.0, value))
+    return x * x * (3 - 2 * x)
+
+
 class ReadingLight:
-    """Pre-render both inks once. A feathered mask travels along the typeset lines."""
+    """Slide a two-tone gradient along stationary glyphs, including across line breaks."""
 
     def __init__(self, text: str, size: tuple[int, int], paper: tuple, ink: tuple):
         width, height = size
@@ -82,11 +98,9 @@ class ReadingLight:
             raise ValueError("Page text does not fit the video frame")
 
         self.base = Image.new("RGB", size, paper)
-        self.lit = self.base.copy()
-        dark_paper = ink[0] > paper[0]
-        accent = (255, 209, 113) if dark_paper else (142, 59, 12)
+        self.glyphs = Image.new("L", size)
         normal = ImageDraw.Draw(self.base)
-        highlight = ImageDraw.Draw(self.lit)
+        highlight = ImageDraw.Draw(self.glyphs)
         self.lines = []
         self.length = sum(lengths)
         self.breaks = []
@@ -104,32 +118,45 @@ class ReadingLight:
             left = (width - length) // 2
             position = (left, top + step // 2)
             normal.text(position, line, ink, font, anchor="lm")
-            highlight.text(position, line, accent, font, anchor="lm", stroke_width=1)
+            highlight.text(position, line, 255, font, anchor="lm", stroke_width=1, stroke_fill=105)
             self.lines.append((left, top, length))
             top += step
 
-        self.radius = points * 4
-        self.mask = Image.new("L", (self.radius * 2, step))
-        brush = ImageDraw.Draw(self.mask)
-        for x in range(self.radius * 2):
-            strength = (1 - ((x - self.radius) / self.radius) ** 2) ** 2
-            brush.line((x, 0, x, step), fill=round(255 * strength))
+        # A longer trailing edge lets the color linger on the words just read.
+        self.trail = points * 6
+        self.lead = points * 3
         self.step = step
+        strip_size = (self.trail + self.lead, step)
+        fade = Image.new("L", strip_size)
+        tint = Image.new("L", strip_size)
+        for x in range(strip_size[0]):
+            distance = x - self.trail
+            radius = self.trail if distance < 0 else self.lead
+            strength = _smoothstep(1 - abs(distance) / radius)
+            fade.paste(round(255 * strength), (x, 0, x + 1, step))
+            mix = _smoothstep((distance + points * 3) / (points * 3))
+            tint.paste(round(255 * mix), (x, 0, x + 1, step))
+        tail, center = DARK_PAPER if ink[0] > paper[0] else LIGHT_PAPER
+        self.colors = Image.composite(
+            Image.new("RGB", strip_size, center), Image.new("RGB", strip_size, tail), tint
+        )
+        self.fade = fade
 
     def frame(self, progress: float) -> Image.Image:
         if not 0 < progress < 1:
             return self.base
         center = round(progress * self.length)
-        opacity = min(1.0, progress * 12, (1 - progress) * 12)
-        mask = self.mask if opacity == 1 else self.mask.point(lambda value: value * opacity)
+        opacity = _smoothstep(min(progress, 1 - progress) * 12)
+        fade = self.fade if opacity == 1 else self.fade.point(lambda value: value * opacity)
         result = self.base.copy()
         for left, top, length in self.lines:
-            start = max(0, center - self.radius)
-            end = min(length, center + self.radius)
+            start = max(0, center - self.trail)
+            end = min(length, center + self.lead)
             if start < end:
                 box = (left + start, top, left + end, top + self.step)
-                offset = start - center + self.radius
-                strip = mask.crop((offset, 0, offset + end - start, self.step))
-                result.paste(self.lit.crop(box), box, strip)
+                offset = start - center + self.trail
+                strip = (offset, 0, offset + end - start, self.step)
+                mask = ImageChops.multiply(self.glyphs.crop(box), fade.crop(strip))
+                result.paste(self.colors.crop(strip), box, mask)
             center -= length
         return result
