@@ -446,7 +446,7 @@ async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
         try:
             status = await api_call("sendMessage", {
                 "chat_id": user_id,
-                "text": "🎬 Готовлю видео с озвучкой…\nЧат можно закрыть. Готовое видео придёт сюда.",
+                "text": "🎬 Готовлю видео с озвучкой…\nЧат можно закрыть.",
                 "disable_notification": True,
             }, timeout=3)
             if status.get("ok"):
