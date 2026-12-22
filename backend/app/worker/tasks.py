@@ -14,6 +14,13 @@ def send_book_task(order_id: str) -> None:
     deliver_book(order_id)
 
 
+@celery_app.task(name="app.worker.tasks.send_video_task", time_limit=1650)
+def send_video_task(order_id: str, user_id: int) -> None:
+    from app.worker.video import deliver_video
+
+    deliver_video(order_id, user_id)
+
+
 @celery_app.task(name="app.worker.tasks.retry_undelivered_books")
 def retry_undelivered_books() -> int:
     from app.suggestions import retry_undelivered_books as enqueue_undelivered

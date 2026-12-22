@@ -38,7 +38,7 @@ from app.client_threads import relay_client_message, relay_manager_message, sync
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
 from app.idea_schedule import INTERVAL_LABELS, SELECTABLE_INTERVALS  # noqa: E402
-from app.models import User  # noqa: E402
+from app.models import OrderStatus, User  # noqa: E402
 from app.order_present import book_title, list_done_books, get_order_for_user, resend_book  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -433,6 +433,47 @@ async def on_book_navigation(callback: CallbackQuery) -> None:
     await callback.answer("Книга отправлена в чат")
 
 
+def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
+    from redis import Redis
+    from app.worker.celery_app import celery_app
+
+    with Redis.from_url(get_settings().celery_broker_url, socket_timeout=3) as redis:
+        key = f"book-video:{order_id}:requested"
+        if not redis.set(key, "1", nx=True, ex=1800):
+            return False
+        try:
+            celery_app.send_task("app.worker.tasks.send_video_task", args=[str(order_id), user_id], retry=False)
+        except Exception:
+            redis.delete(key)
+            raise
+    return True
+
+
+async def on_book_video(callback: CallbackQuery) -> None:
+    settings = get_settings()
+    if not settings.book_video_enabled or not settings.narration_key:
+        await callback.answer("Озвучка сейчас недоступна", show_alert=True)
+        return
+    try:
+        order_id = uuid.UUID((callback.data or "").removeprefix("video:"))
+    except ValueError:
+        await callback.answer("Книга не найдена", show_alert=True)
+        return
+    user_id = callback.from_user.id
+    async with SessionLocal() as session:
+        order = await get_order_for_user(session, order_id, user_id)
+        if not order or order.status != OrderStatus.done or not (order.story_json or {}).get("pages"):
+            await callback.answer("Книга недоступна", show_alert=True)
+            return
+    try:
+        queued = await asyncio.to_thread(enqueue_video, order_id, user_id)
+    except Exception:
+        logger.exception("Could not enqueue video order=%s", order_id)
+        await callback.answer("Не удалось запустить озвучку. Попробуйте позже.", show_alert=True)
+        return
+    await callback.answer("Пришлю видео в личный чат с ботом" if queued else "Видео уже готовится")
+
+
 async def on_balance_click(callback: CallbackQuery) -> None:
     if callback.from_user is None or callback.message is None:
         await callback.answer()
@@ -549,6 +590,7 @@ async def main() -> None:
     dp.callback_query.register(on_ideas, F.data.startswith("ideas:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))
+    dp.callback_query.register(on_book_video, F.data.startswith("video:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")
     dp.callback_query.register(on_link_click, F.data == "link")
     dp.callback_query.register(on_buy, F.data.startswith("buy:"))

@@ -61,6 +61,7 @@ async def resend_book(order: Order) -> None:
         title=title,
         adult_note=adult_note,
         preview_images=previews,
+        order_id=str(order.id) if story.get("pages") else None,
     )
 
 

@@ -1,4 +1,5 @@
 import io
+import json
 import logging
 from dataclasses import dataclass
 
@@ -109,6 +110,16 @@ async def send_text(
         response.raise_for_status()
 
 
+def _book_buttons(order_id: str | None, gift: bool = False) -> dict[str, str]:
+    settings = get_settings()
+    rows = []
+    if order_id and settings.book_video_enabled and settings.narration_key:
+        rows.append([{"text": "▶️ Видео с озвучкой", "callback_data": f"video:{order_id}"}])
+    if gift:
+        rows.append([{"text": "Создать полную книгу", "web_app": {"url": settings.mini_app_url}}])
+    return {"reply_markup": json.dumps({"inline_keyboard": rows})} if rows else {}
+
+
 async def send_book_to_user(
     *,
     telegram_user_id: int,
@@ -116,6 +127,7 @@ async def send_book_to_user(
     title: str,
     adult_note: str = "",
     preview_images: list[bytes],
+    order_id: str | None = None,
 ) -> None:
     settings = get_settings()
     token = settings.bot_token
@@ -126,7 +138,7 @@ async def send_book_to_user(
         files = {"document": (f"{title}.pdf", pdf_bytes, "application/pdf")}
         await client.post(
             f"{base}/sendDocument",
-            data={"chat_id": str(telegram_user_id), "caption": caption},
+            data={"chat_id": str(telegram_user_id), "caption": caption, **_book_buttons(order_id)},
             files=files,
         )
         if preview_images:
@@ -137,7 +149,7 @@ async def send_book_to_user(
                 buffers.append((field, (f"page_{i}.jpg", img, "image/jpeg")))
                 media.append({"type": "photo", "media": f"attach://{field}"})
             multipart: list[tuple[str, tuple]] = [("chat_id", (None, str(telegram_user_id)))]
-            multipart.append(("media", (None, __import__("json").dumps(media))))
+            multipart.append(("media", (None, json.dumps(media))))
             for b in buffers:
                 multipart.append(b)
             await client.post(f"{base}/sendMediaGroup", files=multipart)
@@ -150,6 +162,7 @@ def send_book_to_user_sync(
     title: str,
     adult_note: str = "",
     preview_images: list[bytes],
+    order_id: str | None = None,
     gift: bool = False,
 ) -> None:
     settings = get_settings()
@@ -162,12 +175,7 @@ def send_book_to_user_sync(
 
     with httpx.Client(timeout=120) as client:
         data = {"chat_id": str(telegram_user_id), "caption": caption}
-        if gift:
-            import json
-
-            data["reply_markup"] = json.dumps({"inline_keyboard": [[{
-                "text": "Создать полную книгу", "web_app": {"url": settings.mini_app_url}
-            }]]})
+        data.update(_book_buttons(order_id, gift))
         document = client.post(
             f"{base}/sendDocument",
             data=data,

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     openai_fast_model: str = ""
     openai_vision_model: str = ""
     openai_image_model: str = "gpt-image-1"
+    book_video_enabled: bool = False
+    routerai_api_key: str = ""
+    book_video_voice: str = "qwen-audio-3.1-tts-flash-veter_ru"
+
     moderate_custom_themes: bool = True
     moderate_story_text: bool = False
 
@@ -69,6 +73,15 @@ class Settings(BaseSettings):
 
     shared_dir: Path = _REPO_ROOT / "shared"
     prompt_version: str = "v11"
+
+
+    @property
+    def narration_key(self) -> str:
+        if self.routerai_api_key:
+            return self.routerai_api_key
+        if self.openai_base_url.rstrip("/") == "https://routerai.ru/api/v1":
+            return self.openai_api_key
+        return ""
 
 
 @lru_cache

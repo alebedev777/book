@@ -38,9 +38,12 @@ def deliver_book(order_id: str) -> None:
         order = session.get(Order, oid)
         if order is None or not order.pdf_key:
             return
+        video_order_id = None
         title = "Книга"
         adult_note = ""
         if isinstance(order.story_json, dict):
+            if order.story_json.get("pages"):
+                video_order_id = str(oid)
             if order.story_json.get("title"):
                 title = str(order.story_json["title"])
             if order.story_json.get("adult_note"):
@@ -63,6 +66,7 @@ def deliver_book(order_id: str) -> None:
             title=title,
             adult_note=adult_note,
             preview_images=previews,
+            order_id=video_order_id,
             gift=gift,
         )
     except Exception:
