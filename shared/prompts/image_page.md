@@ -34,6 +34,8 @@ STAGING:
 SCENE:
 {{scene}}
 
+Keep the scene gentle. Never introduce scary figures, chases, danger, arguments, fights, family separation, illness, hospitals, death or loss as extra drama or background. If the scene already deals with a difficult topic, focus on the child's experience and support, without frightening details.
+
 This is one causal instant, not a literal storyboard of every sentence. Show the concrete action or consequence that changes the situation, and let the image add one readable detail the words do not state. Do not replace a decision with a generic emotional portrait. Preserve the canonical identity of the place, clothing, and props, while making the page's current state visibly distinct from earlier states described by the art direction.
 
 No text, no captions, no letters, no numbers, no signs, no book covers with writing, no speech bubbles, no watermark. Wholesome, child-safe.

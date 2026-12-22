@@ -64,6 +64,8 @@ export type ProfileStatus = "unseen" | "skipped" | "completed";
 export type ChildProfile = {
   temperament: string[];
   new_places: string[];
+  setbacks: string[];
+  personal_detail: string;
   family_rituals: string[];
   calming: string[];
   interests: string[];

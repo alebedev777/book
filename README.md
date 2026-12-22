@@ -105,7 +105,7 @@ uv run python scripts/generate_book_local.py /path/to/photo.jpg --name Андр�
    - `LANGFUSE_BASE_URL=http://127.0.0.1:3000` (или `LANGFUSE_HOST` — то же самое)
 3. Перезапусти **worker** и **api** (трассы идут из Celery при генерации книги).
 4. В Langfuse: трасса `generate_book` → вложенные `story_text`, `character_vision`, `cast`, `art_direction`, `hero_reference`, `cast_reference`, `cover_image`, `page_image`, вызовы chat через OpenAI SDK.
-5. Текстовые этапы используют `book/v13/`, арт-дирекция `design` — `book/v9/`. `cast`, `image_page` и `image_cover` остаются в `book/v6/`. Для чата выбора темы используется `book/v2/theme_chat`. Метка в Langfuse — `production`. Файлы в `shared/prompts/` служат резервными шаблонами и исходниками для публикации.
+5. Текстовые этапы используют `book/v13/`, арт-дирекция `design`, `image_page` и `image_cover` — `book/v10/`. `cast` остаётся в `book/v6/`. Для чата выбора темы используется `book/v2/theme_chat`. Метка в Langfuse — `production`. Файлы в `shared/prompts/` служат резервными шаблонами и исходниками для публикации.
 
 ```bash
 cd backend && uv run python scripts/push_prompts.py

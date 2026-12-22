@@ -239,6 +239,7 @@ class PipelineTests(unittest.TestCase):
         for name, variables in self.calls:
             with self.subTest(stage=name):
                 self.assertIn("Боится лифта", variables["client_block"])
+                self.assertIn("по умолчанию исключи", variables["client_block"])
                 self.assertNotIn("character_bible", variables)
                 if name == "brief_check":
                     self.assertEqual(set(variables), {"client_block", "narrative_block", "prose_json", "age_hint", "register_block", "format_note"})
@@ -246,8 +247,16 @@ class PipelineTests(unittest.TestCase):
                 self.assertIn("Без волшебства", variables["register_block"])
 
     def test_profile_is_context_not_evidence_and_card_alone_gets_independent_review(self):
-        context = {"profile": {"interests": ["кометы"], "avoid": ["пауки"]}}
+        context = {"profile": {
+            "interests": ["кометы"], "avoid": ["пауки"],
+            "setbacks": ["Ищет другой способ"], "personal_detail": "Говорит «полетели!»",
+        }}
         self.generate(child_context=context)
+        self.assertEqual(len(self.calls), 7)
+        for name, variables in self.calls:
+            with self.subTest(stage=name):
+                self.assertIn("Ищет другой способ", variables["client_block"])
+                self.assertIn("Говорит «полетели!»", variables["client_block"])
         self.assertEqual(self.calls[0][1]["parent_request"], "Боится лифта.")
         self.assertIn("кометы", self.calls[0][1]["client_block"])
         self.assertIn("пауки", self.calls[-1][1]["client_block"])
@@ -745,7 +754,8 @@ class ContractTests(unittest.TestCase):
 
     def test_old_production_prompts_cannot_override_new_contract(self):
         self.assertEqual(remote_prompt_name("review"), "book/v13/review")
-        self.assertEqual(remote_prompt_name("design"), "book/v9/design")
+        for name in ("design", "image_page", "image_cover"):
+            self.assertEqual(remote_prompt_name(name), f"book/v10/{name}")
         self.assertEqual(remote_prompt_name("cast"), "book/v6/cast")
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
 

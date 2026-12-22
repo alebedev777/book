@@ -36,9 +36,9 @@ _prompt_usage: ContextVar[dict | None] = ContextVar("book_prompt_usage", default
 def remote_prompt_name(name: str) -> str:
     if name == "theme_chat":
         return "book/v2/theme_chat"
-    if name == "design":
-        return "book/v9/design"
-    revision = "v6" if name in {"cast", *TEXT_PROMPTS} else GENERATION_PROMPT_REVISION
+    if name == "design" or name in TEXT_PROMPTS:
+        return f"book/v10/{name}"
+    revision = "v6" if name == "cast" else GENERATION_PROMPT_REVISION
     return f"book/{revision}/{name}"
 
 
