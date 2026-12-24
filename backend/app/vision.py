@@ -1,6 +1,7 @@
 from openai import BadRequestError
 
 from app.config import get_settings
+from app.model_profile import active_profile
 from app.image_transport import _photo_data_url
 from app.llm_json import chat_message_content
 from app.observability import observe
@@ -33,6 +34,8 @@ def _is_vision_chat_model(name: str) -> bool:
 def _vision_models() -> list[str]:
     """Только OPENAI_VISION_MODEL и OPENAI_CHAT_MODEL из .env (без подмены)."""
     settings = get_settings()
+    if profile := active_profile.get():
+        return [profile["vision"]]
     models: list[str] = []
     for name in (settings.openai_vision_model, settings.openai_chat_model):
         name = (name or "").strip()

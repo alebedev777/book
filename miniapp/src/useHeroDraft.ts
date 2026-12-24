@@ -5,7 +5,6 @@ import { useObjectUrl } from "./useObjectUrl";
 export function useHeroDraft() {
   const [creating, setCreating] = useState(false);
   const [characterId, setCharacterId] = useState<string | null>(null);
-  const [pickedStyleId, setPickedStyleId] = useState<string | null>(null);
   const [childName, setChildName] = useState("");
   const [childAge, setChildAge] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -25,8 +24,6 @@ export function useHeroDraft() {
     setCreating,
     characterId,
     setCharacterId,
-    pickedStyleId,
-    setPickedStyleId,
     childName,
     setChildName,
     childAge,

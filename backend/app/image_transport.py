@@ -3,6 +3,7 @@ import base64
 import httpx
 
 from app.config import get_settings
+from app.model_profile import active_profile
 from app.openai_client import get_openai_client
 
 
@@ -40,10 +41,13 @@ def _request_image(
     prompt: str,
     *,
     references: list[bytes],
+    stage: str = "image",
     aspect_ratio: str = "1:1",
     size: str = "1024x1024",
 ) -> bytes:
     settings = get_settings()
+    profile = active_profile.get()
+    model = profile.get(stage, profile["image"]) if profile else settings.openai_image_model
     extra: dict = {
         "aspect_ratio": aspect_ratio,
         "output_format": "jpeg",
@@ -54,7 +58,7 @@ def _request_image(
     if settings.openai_base_url:
         url = f"{settings.openai_base_url.rstrip('/')}/images"
         payload: dict = {
-            "model": settings.openai_image_model,
+            "model": model,
             "prompt": prompt,
             "n": 1,
             **extra,
@@ -80,7 +84,7 @@ def _request_image(
 
     client = get_openai_client().with_options(max_retries=0)
     result = client.images.generate(
-        model=settings.openai_image_model,
+        model=model,
         prompt=prompt,
         size=size,
         quality="medium",

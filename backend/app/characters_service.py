@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -8,8 +8,11 @@ from app.child_context import context_to_out
 from app.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
 from app.config import get_settings
-from app.models import Character, Order, User
+from app.models import Character, Order, OrderStatus, User
 from app.schemas import CharacterOut, LookOut, MeOut, UserOut
+from app.store import refresh_free, active, singles
+from app.portraits import clear_portraits
+from fastapi import HTTPException
 from app.storage import delete_object, public_url, upload_bytes
 
 
@@ -33,7 +36,7 @@ async def upsert_user(
     referral_code: str | None = None,
 ) -> User:
     telegram_user_id = int(telegram_user["id"])
-    user = await session.get(User, telegram_user_id)
+    user = await session.get(User, telegram_user_id, with_for_update=True)
     first_name = _clip(telegram_user.get("first_name"), 128) or ""
     last_name = _clip(telegram_user.get("last_name"), 128)
     username = _clip(telegram_user.get("username"), 64)
@@ -54,6 +57,7 @@ async def upsert_user(
         )
         session.add(user)
     else:
+        await session.run_sync(refresh_free, user)
         user.first_name = first_name or user.first_name
         user.last_name = last_name
         user.username = username
@@ -94,6 +98,7 @@ async def get_character_for_user(
     result = await session.execute(
         select(Character)
         .where(Character.id == character_id, Character.telegram_user_id == telegram_user_id)
+        .with_for_update()
         .options(selectinload(Character.looks))
     )
     return result.scalar_one_or_none()
@@ -106,6 +111,21 @@ def _forget(key: str | None) -> None:
         delete_object(key)
     except Exception:
         return
+
+
+async def stop_unpublished(session, character, person_id=None):
+    rows = await session.scalars(select(Order).where(
+        Order.character_id == character.id, Order.status == OrderStatus.done,
+        Order.deliver_at > func.now(),
+    ).with_for_update())
+    for order in rows:
+        if person_id and not any(p["id"] == person_id for p in (order.child_context or {}).get("people", [])):
+            continue
+        order.status = OrderStatus.failed
+        order.error_code = "consent_changed"
+        order.error_message = "Состав семьи изменился. Повторите выпуск с новой анкетой."
+        order.pdf_key = order.print_key = None
+        order.preview_keys = None
 
 
 async def update_character(
@@ -123,20 +143,34 @@ async def update_character(
         return None
     character.name = name[:100]
     character.age = age
+    obsolete = []
     if photo is not None:
+        await stop_unpublished(session, character)
+        obsolete = clear_portraits(character, "hero")
+        obsolete.append(character.photo_key)
+        character.photo_key = f"characters/{character.id}/{uuid.uuid4()}.jpg"
         for look in list(character.looks):
-            _forget(look.image_key)
+            obsolete.append(look.image_key)
             await session.delete(look)
         character.character_bible = None
         upload_bytes(photo, character.photo_key, photo_type)
     await session.commit()
+    for key in obsolete:
+        _forget(key)
     return await get_character_for_user(session, character_id, telegram_user_id)
 
 
 async def delete_character(session: AsyncSession, character_id: uuid.UUID, telegram_user_id: int) -> bool:
+    await session.get(User, telegram_user_id, with_for_update=True)
     character = await get_character_for_user(session, character_id, telegram_user_id)
     if character is None:
         return False
+    if (any(p.character_id == character_id for p in await session.run_sync(active, telegram_user_id))
+            or any(p.details["heroes"] == [str(character_id)] for p in await session.run_sync(singles, telegram_user_id))):
+        raise HTTPException(409, "У героя остались книги. Обратитесь в поддержку перед удалением.")
+    await stop_unpublished(session, character)
+    for key in clear_portraits(character):
+        _forget(key)
     await session.execute(update(Order).where(Order.character_id == character.id).values(character_id=None))
     for person in (character.context or {}).get("people", []):
         _forget(person.get("photo_key"))
@@ -161,6 +195,13 @@ def character_to_out(character: Character) -> CharacterOut:
         )
         for look in ordered
     ]
+    for key, row in (getattr(character, "portraits", None) or {}).items():
+        if key.startswith("hero:") and row.get("selected"):
+            style = key.split(":", 1)[1]
+            looks = [item for item in looks if item.style_id != style]
+            looks.insert(0, LookOut(style_id=style, title_ru=titles.get(style, style),
+                                    status="ready", image_url=public_url(row["selected"]),
+                                    updated_at=character.updated_at))
     return CharacterOut(
         id=character.id,
         name=character.name,

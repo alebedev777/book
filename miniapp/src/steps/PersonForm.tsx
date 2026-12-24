@@ -21,6 +21,8 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
   const [name, setName] = useState(person?.name ?? "");
   const [description, setDescription] = useState(person?.description ?? "");
   const [frequency, setFrequency] = useState<NearPerson["frequency"]>(person?.frequency ?? "daily");
+  const [included, setIncluded] = useState(person?.in_stories ?? true);
+  const [approved, setApproved] = useState(Boolean(person?.photo_url));
   const [photo, setPhoto] = useState<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const photoUrl = useObjectUrl(photo);
@@ -41,12 +43,15 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
     {role === "Другой" && <label>Роль<input value={customRole} maxLength={60} onChange={(event) => setCustomRole(event.target.value)} placeholder="Например, тренер" /></label>}
     <section className="person-photo" aria-label="Фото близкого">
       <PhotoPicker photoUrl={preview ?? null} alt="Фото близкого" onPhoto={(file) => {
-        setPhoto(file); setRemovePhoto(!file);
+        setPhoto(file); setRemovePhoto(!file); setApproved(false);
       }} />
       <div className="person-photo-note"><strong>Знакомый образ в сказке</strong>
-        <p>Добавляя фото, вы разрешаете использовать его в иллюстрациях. Можно без фото.</p>
+        <p>Можно оставить только описание. При замене фото выберите образ заново.</p>
       </div>
     </section>
+    <label className="check-line"><input type="checkbox" checked={included} onChange={e => setIncluded(e.target.checked)} />Разрешаю участие в сказках</label>
+    {preview && <label className="check-line"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />Разрешаю использовать фото в иллюстрациях</label>}
+    {preview && !approved && !photo && <p>При сохранении фото будет удалено.</p>}
     <WideComposeField id={`person-description-${id}`} label="Описание" value={description}
       onChange={setDescription} maxLength={600} rows={3}
       placeholder="Например, с бабушкой считают красные машины по дороге в сад. Можно надиктовать." />
@@ -54,9 +59,9 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
       <button type="button" key={key} aria-pressed={frequency === key} onClick={() => setFrequency(key as NearPerson["frequency"])}>{title}</button>)}</div></section>
     <div className="person-form-actions">
       <button type="button" className="ghost" onClick={onCancel}>{cancelLabel}</button>
-      <button type="button" className="primary" disabled={loading || !finalRole || !name.trim()} onClick={() => onSave(id, {
-        role: finalRole, name: name.trim(), description: description.trim(), frequency, in_stories: true,
-        photo_consent: Boolean(preview), remove_photo: removePhoto,
+      <button type="button" className="primary" disabled={loading || (!!photo && !approved) || !finalRole || !name.trim()} onClick={() => onSave(id, {
+        role: finalRole, name: name.trim(), description: description.trim(), frequency, in_stories: included,
+        photo_consent: Boolean(preview && approved), remove_photo: removePhoto || !approved,
       }, photo)}>{loading ? "Сохраняем…" : person ? "Сохранить" : "Добавить"}</button>
     </div>
   </fieldset>;

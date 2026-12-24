@@ -2,7 +2,9 @@
 
 Монорепозиторий: FastAPI + Celery + MinIO + Postgres, Telegram-бот (Aiogram), React Mini App.
 
-В обсуждении — [новая схема бесплатных и платных книг, подписка на героя и печать](docs/client-journey.md). В документе есть ссылки на план внедрения и сценарий демонстрации.
+В закрытом пилоте доступны бесплатная мини-книга, разовая большая книга и подписка на героя. [Настройка пилота](backend/README.md#семейный-пилот) · [Продуктовая схема](docs/client-journey.md) · [План](docs/client-rollout.md).
+
+**Кнопка «Купить» имитирует оплату.** Внешний провайдер не подключён. При наличии ключей генерация через API расходует реальные средства проекта, в том числе по расписанию.
 
 ## Требования
 
@@ -78,7 +80,7 @@ cloudflared tunnel --url http://127.0.0.1:8000
 
 - `GET /health`
 - `GET /api/doors`, `GET /api/styles`
-- `POST /api/orders` (multipart: init_data, door_id, theme_id как класс, style_id, child_name, photo, consent; для взрослых классов ещё story_who и story_scene)
+- `POST /api/orders` принимает `init_data`, `character_id`, `request_id` (UUID) и `source` (`free`, `single` или `balance`). Для большой книги добавьте тему и стиль.
 - `GET /api/orders/{id}?init_data=...`
 
 Без `OPENAI_API_KEY` worker генерирует демо-книгу (заглушки текста и картинок) для проверки пайплайна.

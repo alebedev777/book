@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, LedgerReason, PaymentStatus
@@ -15,6 +15,9 @@ class Payment(Base):
     telegram_user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.telegram_user_id"), index=True
     )
+    product: Mapped[str | None] = mapped_column(String(24))
+    details: Mapped[dict | None] = mapped_column(JSONB)
+    spent_on: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"), unique=True)
     pack_size: Mapped[int] = mapped_column(Integer)
     amount_minor: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(8), default="RUB", server_default="RUB")

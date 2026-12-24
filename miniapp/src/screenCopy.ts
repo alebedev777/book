@@ -17,7 +17,7 @@ function booksAccusative(count: number): string {
 }
 
 export function referralLede(bonusBooks = 3): string {
-  return `Отправьте ссылку другу, который ещё не открывал бота. После его первой оплаты на ваш баланс придёт ${bonusBooks} ${booksAccusative(bonusBooks)}.`;
+  return `Отправьте ссылку другу, который ещё не открывал бота. Тестовые покупки не учитываются. После первой реальной оплаты на ваш баланс придёт ${bonusBooks} ${booksAccusative(bonusBooks)}.`;
 }
 
 export function screenCopy(input: {

@@ -99,3 +99,22 @@ def apply_schema_patches(connection: Connection) -> None:
         connection.execute(
             text("ALTER TABLE client_threads ADD COLUMN IF NOT EXISTS topic_mark VARCHAR(16)")
         )
+
+    # Migration 006 also calls this helper before it creates payments.
+    if connection.execute(text("SELECT to_regclass('payments')")).scalar():
+        apply_pilot_schema(connection)
+
+
+PILOT_COLUMNS = {
+    "users": ["free_after TIMESTAMPTZ", "video_balance INTEGER NOT NULL DEFAULT 0"],
+    "payments": ["product VARCHAR(24)", "details JSONB", "spent_on UUID UNIQUE REFERENCES orders(id)"],
+    "characters": ["portraits JSONB"],
+    "orders": ["source VARCHAR(16)", "request_key VARCHAR(128) UNIQUE", "model_profile JSONB",
+               "deliver_at TIMESTAMPTZ", "print_key VARCHAR(512)", "video_state VARCHAR(16)"],
+}
+
+
+def apply_pilot_schema(connection):
+    for table, columns in PILOT_COLUMNS.items():
+        for column in columns:
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column}"))

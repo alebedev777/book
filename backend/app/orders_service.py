@@ -7,6 +7,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing import reserve_order_book
+from app.model_profile import models_for
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import Character, Order, OrderStatus
@@ -64,6 +65,8 @@ async def create_order(
     session: AsyncSession,
     *,
     order_id: uuid.UUID,
+    source: str | None = None,
+    request_key: str | None = None,
     telegram_user_id: int,
     theme_id: str | None,
     custom_theme: str | None,
@@ -95,7 +98,7 @@ async def create_order(
             raise ValueError("theme_conflict")
         return await _save_own_order(
             session,
-            order_id=order_id,
+            order_id=order_id, source=source, request_key=request_key,
             telegram_user_id=telegram_user_id,
             character_id=character_id,
             style_id=style_id,
@@ -135,7 +138,7 @@ async def create_order(
         register = "life"
 
     order = _new_order(
-        order_id=order_id,
+        order_id=order_id, source=source, request_key=request_key,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
         theme_id=story_class.id,
@@ -158,6 +161,8 @@ async def _save_own_order(
     session: AsyncSession,
     *,
     order_id: uuid.UUID,
+    source: str | None = None,
+    request_key: str | None = None,
     telegram_user_id: int,
     character_id: uuid.UUID | None,
     style_id: str,
@@ -175,7 +180,7 @@ async def _save_own_order(
     if get_settings().moderate_custom_themes:
         moderate_text(spoken or label)
     order = _new_order(
-        order_id=order_id,
+        order_id=order_id, source=source, request_key=request_key,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
         theme_id=None,
@@ -198,6 +203,8 @@ async def _save_own_order(
 def _new_order(
     *,
     order_id: uuid.UUID,
+    source: str | None = None,
+    request_key: str | None = None,
     telegram_user_id: int,
     character_id: uuid.UUID | None,
     theme_id: str | None,
@@ -216,7 +223,8 @@ def _new_order(
 ) -> Order:
     settings = get_settings()
     return Order(
-        id=order_id,
+        id=order_id, source=source, request_key=request_key,
+        model_profile=models_for(source == "free") if source else None,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
         theme_id=theme_id,
@@ -247,19 +255,7 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
             character = await session.get(Character, order.character_id, with_for_update=True, populate_existing=True)
             if character is None or character.telegram_user_id != telegram_user_id:
                 raise ValueError("character_missing")
-            snapshot = deepcopy(character.context or {})
-            selected = get_class(order.theme_id) if order.theme_id else None
-            if selected and set(selected[1].conflicts).intersection(snapshot.get("profile", {}).get("avoid", [])):
-                raise ValueError("excluded_theme")
-            snapshot["people"] = allowed_people(snapshot)
-            for person in snapshot["people"]:
-                if person.get("photo_key"):
-                    key = f"orders/{order.id}/people/{person['id']}.jpg"
-                    photo = await to_thread(download_bytes, person["photo_key"])
-                    await to_thread(upload_bytes, photo, key, "image/jpeg")
-                    copied.append(key)
-                    person["photo_key"] = key
-            order.child_context = snapshot
+            await to_thread(freeze_context, order, character, copied)
         await session.commit()
     except Exception:
         await session.rollback()
@@ -272,3 +268,51 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
     await session.refresh(order)
     return order
 
+
+def freeze_context(order, character, copied):
+    """Snapshot only permitted references. Later edits cannot change a queued book."""
+    snapshot = deepcopy(character.context or {})
+    avoid = snapshot.get("profile", {}).get("avoid", [])
+    selected = get_class(order.theme_id) if order.theme_id else None
+    if selected and set(selected[1].conflicts).intersection(avoid):
+        raise ValueError("excluded_theme")
+    if order.is_gift:
+        snapshot = {"profile": {"avoid": avoid}}
+    snapshot["people"] = allowed_people(snapshot)
+
+    def copy_ref(target, raw, key):
+        portrait = (getattr(character, "portraits", None) or {}).get(f"{target}:{order.style_id}", {})
+        approved = None if order.is_gift else portrait.get("selected")
+        source = approved or raw
+        upload_bytes(download_bytes(source), key, "image/jpeg")
+        copied.append(key)
+        return bool(approved)
+
+    if order.source:
+        snapshot["origin"] = character.photo_key
+        snapshot["approved"] = copy_ref("hero", character.photo_key, order.photo_key)
+    for person in snapshot["people"]:
+        if person.get("photo_key"):
+            key = f"orders/{order.id}/people/{person['id']}.jpg"
+            person["origin"] = person["photo_key"]
+            person["approved"] = copy_ref(person["id"], person["photo_key"], key)
+            person["photo_key"] = key
+    order.child_context = snapshot
+
+
+def ensure_consent(session, order, *, final=False):
+    """Stop unpublished work after someone leaves the cast or withdraws a photo."""
+    context = order.child_context or {}
+    if not context.get("origin"):
+        return
+    query = select(Character.photo_key, Character.context).where(
+        Character.id == order.character_id, Character.telegram_user_id == order.telegram_user_id
+    )
+    row = session.execute(query.with_for_update() if final else query).first()
+    if not row or row.photo_key != context["origin"]:
+        raise ValueError("photo_changed")
+    current = {p["id"]: p for p in allowed_people(row.context)}
+    for person in context.get("people", []):
+        live = current.get(person["id"])
+        if not live or (person.get("origin") and person["origin"] != live.get("photo_key")):
+            raise ValueError("person_changed")

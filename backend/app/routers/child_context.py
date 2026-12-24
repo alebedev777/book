@@ -9,11 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.characters_service import _forget, character_to_out
+from app.characters_service import _forget, character_to_out, stop_unpublished
 from app.child_context import ContextPatch, PersonInput
 from app.config import get_settings
 from app.db import get_db
 from app.models import Character
+from app.portraits import clear_portraits
 from app.schemas import CharacterOut
 from app.storage import upload_bytes
 from app.telegram_auth import validate_init_data
@@ -33,6 +34,7 @@ async def owned_character(
             Character.telegram_user_id == auth["telegram_user_id"],
         )
         .options(selectinload(Character.looks))
+        .execution_options(populate_existing=True)
         .with_for_update()
     )
     if character is None:
@@ -119,6 +121,11 @@ async def put_person(
     ]
     if old is None:
         context["people"].append(person)
+    obsolete = []
+    if key != old_key or not data.in_stories:
+        obsolete = clear_portraits(character, str(person_id))
+        if old is not None:
+            await stop_unpublished(db, character, str(person_id))
     character.context = context
     try:
         await db.commit()
@@ -126,6 +133,8 @@ async def put_person(
         await db.rollback()
         _forget(uploaded)
         raise
+    for path in obsolete:
+        _forget(path)
     if old_key and old_key != key:
         _forget(old_key)
     return character_to_out(character)
@@ -145,8 +154,12 @@ async def delete_person(
         (person for person in people if person["id"] == str(person_id)), None
     )
     context["people"] = [person for person in people if person["id"] != str(person_id)]
+    obsolete = clear_portraits(character, str(person_id))
+    await stop_unpublished(db, character, str(person_id))
     character.context = context
     await db.commit()
+    for path in obsolete:
+        _forget(path)
     if removed:
         _forget(removed.get("photo_key"))
     return character_to_out(character)

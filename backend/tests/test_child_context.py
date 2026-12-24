@@ -168,6 +168,7 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         db = SimpleNamespace(commit=AsyncMock())
         with (
             patch.object(routes, "owned_character", AsyncMock(return_value=child)),
+            patch.object(routes, "stop_unpublished", AsyncMock()),
             patch.object(routes, "_forget") as forget,
         ):
             await routes.put_person(

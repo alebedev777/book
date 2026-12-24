@@ -77,6 +77,7 @@ class UserOut(BaseModel):
 
 
 class MeOut(BaseModel):
+    store: dict | None = None
     user: UserOut
     characters: list[CharacterOut]
     books_balance: int = 0
@@ -90,16 +91,9 @@ class MeOut(BaseModel):
     support_username: str | None = None
 
 
-class PaymentOut(BaseModel):
-    id: uuid.UUID
-    pack_size: int
-    amount_minor: int
-    currency: str
-    status: str
-    provider: str
-
-
 class BookOut(BaseModel):
+    video_state: str | None = None
+    mini: bool = False
     id: uuid.UUID
     title: str
     cover_url: str | None = None

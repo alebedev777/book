@@ -23,6 +23,8 @@ type Story = ReturnType<typeof useStoryDraft>;
 type Talk = ReturnType<typeof useOwnTalk>;
 
 export function wizardActions(input: {
+  source: "single" | "balance";
+  requestId: string;
   hero: Hero;
   story: Story;
   talk: Talk;
@@ -54,7 +56,6 @@ export function wizardActions(input: {
   function chooseLook(character: Character, style: string) {
     hero.setCreating(false);
     hero.setCharacterId(character.id);
-    hero.setPickedStyleId(style);
     story.setStyleId(style);
     hero.setChildName(character.name);
     hero.setChildAge(character.age ? String(character.age) : "");
@@ -65,7 +66,6 @@ export function wizardActions(input: {
   function chooseDraft(character: Character) {
     hero.setCreating(false);
     hero.setCharacterId(character.id);
-    hero.setPickedStyleId(null);
     hero.setChildName(character.name);
     hero.setChildAge(character.age ? String(character.age) : "");
     hero.setPhoto(null);
@@ -77,7 +77,6 @@ export function wizardActions(input: {
     hero.setPendingDelete(null);
     hero.setCreating(true);
     hero.setCharacterId(null);
-    hero.setPickedStyleId(null);
     hero.setChildName("");
     hero.setChildAge("");
     hero.setPhoto(null);
@@ -112,6 +111,7 @@ export function wizardActions(input: {
       form.append("init_data", initData);
       form.append("child_name", hero.editName.trim());
       form.append("child_age", hero.editAge);
+      if (hero.editPhoto) form.set("consent", "true");
       if (hero.editPhoto) form.append("photo", await compressImage(hero.editPhoto), "photo.jpg");
       const updated = await updateCharacter(hero.editor.id, form);
       setMe((current) =>
@@ -146,7 +146,6 @@ export function wizardActions(input: {
       );
       if (hero.characterId === character.id) {
         hero.setCharacterId(null);
-        hero.setPickedStyleId(null);
         hero.setChildName("");
         hero.setChildAge("");
       }
@@ -167,7 +166,6 @@ export function wizardActions(input: {
     if (step === "hero" && hero.creating && hasSaved) {
       hero.setCreating(false);
       hero.setCharacterId(null);
-      hero.setPickedStyleId(null);
       hero.setChildName("");
       hero.setChildAge("");
       hero.setPhoto(null);
@@ -181,8 +179,8 @@ export function wizardActions(input: {
     setError(null);
   }
 
-  async function submitOrder() {
-    if (!story.styleId || !hero.characterId) return;
+  async function submitOrder(source: "single" | "balance" | "free" = input.source) {
+    if ((!story.styleId && source !== "free") || !hero.characterId) return;
     if (!initData) {
       setError(TELEGRAM_HINT);
       return;
@@ -194,7 +192,7 @@ export function wizardActions(input: {
         orderForm({
           initData,
           characterId: hero.characterId,
-          styleId: story.styleId,
+          styleId: story.styleId ?? "watercolor", source, requestId: input.requestId,
           own,
           ownTheme: input.ownTheme,
           doorId: story.doorId,
@@ -205,13 +203,7 @@ export function wizardActions(input: {
           register: story.register,
         }),
       );
-      setMe((current) =>
-        current?.gift_available
-          ? { ...current, gift_available: false }
-          : current && current.payments_enabled
-          ? { ...current, books_balance: Math.max(0, current.books_balance - 1) }
-          : current,
-      );
+      void fetchMe(initData).then(setMe).catch(() => undefined);
       setStep("wait");
       setOrder({ id: created.id, status: created.status, progress_percent: 0 });
     } catch (reason) {
@@ -229,7 +221,7 @@ export function wizardActions(input: {
     const existing = !hero.creating && hero.characterId
       ? me?.characters.find((item) => item.id === hero.characterId) : null;
     if ((!hero.photo && (hero.photoRemoved || !existing?.photo_url)) || !hero.consent || hero.childName.trim().length < 2 || !validAge(hero.childAge)) return;
-    const next = flow[flow.indexOf("photo") + 1] ?? "door";
+    const next = me?.store ? "hero" : flow[flow.indexOf("photo") + 1] ?? "door";
     if (existing && !hero.photo) {
       setStep(next);
       return;
@@ -289,7 +281,6 @@ export function wizardActions(input: {
     setOrder(null);
     story.clearStory();
     hero.setCharacterId(null);
-    hero.setPickedStyleId(null);
     hero.setCreating(false);
     hero.setPhoto(null);
     hero.setPhotoRemoved(false);

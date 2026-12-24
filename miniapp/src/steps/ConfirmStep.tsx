@@ -1,4 +1,3 @@
-import type { Me } from "../api";
 import { BookCover } from "../BookCover";
 
 export function ConfirmStep({
@@ -11,7 +10,7 @@ export function ConfirmStep({
   sceneTitle,
   styleTitle,
   registerLabel,
-  me,
+  source,
   premise,
   problem,
   ownTheme,
@@ -28,7 +27,7 @@ export function ConfirmStep({
   sceneTitle?: string;
   styleTitle?: string;
   registerLabel: string;
-  me: Me | null;
+  source: "single" | "balance";
   premise?: string;
   problem: string;
   ownTheme?: boolean;
@@ -55,14 +54,14 @@ export function ConfirmStep({
         {sceneTitle && <li><span>Как покажем</span><strong>{sceneTitle}</strong></li>}
         {!ownTheme && <li><span>История</span><strong>{registerLabel}</strong></li>}
         <li><span>Иллюстрации</span><strong>{styleTitle}</strong></li>
-        {me?.gift_available && <li><span>В подарок</span><strong>Мини-книга</strong></li>}
+        <li><span>Большая книга</span><strong>10 страниц и 2 панорамы</strong></li>
       </ul>
       {offlineCatalog && (
         <p className="note">Нет связи. Проверьте интернет и откройте приложение снова.</p>
       )}
-      {paymentsEnabled && !me?.gift_available && (
+      {paymentsEnabled && (
         <p className="note">
-          {creditsLeft ? "Спишем одну книгу с баланса." : "Откройте «Баланс» в боте и выберите пакет книг."}
+          {creditsLeft ? (source === "single" ? "Разовая книга уже оплачена." : "Спишем одну книгу с баланса.") : "Проверьте доступные покупки."}
         </p>
       )}
       <BookCover image={preview} title={ownTheme ? childName.trim() : classTitle} photo={portraitUrl} />

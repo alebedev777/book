@@ -1,7 +1,8 @@
 import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import update, or_
 
 from app.db import SyncSession
 from app.models import DeliveryStatus, Order, OrderStatus
@@ -22,7 +23,10 @@ def deliver_book(order_id: str) -> None:
             .where(
                 Order.id == oid,
                 Order.status == OrderStatus.done,
-                Order.delivery_status != DeliveryStatus.sent,
+                or_(Order.deliver_at.is_(None), Order.deliver_at <= datetime.now(UTC)),
+                or_(Order.delivery_status.in_((DeliveryStatus.pending, DeliveryStatus.failed)),
+                    (Order.delivery_status == DeliveryStatus.sending)
+                    & (Order.updated_at < datetime.now(UTC) - timedelta(minutes=5))),
                 Order.delivery_attempts < MAX_DELIVERY_ATTEMPTS,
             )
             .values(

@@ -1,6 +1,8 @@
 import { OWN_DOOR } from "./wizard";
 
 export function orderForm(input: {
+  source: "single" | "balance" | "free";
+  requestId: string;
   initData: string;
   characterId: string;
   styleId: string;
@@ -16,6 +18,9 @@ export function orderForm(input: {
   const form = new FormData();
   form.append("init_data", input.initData);
   form.append("character_id", input.characterId);
+  form.append("source", input.source);
+  form.append("request_id", input.requestId);
+  if (input.source === "free") return form;
   form.append("style_id", input.styleId);
   form.append("story_register", input.register);
   if (input.own) {

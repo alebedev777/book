@@ -1,3 +1,7 @@
+import { FamilyShop } from "./FamilyShop";
+import { PortraitEditor } from "./PortraitEditor";
+import { Library } from "./Library";
+import { rub } from "./shop";
 import type { BookWizard } from "./useBookWizard";
 import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
 import { OWN_DOOR } from "./wizard";
@@ -21,7 +25,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
   return (
     <>
       {props.panel === "books" && props.books && (
-        <BooksPanel initData={props.initData} books={props.books} loadError={props.booksError} />
+        props.me?.store ? <Library wizard={props} /> : <BooksPanel initData={props.initData} books={props.books} loadError={props.booksError} />
       )}
       {props.panel === "referrals" && props.referrals && (
         <ReferralsPanel data={props.referrals} link={props.me?.referral_link || ""} />
@@ -32,6 +36,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           generated={props.books.length}
           initData={props.initData}
           onSuggest={props.onSuggest}
+          onPrint={() => props.openPanel("books")}
         />
       )}
       {props.panel === "suggest" && (
@@ -94,7 +99,6 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           editor={props.editor}
           savedCharacters={props.savedCharacters}
           characterId={props.characterId}
-          pickedStyleId={props.pickedStyleId}
           childName={props.childName}
           childAge={props.childAge}
           editName={props.editName}
@@ -113,12 +117,23 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onEditContext={props.onEditContext}
         />
       )}
+      {!props.panel && props.storefront && props.selectedCharacter &&
+        <FamilyShop key={props.selectedCharacter.id} wizard={props} />}
+      {!props.panel && props.step === "hero" && props.creating && props.me?.store &&
+        <p className="quiet">Мини-книга — 4 страницы бесплатно {props.me.store.interval === "P1M" ? "раз в месяц" : props.me.store.interval === "P1D" ? "раз в день" : "с перерывом " + props.me.store.interval.slice(1,-1) + (props.me.store.interval.endsWith("M") ? " мес." : " дн.")}. {props.me.store.prices.single &&
+          <>Большая книга — {rub(props.me.store.prices.single)}. </>}
+          {props.me.store.prices.subscription && <>30 ежедневных книг — {rub(props.me.store.prices.subscription)}.</>}</p>}
+      {!props.panel && props.editor && props.editPhotoUrl && <label className="check-line"><input
+        type="checkbox" checked={props.editConsent} onChange={event => props.setEditConsent(event.target.checked)} />
+        Разрешаю использовать новое фото. Прежние образы ребёнка будут удалены.</label>}
       {props.panel === null && props.step === "photo" && (
         <PhotoStep photoUrl={props.photoUrl} consent={props.consent} onPhoto={props.onPhoto} onConsent={props.onConsent} />
       )}
       {props.panel === null && props.step === "style" && (
         <StyleGallery styles={props.styles} styleId={props.styleId} onSelect={props.onStyle} />
       )}
+      {!props.panel && props.step === "style" && props.styleId && props.me?.store?.subscriptions.some(p => p.hero === props.characterId) && props.selectedCharacter &&
+        <PortraitEditor child={props.selectedCharacter} style={props.styleId} initData={props.initData} saved={props.refreshMe} />}
       {props.panel === null && props.step === "confirm" && (
         <ConfirmStep
           preview={preview}
@@ -130,7 +145,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           sceneTitle={props.sceneTitle}
           styleTitle={props.styleTitle}
           registerLabel={props.registerLabel}
-          me={props.me}
+          source={props.source}
           premise={props.storyClass?.detail_optional ? props.storyClass.promise : undefined}
           problem={props.own ? props.ownTheme : props.problem}
           ownTheme={props.own}

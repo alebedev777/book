@@ -3,6 +3,7 @@ from app.models.billing import CreditLedger, Payment, ReferralReward
 from app.models.character import Character, CharacterLook
 from app.models.client import ClientInsight, ClientMessage, ClientProfile, ClientThread
 from app.models.order import Order
+from app.models.pilot import PrintRequest, Subscription, VideoEntry
 from app.models.user import User
 
 __all__ = [
@@ -22,5 +23,5 @@ __all__ = [
     "Payment",
     "PaymentStatus",
     "ReferralReward",
-    "User",
+    "User", "PrintRequest", "Subscription", "VideoEntry",
 ]

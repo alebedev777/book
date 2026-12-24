@@ -45,7 +45,8 @@ class BookDeliveryTests(unittest.TestCase):
             data, files = request.kwargs["data"], request.kwargs["files"]
             self.assertIn("Почитайте вместе", data["caption"])
             rows = json.loads(data["reply_markup"])["inline_keyboard"]
-            self.assertEqual(rows[0][0]["callback_data"], f"video:{self.order.id}")
+            self.assertIn(f"video={self.order.id}", rows[0][0]["web_app"]["url"])
+            self.assertIn(f"print={self.order.id}", rows[1][0]["web_app"]["url"])
             self.assertIn("web_app", rows[1][0])
             self.assertEqual(files["document"][1].getvalue(), b"%PDF")
             thumb = files["thumbnail"][1]

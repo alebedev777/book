@@ -127,11 +127,13 @@ export function ProfilePanel({
   generated,
   initData,
   onSuggest,
+  onPrint,
 }: {
   me: Me | null;
   generated: number;
   initData: string;
   onSuggest: () => void;
+  onPrint: () => void;
 }) {
   const [opening, setOpening] = useState(false);
   const [supportError, setSupportError] = useState<string | null>(null);
@@ -176,6 +178,10 @@ export function ProfilePanel({
           <span>на балансе</span>
         </div>
       ) : null}
+      {me?.store && <>
+        <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>
+        <button type="button" className="ghost" onClick={onPrint}>Печать и видео · выбрать книгу</button>
+      </>}
       <button type="button" className="primary" disabled={opening} onClick={() => void openSupportChat()}>
         {opening ? "Открываем…" : "Поддержка"}
       </button>

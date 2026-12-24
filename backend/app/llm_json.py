@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 from app.config import get_settings
+from app.model_profile import active_profile
 from app.openai_client import get_openai_client
 from app.prompts import compile_chat
 
@@ -25,6 +26,8 @@ FAST_PROMPTS = frozenset(
 def model_for_prompt(name: str, settings=None) -> str:
     """Resolve a model while preserving the old single-model configuration."""
     settings = settings or get_settings()
+    if profile := active_profile.get():
+        return profile["fast" if name in FAST_PROMPTS else "text"]
     creative = (settings.openai_creative_model or settings.openai_chat_model).strip()
     fast = (settings.openai_fast_model or "").strip()
     if name in FAST_PROMPTS and fast:

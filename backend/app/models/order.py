@@ -21,6 +21,12 @@ class Order(Base):
         default=OrderStatus.pending,
     )
     progress_percent: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str | None] = mapped_column(String(16))
+    request_key: Mapped[str | None] = mapped_column(String(128), unique=True)
+    model_profile: Mapped[dict | None] = mapped_column(JSONB)
+    deliver_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    print_key: Mapped[str | None] = mapped_column(String(512))
+    video_state: Mapped[str | None] = mapped_column(String(16))
     is_gift: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     gift_refunded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 

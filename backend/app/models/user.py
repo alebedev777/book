@@ -20,6 +20,8 @@ class User(Base):
     referred_by_user_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.telegram_user_id", name="fk_users_referred_by"), nullable=True
     )
+    free_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    video_balance: Mapped[int] = mapped_column(default=0, server_default="0")
     books_balance: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     books_purchased: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     amount_paid_minor: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

@@ -25,6 +25,7 @@ celery_app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     beat_schedule={
+        "family-schedule": {"task": "app.worker.tasks.family_tick", "schedule": 60.0},
         "cleanup-expired-photos": {
             "task": "app.worker.tasks.cleanup_expired_photos",
             "schedule": crontab(hour=3, minute=0),

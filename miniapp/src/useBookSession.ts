@@ -137,6 +137,7 @@ export function useBookSession(onNeedCreate: () => void) {
     doors,
     styles,
     books,
+    setBooks,
     booksError,
     referrals,
     profileReady,

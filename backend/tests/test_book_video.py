@@ -20,7 +20,8 @@ from app.reading_light import ReadingLight, speech_progress
 from app.schemas import StoryPage
 from app.worker.demo_book import demo_image
 from app.worker.video import deliver_video, video_for_book
-from bot.main import enqueue_video, on_book_video
+from app.video_queue import enqueue_video
+from bot.main import on_book_video
 
 
 class VideoTests(unittest.TestCase):
@@ -100,10 +101,12 @@ class VideoTests(unittest.TestCase):
     def test_video_button_preserves_gift_action_and_can_be_disabled(self):
         markup = _book_buttons(str(self.oid), gift=True)
         rows = json.loads(markup["reply_markup"])["inline_keyboard"]
-        self.assertEqual(rows[0][0]["callback_data"], f"video:{self.oid}")
+        self.assertIn(f"video={self.oid}", rows[0][0]["web_app"]["url"])
+        self.assertIn(f"print={self.oid}", rows[1][0]["web_app"]["url"])
+        self.assertEqual(len(rows), 3)
         self.assertIn("web_app", rows[1][0])
         with patch.object(get_settings(), "book_video_enabled", False):
-            self.assertEqual(_book_buttons(str(self.oid)), {})
+            self.assertIn("print=", _book_buttons(str(self.oid))["reply_markup"])
 
     def test_retry_reuses_finished_audio_then_resends_cached_movie(self):
         store = {}
@@ -130,7 +133,7 @@ class VideoTests(unittest.TestCase):
             self.assertEqual(renderer.call_count, 2)
 
     def test_worker_rechecks_owner_and_delivers_only_to_owner(self):
-        order = SimpleNamespace(telegram_user_id=42, status=OrderStatus.done,
+        order = SimpleNamespace(telegram_user_id=42, status=OrderStatus.done, video_state="reserved", video_balance=0, source="free",
                                 story_json={"pages": [page.model_dump() for page in self.pages]})
         with (
             patch("app.worker.video.Redis.from_url") as redis,
@@ -149,7 +152,7 @@ class VideoTests(unittest.TestCase):
             video.assert_not_called()
             activity.assert_not_awaited()
             deliver_video(str(self.oid), 42, 123)
-            video.assert_called_once_with(self.oid, self.pages)
+            video.assert_called_once_with(self.oid, self.pages, ())
             activity.assert_awaited_once_with("sendChatAction", {"chat_id": 42, "action": "upload_video"}, timeout=3)
             send.assert_awaited_once()
             self.assertEqual(send.await_args.kwargs["chat_id"], 42)
@@ -158,7 +161,7 @@ class VideoTests(unittest.TestCase):
             error.assert_not_called()
 
     def test_video_failure_clears_status_and_allows_retry(self):
-        order = SimpleNamespace(telegram_user_id=42, status=OrderStatus.done,
+        order = SimpleNamespace(telegram_user_id=42, status=OrderStatus.done, video_state="reserved", video_balance=0, source="free",
                                 story_json={"pages": [page.model_dump() for page in self.pages]})
         with (
             patch("app.worker.video.Redis.from_url") as redis,
@@ -172,6 +175,8 @@ class VideoTests(unittest.TestCase):
             sessions.return_value.__enter__.return_value.get.return_value = order
             deliver_video(str(self.oid), 42, 123)
             error.assert_called_once()
+            self.assertEqual(order.video_balance, 1)
+            self.assertIsNone(order.video_state)
             remove.assert_awaited_once_with(42, 123)
             redis.return_value.__enter__.return_value.delete.assert_called_once_with(f"book-video:{self.oid}:requested")
 
@@ -194,7 +199,7 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         oid = uuid.uuid4()
         with (
             patch("redis.asyncio.Redis.from_url") as redis,
-            patch("bot.main.api_call", return_value={"ok": True, "result": {"message_id": 123}}) as status,
+            patch("app.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}) as status,
             patch("app.worker.celery_app.celery_app.send_task") as queue,
         ):
             redis.return_value.__aenter__.return_value.set = AsyncMock(side_effect=[True, False])
@@ -211,9 +216,9 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         oid = uuid.uuid4()
         with (
             patch("redis.asyncio.Redis.from_url") as redis,
-            patch("bot.main.api_call", return_value={"ok": True, "result": {"message_id": 123}}),
+            patch("app.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}),
             patch("app.worker.celery_app.celery_app.send_task", side_effect=ConnectionError()),
-            patch("bot.main.delete_message") as remove,
+            patch("app.video_queue.delete_message") as remove,
         ):
             client = redis.return_value.__aenter__.return_value
             client.set = AsyncMock(return_value=True)
@@ -223,15 +228,15 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
             client.delete.assert_awaited_once_with(f"book-video:{oid}:requested")
             remove.assert_awaited_once_with(42, 123)
 
-    async def test_only_owners_finished_book_can_be_queued(self):
+    async def test_only_owner_can_open_video_and_must_confirm_before_spending(self):
         oid = uuid.uuid4()
-        callback = SimpleNamespace(data="video:bad", from_user=SimpleNamespace(id=42), answer=AsyncMock())
+        callback = SimpleNamespace(message=AsyncMock(), data="video:bad", from_user=SimpleNamespace(id=42), answer=AsyncMock())
         order = SimpleNamespace(status=OrderStatus.done, story_json={"pages": [{"page": 1}]})
         with (
             patch.multiple(get_settings(), book_video_enabled=True, routerai_api_key="test"),
             patch("bot.main.SessionLocal", return_value=AsyncMock()),
             patch("bot.main.get_order_for_user", side_effect=[None, order]) as lookup,
-            patch("bot.main.enqueue_video", return_value=True) as enqueue,
+            patch("app.video_queue.enqueue_video", return_value=True) as enqueue,
         ):
             await on_book_video(callback)
             lookup.assert_not_called()
@@ -240,5 +245,6 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
             enqueue.assert_not_called()
             self.assertEqual(lookup.await_args.args[1:], (oid, 42))
             await on_book_video(callback)
-            enqueue.assert_called_once_with(oid, 42)
+            enqueue.assert_not_called()
+            callback.message.answer.assert_awaited_once()
             self.assertEqual(callback.answer.await_count, 3)

@@ -48,7 +48,7 @@ class BotMenuTests(unittest.TestCase):
 
 class StartTests(unittest.IsolatedAsyncioTestCase):
     async def test_creation_stays_available_below_greeting(self):
-        for gift, label in [(True, "Создать первую книгу"), (False, "Создать книгу")]:
+        for gift, label in [(True, "Создать мини-книгу"), (False, "Создать книгу")]:
             message = SimpleNamespace(text="/start", from_user=object(), answer=AsyncMock())
             with patch("bot.main.remember_user", return_value=SimpleNamespace(gift_available=gift)):
                 await on_start(message)

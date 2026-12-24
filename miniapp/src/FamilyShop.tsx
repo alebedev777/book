@@ -1,0 +1,123 @@
+import { useState } from "react";
+import type { BookWizard } from "./useBookWizard";
+import type { Period, Store } from "./apiTypes";
+import { Buy } from "./Buy";
+import { PortraitEditor } from "./PortraitEditor";
+import { explain } from "./wizard";
+import { post, rub } from "./shop";
+
+export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
+  const child = w.selectedCharacter!;
+  const store = w.me!.store!;
+  const [notice, setNotice] = useState("");
+  const [mode, setMode] = useState("");
+  const [second, setSecond] = useState("");
+  const [clock, setClock] = useState("19:00");
+  const period = store.subscriptions.find(s => s.hero === child.id);
+  const partner = w.savedCharacters.find(c => c.id === second);
+  const owned = store.singles.includes(child.id);
+  const { single, subscription } = store.prices;
+  const first = !store.subscriptions.length;
+  const discount = store.discount ? ` · второй герой −${store.discount}%` : "";
+  const done = (data: Store) => {
+    w.updateStore(data);
+    setMode("");
+    setNotice(mode === "sub" ? "Тестовая подписка оформлена. Завершите настройку каждого героя." : "Разовая книга куплена. Теперь выберите тему.");
+    requestAnimationFrame(() => document.querySelector(".family")?.scrollIntoView({ block: "start" }));
+  };
+  return <section className="family">
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {period && <Schedule wizard={w} period={period} />}
+    {store.failed?.map(issue => <Retry key={issue.id} issue={issue} wizard={w} />)}
+    {w.me?.gift_available ?
+      <button className="product" disabled={w.loading} onClick={w.startMini}>
+        <strong>{w.loading ? "Отправляем…" : "Создать мини-книгу"}</strong><b>Бесплатно</b>
+        <small>Герой — {child.name}. 4 страницы, тему и стиль подберём сами.</small>
+      </button> :
+      <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
+    {owned && <button className="primary" onClick={() => w.startFull("single")}>Настроить купленную книгу</button>}
+    {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startFull("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
+    {single && !owned && <button className="product" aria-expanded={mode === "single"} onClick={() => setMode(mode === "single" ? "" : "single")}>
+      <strong>Большая книга</strong><b>{rub(single)}</b><small>10 страниц истории, 2 панорамы без текста. Выберите тему, близких и стиль. Образ подберём по фото.</small>
+    </button>}
+    {mode === "single" && !owned && <Buy initData={w.initData} product="single" heroes={[child.id]} title={`Одна книга · ${child.name}`} done={done} />}
+    {subscription && !period && store.subscriptions.length < 2 && <>
+      <button className="product" aria-expanded={mode === "sub"} onClick={() => setMode(mode === "sub" ? "" : "sub")}>
+        <strong>{first ? "Книга каждый день" : "Подключить второго героя"}</strong>
+        <b>{first ? rub(subscription) : "Расчёт"}</b>
+        <small>{first ? "30 больших книг, выбор и правки портретов семьи" : "На оставшиеся дни подписки"}{discount}</small>
+      </button>
+      {mode === "sub" && <div className="shop-card">
+        {first && <><label>Когда присылать книгу?<input type="time" value={clock} onChange={e => setClock(e.target.value)} /></label>
+          {w.savedCharacters.length > 1 && <label>Ещё одна ежедневная книга
+            <select value={second} onChange={e => setSecond(e.target.value)}>
+              <option value="">Только один герой</option>
+              {w.savedCharacters.filter(c => c.id !== child.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>}</>}
+        <small>Близких можно добавить в историю бесплатно. У второго героя будет своя книга каждый день.</small>
+        {!!clock && <Buy key={second + clock} initData={w.initData} product="subscription" clock={clock}
+          heroes={partner && first ? [child.id, partner.id] : [child.id]}
+          title={partner && first ? `${child.name} и ${partner.name}` : child.name} done={done} />}
+      </div>}
+    </>}
+    {store.subscriptions.filter(s => !s.next_at && s.hero !== child.id).map(s => {
+      const other = w.savedCharacters.find(c => c.id === s.hero);
+      return other && <button key={s.id} className="ghost" onClick={() => w.onChooseDraft(other)}>Закончить настройку · {other.name}</button>;
+    })}
+    <button className="text-link" onClick={() => w.openPanel("books")}>Мои книги · печать и видео с озвучкой</button>
+    <small>Печать любой книги и видео оплачиваются отдельно.</small>
+  </section>;
+}
+
+function Schedule({ wizard: w, period }: { wizard: BookWizard; period: Period }) {
+  const [open, setOpen] = useState(!period.next_at);
+  const [theme, setTheme] = useState(period.theme ?? "");
+  const [clock, setClock] = useState(period.clock);
+  const [style, setStyle] = useState(period.style);
+  const [send, setSend] = useState(period.send);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      w.updateStore(await post<Store>(`subscriptions/${period.id}`, w.initData,
+        { style, clock, theme, send: String(send), zone: period.zone }));
+      setError("");
+      setOpen(false);
+    } catch (e) { setError(explain(e)); }
+    finally { setBusy(false); }
+  }
+  return <div className="shop-card">
+    <strong>Подписка · {w.selectedCharacter!.name}</strong>
+    <div className="print-links">
+      <button className="text-link" onClick={() => w.onBeginEdit(w.selectedCharacter!)}>Имя и фото</button>
+      <button className="text-link" onClick={() => w.onEditContext(w.selectedCharacter, "near_people")}>Близкие</button>
+      <button className="text-link" onClick={() => w.onEditContext(w.selectedCharacter, "child_profile")}>Интересы</button>
+    </div>
+    <small>Осталось выпусков — {period.remaining}. {period.next_at
+      ? `Следующий — ${new Date(period.next_at).toLocaleString("ru-RU",{timeZone: period.zone, dateStyle:"short", timeStyle:"short"})}`
+      : "Выберите образы или оставьте автоматические. До старта книги сохраняются."}</small>
+    {period.remaining <= 3 && <small>Подписка скоро закончится. После последнего выпуска можно купить новый месяц.</small>}
+    {period.next_at && <button className="ghost" onClick={() => setOpen(!open)}>{open ? "Свернуть" : "Изменить образы и расписание"}</button>}
+    {open && <>
+      <label>Стиль<select value={style} onChange={e => setStyle(e.target.value)}>
+        {w.styles.map(s => <option key={s.id} value={s.id}>{s.title_ru}</option>)}
+      </select></label>
+      <PortraitEditor child={w.selectedCharacter!} style={style} initData={w.initData} saved={w.refreshMe} />
+      <label>Время · {period.zone}<input type="time" value={clock} onChange={e => setClock(e.target.value)} /></label>
+      <label>Идея для следующего выпуска<textarea maxLength={500} value={theme} onChange={e => setTheme(e.target.value)} placeholder="Если оставить пустым, мы придумаем сами" /></label>
+      <label className="check-line"><input type="checkbox" checked={send} onChange={e => setSend(e.target.checked)} />Отправлять в чат</label>
+      {!send && <small>Книги продолжат появляться в библиотеке.</small>}
+      {error && <p className="error">{error}</p>}
+      <button className="primary" disabled={!clock || busy} onClick={save}>{busy ? "Сохраняем…" : period.next_at ? "Сохранить расписание" : "Начать подписку"}</button>
+    </>}
+  </div>;
+}
+
+function Retry({ issue, wizard }: { issue: Store["failed"][number]; wizard: BookWizard }) {
+  const [error, setError] = useState("");
+  return <><button className="ghost" onClick={() => post<Store>(`subscriptions/retry/${issue.id}`, wizard.initData)
+    .then(wizard.updateStore).catch(e => setError(explain(e)))}>
+    Повторить выпуск · {issue.name} · {new Date(issue.date).toLocaleDateString("ru-RU")}
+  </button>{error && <small>{error}</small>}</>;
+}

@@ -1,4 +1,5 @@
 import logging
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,7 +10,9 @@ from app.bot_notify import send_text_sync
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
 from app.image_generator import describe_child_from_photo
-from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus
+from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus, User
+from app.store import next_free
+from app.orders_service import ensure_consent
 from app.observability import observe
 from app.pdf_builder import build_pdf
 from app.storage import upload_bytes
@@ -64,6 +67,11 @@ def _resolve_character_bible(
     photo: bytes | None,
 ) -> tuple[str, bytes, tuple[str, str] | None]:
     """Внешность только для иллюстратора, включая ранее сохранённый образ."""
+    if getattr(order, "source", None):
+        photo = photo or load_order_photo(session, order)
+        bible = describe_child_from_photo(photo, child_age=order.child_age)
+        approved = (order.child_context or {}).get("approved")
+        return bible, photo, (bible, order.photo_key) if approved else None
     reused = _reusable_hero(session, order)
     if reused:
         if photo is None:
@@ -96,6 +104,7 @@ def run_book_pipeline(order: Order, session: Session) -> None:
 
     try:
         _set_progress(session, order, OrderStatus.generating_text, 10)
+        ensure_consent(session, order)
 
         photo: bytes | None = None
         hero_sheet: bytes | None = None
@@ -103,7 +112,7 @@ def run_book_pipeline(order: Order, session: Session) -> None:
         generated = None
         if not settings.openai_api_key:
             book = demo_story(order.child_name, page_count)
-            reused = _reusable_hero(session, order)
+            reused = None if getattr(order, "source", None) else _reusable_hero(session, order)
             character_bible = reused[0] if reused else "A cheerful child with short brown hair, rosy cheeks, yellow sweater."
         else:
             generated = generate_story(
@@ -119,6 +128,7 @@ def run_book_pipeline(order: Order, session: Session) -> None:
                 child_context=order.child_context,
             )
             book = generated.book
+            ensure_consent(session, order)
             character_bible, photo, reused = _resolve_character_bible(session, order, photo=photo)
             collect_cast(
                 book,
@@ -149,10 +159,9 @@ def run_book_pipeline(order: Order, session: Session) -> None:
         session.commit()
 
         _set_progress(session, order, OrderStatus.generating_images, 35)
+        spreads = {} if getattr(order, "source", None) and not order.is_gift else None
         page_images, cover_bytes, hero_sheet = render_book(
-            session,
-            order,
-            book,
+            session, order, book, panoramas=spreads,
             style_prompt=style_prompt,
             character_bible=character_bible,
             photo=photo,
@@ -162,22 +171,35 @@ def run_book_pipeline(order: Order, session: Session) -> None:
         prefix = f"orders/{order.id}"
 
         _set_progress(session, order, OrderStatus.building_pdf, 88)
-        pdf_bytes = build_pdf(book=book, page_images=page_images, cover_image=cover_bytes)
+        layout = dict(book=book, page_images=page_images, cover_image=cover_bytes, panoramas=spreads)
+        pdf_bytes = build_pdf(**layout)
+        if getattr(order, "source", None):
+            order.print_key = f"{prefix}/print.pdf"
+            upload_bytes(build_pdf(**layout, printing=True), order.print_key, "application/pdf")
+        if spreads:
+            order.story_json = {**order.story_json, "spreads": sorted(spreads)}
         pdf_key = f"{prefix}/book.pdf"
         upload_bytes(pdf_bytes, pdf_key, "application/pdf")
 
         preview_keys = [f"{prefix}/pages/{book.pages[i].page:02d}.jpg" for i in range(min(4, len(book.pages)))]
+        if order.is_gift:
+            user = session.get(User, user_id, with_for_update=True)
+        ensure_consent(session, order, final=True)
         order.pdf_key = pdf_key
         order.preview_keys = preview_keys
-        order.page_count = len(book.pages)
+        order.page_count = len(book.pages) + 2 * len(spreads or {})
         order.status = OrderStatus.done
-        order.delivery_status = DeliveryStatus.pending
+        send = (order.child_context or {}).get("send_to_chat", True)
+        order.delivery_status = DeliveryStatus.pending if send else DeliveryStatus.sent
+        if order.is_gift:
+            user.free_after = next_free(datetime.now(UTC))
+            user.gift_available = False
         order.progress_percent = 100
         order.error_code = None
         order.error_message = None
         session.commit()
 
-        if order.character_id:
+        if order.character_id and not getattr(order, "source", None):
             try:
                 save_character_portrait(session, order, character_bible, hero_sheet)
             except Exception:
@@ -193,7 +215,8 @@ def run_book_pipeline(order: Order, session: Session) -> None:
             logger.exception("client insight failed order=%s", order.id)
             session.rollback()
 
-        celery_app.send_task("app.worker.tasks.send_book_task", args=[str(order.id)])
+        if send and not getattr(order, "deliver_at", None):
+            celery_app.send_task("app.worker.tasks.send_book_task", args=[str(order.id)])
     except Exception as exc:
         session.rollback()
         failed = session.get(Order, order_id)
@@ -215,7 +238,9 @@ def run_book_pipeline(order: Order, session: Session) -> None:
                 telegram_user_id=user_id,
                 text=("Не удалось создать мини-книгу. Подарок снова доступен, можно попробовать ещё раз."
                       if failed.is_gift else
-                      "Не удалось создать книгу. Книга вернулась на баланс, можно попробовать ещё раз."),
+                      "Не удалось создать выпуск. Повторите его в разделе подписки."
+                      if getattr(failed, "source", None) == "subscription" else
+                      "Не удалось создать книгу. Можно попробовать ещё раз без повторной покупки."),
             )
         except Exception:
             logger.exception("failure notice failed order=%s", order_id)

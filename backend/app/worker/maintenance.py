@@ -25,7 +25,9 @@ def cleanup_expired_photos() -> int:
                     order.photo_key = None
                     removed += 1
                 context = deepcopy(order.child_context or {})
+                context.pop("origin", None)
                 for person in context.get("people", []):
+                    person.pop("origin", None)
                     if person.get("photo_key"):
                         delete_object(person["photo_key"])
                         person["photo_key"] = None

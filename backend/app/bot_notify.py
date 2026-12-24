@@ -14,16 +14,6 @@ def webapp_keyboard(url: str) -> dict:
     return {"inline_keyboard": [[{"text": "Создать книгу", "web_app": {"url": url}}]]}
 
 
-def pack_keyboard() -> dict:
-    from app.billing import PACK_SIZES, pack_button_label
-
-    row = [
-        {"text": pack_button_label(size), "callback_data": f"buy:{size}"}
-        for size in PACK_SIZES
-    ]
-    return {"inline_keyboard": [row]}
-
-
 def book_delivery_caption(*, title: str, adult_note: str) -> str:
     lines = [f"«{title.strip()}»", "", "Для взрослого", ""]
     note = adult_note.strip()
@@ -113,8 +103,12 @@ async def send_text(
 def _book_buttons(order_id: str | None, gift: bool = False) -> dict[str, str]:
     settings = get_settings()
     rows = []
-    if order_id and settings.book_video_enabled and settings.narration_key:
-        rows.append([{"text": "▶️ Видео с озвучкой", "callback_data": f"video:{order_id}"}])
+    if order_id:
+        url = settings.mini_app_url
+        url += "&" if "?" in url else "?"
+        if settings.book_video_enabled and settings.narration_key:
+            rows.append([{"text": "▶️ Видео с озвучкой", "web_app": {"url": f"{url}video={order_id}"}}])
+        rows.append([{"text": "Обсудить печать", "web_app": {"url": f"{url}print={order_id}"}}])
     if gift:
         rows.append([{"text": "Создать полную книгу", "web_app": {"url": settings.mini_app_url}}])
     return {"reply_markup": json.dumps({"inline_keyboard": rows})} if rows else {}

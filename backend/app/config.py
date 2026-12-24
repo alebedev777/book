@@ -58,10 +58,26 @@ class Settings(BaseSettings):
     bot_username: str = ""
     support_username: str = ""
     feedback_chat_id: int = 0
-    pack_prices_rub: str = ""
-    # false — тест: книги без списания баланса, оплата в боте/ API недоступна
     payments_enabled: bool = False
     payments_stub: bool = False
+    free_book_interval: str = Field(default="P1M", pattern=r"^P[1-9][0-9]{0,2}[MD]$")
+    subscription_month_price_rub: str = ""
+    second_hero_discount_percent: int = Field(default=50, ge=0, le=100)
+    single_book_price_rub: str = ""
+    video_pack_1_price_rub: str = ""
+    video_pack_5_price_rub: str = ""
+    video_pack_10_price_rub: str = ""
+    subscription_lead_minutes: int = Field(default=90, ge=1, le=1440)
+    mini_text_model: str = Field(default="google/gemini-3.1-flash-lite", min_length=1)
+    mini_fast_model: str = Field(default="google/gemini-3.1-flash-lite", min_length=1)
+    mini_vision_model: str = Field(default="google/gemini-3.1-flash-lite", min_length=1)
+    mini_image_model: str = Field(default="black-forest-labs/flux-3-image-klein", min_length=1)
+    full_text_model: str = Field(default="google/gemini-4-argon", min_length=1)
+    full_fast_model: str = Field(default="google/gemini-3.8-flash", min_length=1)
+    full_vision_model: str = Field(default="google/gemini-4-argon", min_length=1)
+    full_image_model: str = Field(default="black-forest-labs/flux-3-1-image", min_length=1)
+    full_portrait_model: str = Field(default="black-forest-labs/flux-3-1-image", min_length=1)
+    full_panorama_model: str = Field(default="black-forest-labs/flux-3-1-image", min_length=1)
     referral_bonus_books: int = 3
     suggestion_hour: int = 17
     suggestion_timezone: str = "Europe/Moscow"

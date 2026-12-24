@@ -41,8 +41,14 @@ test("Добавление ребёнка сохраняет подарок пр
   const profile = { characters: [], books_balance: 0, gift_available: true, payments_enabled: true };
   const me = withCharacter(profile, { id: 1 });
   assert.deepEqual(me, { ...profile, characters: [{ id: 1 }] });
-  const html = confirm({ me });
-  assert.match(html, /Мини-книга/);
+  const html = confirm({ me, source: "single" });
+  assert.match(html, /10 страниц и 2 панорамы/);
+  assert.doesNotMatch(html, /Мини-книга/);
+  const form = orderForm({ source: "free", requestId: "attempt", characterId: "hero", problem: "ignored" });
+  assert.equal(form.get("source"), "free");
+  assert.equal(form.get("request_id"), "attempt");
+  assert.equal(form.has("story_problem"), false);
+  assert.equal(form.has("style_id"), false);
   assert.doesNotMatch(html, /Спишем|Баланс|Дверь/);
   assert.match(html, /Лена, 4 года/);
   assert.ok(html.includes(props.problem) && html.indexOf(props.problem) < html.indexOf("cover-art"));
@@ -53,7 +59,7 @@ test("Своя тема показывает слова родителя без 
   assert.ok(html.includes(props.problem));
   assert.doesNotMatch(html, /Своя тема|Без волшебства|Дверь/);
   assert.match(html, /Спишем одну книгу/);
-  assert.match(confirm({ creditsLeft: false }), /«Баланс»/);
+  assert.match(confirm({ creditsLeft: false }), /доступные покупки/);
 });
 
 test("При сбое нет обещания PDF, технических деталей и индикатора прогресса", () => {

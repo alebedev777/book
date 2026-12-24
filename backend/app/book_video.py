@@ -55,7 +55,7 @@ def synthesize(client: httpx.Client, text: str) -> bytes:
 @dataclass
 class _VideoPage:
     picture: bytes
-    text: ReadingLight
+    text: ReadingLight | None
     progress: list[float]
     end_frame: int
 
@@ -96,7 +96,8 @@ def _encode(folder: Path, scenes: list[_VideoPage]) -> None:
                         index = frame - speech_start
                         progress = scene.progress[index] if 0 <= index < len(scene.progress) else 0
                         stream.write(scene.picture)
-                        stream.write(scene.text.frame(progress).tobytes())
+                        if scene.text:
+                            stream.write(scene.text.frame(progress).tobytes())
                     start = scene.end_frame
             if encoder.wait():
                 raise subprocess.CalledProcessError(encoder.returncode, command)
@@ -108,6 +109,7 @@ def render_video(
     pages: list[StoryPage],
     illustration: Callable[[int], bytes],
     narration: Callable[[StoryPage], bytes],
+    spreads: dict[int, bytes] | None = None,
 ) -> bytes:
     if not pages or any(not page.text.strip() for page in pages):
         raise ValueError("Missing story text")
@@ -115,10 +117,19 @@ def render_video(
         folder = Path(directory)
         with wave.open(str(folder / "speech.wav"), "wb") as track:
             track.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-            scenes = [
-                _prepare_page(illustration(page.page), page.text, narration(page), track)
-                for page in pages
-            ]
+            scenes = []
+            for page in pages:
+                scenes.append(_prepare_page(illustration(page.page), page.text, narration(page), track))
+                if spreads and page.page in spreads:
+                    # Silent viewing pause. This scene does not have a caption or a voice request.
+                    data = spreads[page.page]
+                    paper, _ = book_colors(data)
+                    picture = Image.new("RGB", (WIDTH, HEIGHT), paper)
+                    with Image.open(io.BytesIO(data)) as source:
+                        fit = ImageOps.contain(source.convert("RGB"), picture.size)
+                        picture.paste(fit, ((WIDTH - fit.width) // 2, (HEIGHT - fit.height) // 2))
+                    track.writeframes(bytes(3 * RATE * 2))
+                    scenes.append(_VideoPage(picture.tobytes(), None, [], round(track.getnframes() * FPS / RATE)))
         _encode(folder, scenes)
         output = folder / "book.mp4"
         if output.stat().st_size > MAX_VIDEO_BYTES:

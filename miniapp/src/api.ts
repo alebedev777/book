@@ -31,7 +31,7 @@ export type {
 } from "./apiTypes";
 
 const fromEnv = import.meta.env.VITE_API_URL;
-const API = fromEnv === undefined ? "http://localhost:8000" : fromEnv;
+export const API = fromEnv === undefined ? "http://localhost:8000" : fromEnv;
 
 export async function fetchMe(initData: string): Promise<Me> {
   if (isDemo()) return demoProfile();

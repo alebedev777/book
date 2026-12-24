@@ -38,7 +38,11 @@ def build_pdf(
     book: StoryBook,
     page_images: list[bytes],
     cover_image: bytes | None = None,
+    panoramas: dict[int, bytes] | None = None,
+    printing: bool = False,
 ) -> bytes:
+    if panoramas is not None and (len(book.pages) != 10 or set(panoramas) != {4, 8}):
+        raise ValueError("incomplete_spreads")
     if len(page_images) != len(book.pages):
         raise ValueError("page_image_mismatch")
 
@@ -57,6 +61,18 @@ def build_pdf(
         _draw_story_page(pdf, page, image, width, height, paper, ink)
         pdf.showPage()
 
+        if panoramas and page.page in panoramas:
+            _draw_spread(pdf, panoramas[page.page], printing)
+    if printing:
+        _fill(pdf, width, height, paper)
+        pdf.setFillColor(ink)
+        pdf.setFont("BookSerif", 14)
+        pdf.drawCentredString(width / 2, height / 2, "Эта книга принадлежит")
+        pdf.line(width * .25, height / 2 - 48, width * .75, height / 2 - 48)
+        pdf.showPage()
+        # Pad a short or legacy booklet to a multiple of four.
+        while (pdf.getPageNumber() - 1) % 4:
+            pdf.showPage()
     pdf.save()
     return buf.getvalue()
 
@@ -235,3 +251,16 @@ def _draw_story_page(
         height - margin_y - image_bottom,
     )
     paragraph.drawOn(pdf, text_x, margin_y + (band - text_h) / 2)
+
+
+def _draw_spread(pdf, data: bytes, printing: bool):
+    width, height = A4
+    reader = ImageReader(io.BytesIO(data))
+    w, h = reader.getSize()
+    scale = max(2 * width / w, height / h)
+    for half in range(2 if printing else 1):
+        pdf.setPageSize(A4 if printing else (2 * width, height))
+        pdf.drawImage(reader, (2 * width - w * scale) / 2 - width * half,
+                      (height - h * scale) / 2, width=w * scale, height=h * scale)
+        pdf.showPage()
+    pdf.setPageSize(A4)

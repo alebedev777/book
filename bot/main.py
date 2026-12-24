@@ -24,15 +24,8 @@ from aiogram.types import (
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.billing import (  # noqa: E402
-    BillingError,
-    billing_message,
-    confirm_stub_payment,
-    create_pending_payment,
-    format_rub,
-    referral_link,
-)
-from app.bot_notify import api_call, delete_message, send_text  # noqa: E402
+from app.billing import format_rub, referral_link
+from app.store import prices
 from app.characters_service import upsert_user  # noqa: E402
 from app.client_threads import relay_client_message, relay_manager_message, sync_topic_icons  # noqa: E402
 from app.config import get_settings  # noqa: E402
@@ -98,9 +91,7 @@ async def show_menu(message: Message, user: User, text: str, markup=None, *, par
 
 def home_text(user: User) -> str:
     gift = "\nВам доступна подарочная мини-книга." if user.gift_available else ""
-    if not get_settings().payments_enabled:
-        return "Ваши книги\nВыберите раздел на клавиатуре." + gift
-    return f"Ваши книги\nДоступно для создания: {user.books_balance}" + gift
+    return balance_text(user) + gift
 
 
 def invite_text(user: User) -> str:
@@ -111,7 +102,7 @@ def invite_text(user: User) -> str:
     return (
         "*Пригласите друга*\n\n"
         "Отправьте ссылку другу, который ещё не открывал бота. "
-        f"После его первой оплаты на ваш баланс придёт *{books}*.\n\n"
+        f"Тестовые покупки не учитываются. После его первой реальной оплаты на ваш баланс придёт *{books}*.\n\n"
         "Нажмите на ссылку, чтобы скопировать:\n\n"
         f"{link_line}"
     )
@@ -165,7 +156,7 @@ def ideas_intervals() -> InlineKeyboardMarkup:
 
 def create_button(user: User) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text="Создать первую книгу" if user.gift_available else "Создать книгу",
+        text="Создать мини-книгу" if user.gift_available else "Создать книгу",
         web_app=WebAppInfo(url=get_settings().mini_app_url),
     )
 
@@ -255,13 +246,14 @@ def start_code(message: Message) -> str | None:
 
 
 def balance_text(user: User) -> str:
-    if not get_settings().payments_enabled:
-        return "Баланс\nСоздание книг сейчас доступно без списания баланса."
-    return (
-        f"Книг сейчас: {user.books_balance}\n"
-        f"Куплено книг: {user.books_purchased}\n"
-        f"Оплачено: {format_rub(user.amount_paid_minor)}"
-    )
+    lines = [f"Книг на балансе — {user.books_balance}", f"Озвучек — {user.video_balance}"]
+    names = {"single": "Большая книга", "subscription": "30 книг для героя",
+             "video_1": "Видео на 1 книгу", "video_5": "Видео на 5 книг", "video_10": "Видео на 10 книг"}
+    tariff = prices()
+    if tariff:
+        lines.append("Тестовый режим. Деньги не спишутся.")
+        lines.extend(f"{names[k]} · {format_rub(v)}" for k, v in tariff.items())
+    return "\n".join(lines)
 
 
 def link_for(user: User) -> str:
@@ -292,7 +284,7 @@ async def on_start(message: Message) -> None:
         reply_markup=navigation_keyboard(),
     )
     invitation = (
-        "🎁 Первая мини-книга из 4 страниц — в подарок каждому новому. Добавьте имя и фото ребёнка, выберите тему, "
+        "🎁 Мини-книга из 4 страниц — в подарок. Добавьте имя, возраст и фото ребёнка, "
         "а мы пришлём сюда книгу с иллюстрациями в PDF."
         if user.gift_available else
         "Можно придумать приключение перед сном или рассказать о том, что сейчас волнует ребёнка."
@@ -304,13 +296,7 @@ async def on_balance(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    markup = None
-    if get_settings().payments_enabled:
-        markup = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text=f"{size} книг" if size != 1 else "1 книга", callback_data=f"buy:{size}")
-            for size in (1, 5, 10)
-        ]])
-    await show_menu(message, user, balance_text(user), markup)
+    await show_menu(message, user, balance_text(user), create_markup(user))
 
 
 async def on_link(message: Message) -> None:
@@ -433,36 +419,6 @@ async def on_book_navigation(callback: CallbackQuery) -> None:
     await callback.answer("Книга отправлена в чат")
 
 
-async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
-    from redis.asyncio import Redis
-    from app.worker.celery_app import celery_app
-
-    async with Redis.from_url(get_settings().celery_broker_url, socket_timeout=3) as redis:
-        key = f"book-video:{order_id}:requested"
-        if not await redis.set(key, "1", nx=True, ex=1800):
-            return False
-        # Publish only after we have the message ID. A cached video can arrive immediately.
-        status_id = None
-        try:
-            status = await api_call("sendMessage", {
-                "chat_id": user_id,
-                "text": "🎬 Готовлю видео с озвучкой…\nЧат можно закрыть.",
-                "disable_notification": True,
-            }, timeout=3)
-            if status.get("ok"):
-                status_id = status["result"]["message_id"]
-            await asyncio.to_thread(
-                celery_app.send_task, "app.worker.tasks.send_video_task",
-                args=[str(order_id), user_id, status_id], retry=False,
-            )
-        except Exception:
-            await redis.delete(key)
-            if status_id:
-                await delete_message(user_id, status_id)
-            raise
-    return True
-
-
 async def on_book_video(callback: CallbackQuery) -> None:
     settings = get_settings()
     if not settings.book_video_enabled or not settings.narration_key:
@@ -479,13 +435,13 @@ async def on_book_video(callback: CallbackQuery) -> None:
         if not order or order.status != OrderStatus.done or not (order.story_json or {}).get("pages"):
             await callback.answer("Книга недоступна", show_alert=True)
             return
-    try:
-        queued = await enqueue_video(order_id, user_id)
-    except Exception:
-        logger.exception("Could not enqueue video order=%s", order_id)
-        await callback.answer("Не удалось запустить озвучку. Попробуйте позже.", show_alert=True)
-        return
-    await callback.answer("Готовлю видео. Пришлю его в чат" if queued else "Видео уже готовится")
+    await callback.answer("Подтвердите выбор книги в приложении")
+    if callback.message:
+        url = settings.mini_app_url
+        url += ("&" if "?" in url else "?") + f"video={order_id}"
+        await callback.message.answer("Видео оплачивается отдельно. Для готового видео повторная отправка бесплатна.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                text="Открыть книгу", web_app=WebAppInfo(url=url))]]))
 
 
 async def on_balance_click(callback: CallbackQuery) -> None:
@@ -493,7 +449,7 @@ async def on_balance_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, balance_text(user))
+    await show_menu(callback.message, user, balance_text(user), create_markup(user))
     await callback.answer()
 
 
@@ -504,84 +460,6 @@ async def on_link_click(callback: CallbackQuery) -> None:
     user = await remember_user(callback.from_user)
     await show_menu(callback.message, user, invite_text(user), invite_markup(user), parse_mode="Markdown")
     await callback.answer()
-
-
-async def on_buy(callback: CallbackQuery) -> None:
-    if not get_settings().payments_enabled:
-        if callback.message is not None:
-            await callback.message.answer(billing_message("payments_disabled"))
-        await callback.answer()
-        return
-    if callback.from_user is None or callback.message is None or not callback.data:
-        await callback.answer()
-        return
-    try:
-        pack_size = int(callback.data.split(":", 1)[1])
-    except (IndexError, ValueError):
-        await callback.answer("Такого пакета нет")
-        return
-    user = await remember_user(callback.from_user)
-    try:
-        async with SessionLocal() as session:
-            fresh = await session.get(User, user.telegram_user_id)
-            if fresh is None:
-                raise BillingError("payment_not_found")
-            payment = await create_pending_payment(session, fresh, pack_size)
-    except BillingError as exc:
-        await callback.message.answer(billing_message(str(exc)))
-        await callback.answer()
-        return
-
-    text = f"Пакет: {payment.pack_size} кн. К оплате {format_rub(payment.amount_minor)}."
-    markup = None
-    settings = get_settings()
-    if settings.payments_stub:
-        text += "\n\nОплата провайдером ещё не подключена. Для проверки можно отметить платёж оплаченным."
-        markup = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="Отметить оплаченным", callback_data=f"pay:{payment.id}")]
-            ]
-        )
-    else:
-        text += "\n\nПлатёж сохранён и ждёт подключения оплаты."
-    await callback.message.answer(text, reply_markup=markup)
-    await callback.answer()
-
-
-async def on_pay(callback: CallbackQuery) -> None:
-    if callback.from_user is None or callback.message is None or not callback.data:
-        await callback.answer()
-        return
-    try:
-        payment_id = uuid.UUID(callback.data.split(":", 1)[1])
-    except (IndexError, ValueError):
-        await callback.answer("Платёж не найден")
-        return
-    settings = get_settings()
-    try:
-        async with SessionLocal() as session:
-            _payment, user, referrer_id = await confirm_stub_payment(
-                session, payment_id, callback.from_user.id
-            )
-    except BillingError as exc:
-        await callback.message.answer(billing_message(str(exc)))
-        await callback.answer()
-        return
-    await show_menu(callback.message, user, "Оплата отмечена.\n" + balance_text(user))
-    await callback.answer("Оплата отмечена")
-    if referrer_id is not None:
-        try:
-            bonus = settings.referral_bonus_books
-            await send_text(
-                telegram_user_id=referrer_id,
-                text=(
-                    "*По вашей ссылке оплатили пакет.*\n"
-                    f"На баланс начислено *{bonus} {book_word(bonus)}*."
-                ),
-                parse_mode="Markdown",
-            )
-        except Exception:
-            logger.exception("referrer notice failed user=%s", referrer_id)
 
 
 async def main() -> None:
@@ -607,8 +485,8 @@ async def main() -> None:
     dp.callback_query.register(on_book_video, F.data.startswith("video:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")
     dp.callback_query.register(on_link_click, F.data == "link")
-    dp.callback_query.register(on_buy, F.data.startswith("buy:"))
-    dp.callback_query.register(on_pay, F.data.startswith("pay:"))
+    dp.callback_query.register(on_balance_click, F.data.startswith("buy:"))
+    dp.callback_query.register(on_balance_click, F.data.startswith("pay:"))
 
     @dp.message(F.web_app_data)
     async def on_web_app_data(message: Message) -> None:

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type Order } from "./api";
+import { fetchBooks, fetchMe, type Order } from "./api";
 import { useOwnTalk } from "./ownTalk";
 import { screenCopy } from "./screenCopy";
 import { useBookSession } from "./useBookSession";
@@ -22,19 +22,35 @@ export function useBookWizard() {
   const story = useStoryDraft(session.styles[0]?.id ?? null, ownTalk.reset);
   const { initData, telegramUser, me, setMe } = session;
 
+  const [source, setSource] = useState<"single" | "balance">("single");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [editConsent, setEditConsent] = useState(false);
   const [step, setStep] = useState<Step>("hero");
   const [journey, setJourney] = useState<Step[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    /[?&](print|video)=/.test(location.search) ? "books" : null);
+  const { setBooks } = session;
+  useEffect(() => {
+    if (!initData || !panel) return;
+    let cancelled = false;
+    const refresh = () => {
+      void fetchBooks(initData).then(v => { if (!cancelled) setBooks(v); }).catch(() => undefined);
+      void fetchMe(initData).then(v => { if (!cancelled) setMe(v); }).catch(() => undefined);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 15000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [panel, initData, setBooks, setMe]);
   const [panelWait, setPanelWait] = useState<Panel | null>(null);
   const suggestionThanks = useSuggestionThanks(setPanel);
 
   const looksPending = me?.characters.some((character) => character.looks.some((look) => look.status === "pending"));
   useOrderWatch(order, setOrder, initData, Boolean(looksPending), setMe);
 
-  const { characterId, creating, setCharacterId, setPickedStyleId, setChildName, setChildAge, setCreating } = hero;
+  const { characterId, creating, setCharacterId, setChildName, setChildAge, setCreating } = hero;
 
   useEffect(() => {
     if (!me || characterId || creating) return;
@@ -42,7 +58,6 @@ export function useBookWizard() {
       const look = latestReadyLook(character);
       if (!look) continue;
       setCharacterId(character.id);
-      setPickedStyleId(look.style_id);
       story.setStyleId(look.style_id);
       setChildName(character.name);
       setChildAge(character.age ? String(character.age) : "");
@@ -51,7 +66,6 @@ export function useBookWizard() {
     const draft = me.characters.find((character) => character.looks.length === 0);
     if (draft) {
       setCharacterId(draft.id);
-      setPickedStyleId(null);
       setChildName(draft.name);
       setChildAge(draft.age ? String(draft.age) : "");
       return;
@@ -62,7 +76,6 @@ export function useBookWizard() {
     characterId,
     creating,
     setCharacterId,
-    setPickedStyleId,
     setChildName,
     setChildAge,
     setCreating,
@@ -101,9 +114,14 @@ export function useBookWizard() {
   const flow = step === "hero" || !journey ? plannedFlow : bookFlow(
     journey.includes("photo"), directOwn, journey.includes("child_profile"), journey.includes("near_people"), inlineDetail);
   const childContext = useChildContext({ character: selectedCharacter, initData, loading, setLoading, setError, setMe, setStep, flow });
-  const portraitUrl = coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
+  const portraitUrl = selectedCharacter?.looks.find(l => l.style_id === story.styleId)?.image_url
+    ?? coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
-  const creditsLeft = !paymentsOn || Boolean(me?.gift_available) || (me?.books_balance ?? 0) > 0;
+  const creditsLeft = !me?.store || (source === "balance"
+    ? me.books_balance > 0 : me.store.singles.includes(characterId ?? ""));
+  const storefront = Boolean(me?.store && step === "hero" && !hero.editor && !showCreateForm);
+  const updateStore = (store: NonNullable<NonNullable<typeof me>["store"]>) =>
+    setMe(current => current ? { ...current, store } : current);
   const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor) || canMove({
     step,
     canHeroNext: showCreateForm ? hero.childName.trim().length >= 2 && validAge(hero.childAge) : hero.characterId !== null,
@@ -117,6 +135,7 @@ export function useBookWizard() {
   });
 
   const actions = wizardActions({
+    source, requestId,
     hero,
     story,
     talk: ownTalk,
@@ -141,6 +160,7 @@ export function useBookWizard() {
     referralsReady: session.referrals !== null,
   });
   function goNext() {
+    if (storefront) return;
     if (loading || !canAdvance) return;
     if (step === "hero") setJourney(flow);
     if (step === "child_profile") childContext.finishProfile();
@@ -176,6 +196,14 @@ export function useBookWizard() {
   const stepNumber = !panel && stepIndex >= 0 ? stepIndex + 1 : null;
 
   return {
+    refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
+    storefront, updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks,
+    startFull: (choice: "balance" | "single") => {
+      setSource(choice);
+      setJourney(flow);
+      actions.goNext();
+    },
+    startMini: () => { story.setStyleId("watercolor"); void actions.submitOrder("free"); },
     childContext,
     nearPeople: context.people,
     onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
@@ -195,9 +223,9 @@ export function useBookWizard() {
     stageRef: suggestionThanks.stageRef,
     step,
     flow,
-    stepNumber,
+    stepNumber: storefront || hero.editor ? null : stepNumber,
     stepCount: flow.length,
-    copy: !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
+    copy: !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,
     order,
@@ -225,7 +253,6 @@ export function useBookWizard() {
     editor: hero.editor,
     savedCharacters,
     characterId: hero.characterId,
-    pickedStyleId: hero.pickedStyleId,
     childName: hero.childName,
     childAge: hero.childAge,
     editName: hero.editName,
@@ -247,7 +274,7 @@ export function useBookWizard() {
     offlineCatalog: session.offlineCatalog,
     deleting,
     canAdvance,
-    canSave: hero.editName.trim().length >= 2 && validAge(hero.editAge),
+    canSave: (!hero.editPhoto || editConsent) && hero.editName.trim().length >= 2 && validAge(hero.editAge),
     showBack: step !== "wait" && (step !== "hero" || (hero.creating && hasSaved)),
     clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
     clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
@@ -275,7 +302,7 @@ export function useBookWizard() {
     onChildAge: hero.setChildAge,
     onEditName: hero.setEditName,
     onEditAge: hero.setEditAge,
-    onEditPhoto: hero.setEditPhoto,
+    onEditPhoto: (file: File | null) => { setEditConsent(false); hero.setEditPhoto(file); },
     onChooseLook: actions.chooseLook,
     onChooseDraft: actions.chooseDraft,
     onBeginEdit: actions.beginEdit,
@@ -291,7 +318,7 @@ export function useBookWizard() {
     onSuggest: () => setPanel("suggest"),
     onSuggestBack: () => setPanel("profile"),
     onSuggestionSent: suggestionThanks.show,
-    onAnother: actions.startAnother,
+    onAnother: () => { setRequestId(crypto.randomUUID()); actions.startAnother(); },
     closeEditor: actions.closeEditor,
     saveEdit: actions.saveEdit,
     goBack,

@@ -26,7 +26,7 @@ export function NearPeopleStep({ people, editor, onEdit, onSave, onDelete, loadi
   return <fieldset className="child-context" disabled={loading}>
     {people.map((person) => <article className="person-card" key={person.id}>
       <div className="person-heading">{person.photo_url ? <img src={person.photo_url} alt="" /> : <span className="person-avatar" aria-hidden="true">{person.name.slice(0, 1)}</span>}
-        <div><h2>{person.role}, {person.name}</h2><p>{FREQUENCY[person.frequency]}</p></div></div>
+        <div><h2>{person.role}, {person.name}</h2><p>{person.in_stories ? FREQUENCY[person.frequency] : "Не участвует в сказках"}</p></div></div>
       {person.description && <p className="person-description">{person.description}</p>}
       {deleting === person.id ? <div className="person-actions"><span>Удалить карточку?</span><button type="button" onClick={() => { onDelete(person.id); setDeleting(null); }}>Удалить</button><button type="button" onClick={() => setDeleting(null)}>Оставить</button></div>
         : <div className="person-actions"><button type="button" onClick={() => onEdit(person)}>Изменить</button><button type="button" onClick={() => setDeleting(person.id)}>Удалить</button></div>}

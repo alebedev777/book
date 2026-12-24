@@ -10,6 +10,7 @@ from app.image_generator import (
     select_references,
 )
 from app.models import Character, Order
+from app.orders_service import ensure_consent
 from app.schemas import StoryBook
 from app.storage import download_bytes, upload_bytes
 from app.worker.demo_book import demo_image
@@ -37,6 +38,7 @@ def render_book(
     photo: bytes | None,
     reused: tuple[str, str] | None,
     hero_sheet: bytes | None,
+    panoramas: dict[int, bytes] | None = None,
 ) -> tuple[list[bytes], bytes | None, bytes | None]:
     page_images: list[bytes] = []
     cover_bytes: bytes | None = None
@@ -47,6 +49,7 @@ def render_book(
     if settings.openai_api_key:
         on_stage = [member for member in book.cast if member.on_stage]
         for index, member in enumerate(on_stage):
+            ensure_consent(session, order)
             if member.id == "hero" and reused:
                 sheet = download_bytes(reused[1])
                 hero_sheet = sheet
@@ -64,7 +67,7 @@ def render_book(
             else:
                 person = people.get(member.source_person_id or "", {})
                 reference = download_bytes(person["photo_key"]) if person.get("photo_key") else None
-                sheet = generate_cast_reference(
+                sheet = reference if person.get("approved") else generate_cast_reference(
                     member,
                     photo_reference=reference,
                     style_prompt=style_prompt,
@@ -75,6 +78,7 @@ def render_book(
             order.progress_percent = 35 + int(7 * (index + 1) / max(len(on_stage), 1))
             session.commit()
 
+        ensure_consent(session, order)
         likeness, refs = select_references(book.cast, book.cover_in_frame, sheets)
         cover_bytes = generate_cover_image(
             style_prompt=style_prompt,
@@ -93,8 +97,9 @@ def render_book(
 
     for index, page in enumerate(book.pages):
         if settings.openai_api_key:
+            ensure_consent(session, order)
             likeness, refs = select_references(book.cast, page.in_frame, sheets)
-            img = generate_page_image(
+            scene = dict(
                 style_prompt=style_prompt,
                 illustration_scene=page.illustration_scene,
                 references=refs,
@@ -107,8 +112,18 @@ def render_book(
                 props=page.props,
                 setting=page.setting,
             )
+            img = generate_page_image(**scene)
         else:
             img = demo_image(page.page)
+        if panoramas is not None and page.page in (4, 8):
+            if settings.openai_api_key:
+                scene["camera"] = ("Reveal the scale of the challenge." if page.page == 4 else
+                                   "Reveal the consequences of the hero's choice.")
+                wide = generate_page_image(**scene, panorama=True)
+            else:
+                wide = demo_image(-page.page)
+            upload_bytes(wide, f"{prefix}/spreads/{page.page}.jpg", "image/jpeg")
+            panoramas[page.page] = wide
         upload_bytes(img, f"{prefix}/pages/{page.page:02d}.jpg", "image/jpeg")
         page_images.append(img)
         order.progress_percent = 48 + int(38 * (index + 1) / len(book.pages))

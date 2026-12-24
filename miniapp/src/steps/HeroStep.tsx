@@ -9,7 +9,6 @@ export function HeroStep({
   editor,
   savedCharacters,
   characterId,
-  pickedStyleId,
   childName,
   childAge,
   editName,
@@ -32,7 +31,6 @@ export function HeroStep({
   editor: Character | null;
   savedCharacters: Character[];
   characterId: string | null;
-  pickedStyleId: string | null;
   childName: string;
   childAge: string;
   editName: string;
@@ -94,7 +92,7 @@ export function HeroStep({
     <div className="looks">
       {savedCharacters.map((character) => {
         const look = latestReadyLook(character);
-        const selected = characterId === character.id && pickedStyleId === (look?.style_id ?? null);
+        const selected = characterId === character.id;
         return (
           <section className={`hero-group${selected ? " on" : ""}`} key={character.id}>
             {look ? (

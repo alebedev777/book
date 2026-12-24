@@ -39,7 +39,7 @@ def generate_hero_reference(
         "Do not copy the photo's crop, pose, or background. "
         "No text, no watermark, wholesome, child-safe."
     )
-    return _request_image(prompt, references=[photo_reference], size=size)
+    return _request_image(prompt, stage="portrait", references=[photo_reference], size=size)
 
 
 def _cast_age_line(member: CastMember, child_age: int) -> str:
@@ -75,7 +75,7 @@ def generate_cast_reference(
     )
     if photo_reference:
         prompt += " Match the person or pet in the attached photo; preserve recognizable features, not the pose or background."
-    return _request_image(prompt, references=[photo_reference] if photo_reference else [], size=size)
+    return _request_image(prompt, stage="portrait", references=[photo_reference] if photo_reference else [], size=size)
 
 
 def select_references(
@@ -154,6 +154,7 @@ def generate_page_image(
     prop_state: str = "",
     props: str = "",
     setting: str = "",
+    panorama: bool = False,
     size: str = "1024x1024",
 ) -> bytes:
     age = child_age if child_age else 5
@@ -170,4 +171,14 @@ def generate_page_image(
         props=props or "the objects named in the scene",
         setting=setting or "the location described in the scene",
     )
+    if panorama:
+        prompt += (
+            " This is an extra wordless panoramic double-page spread. One continuous landscape, "
+            "no text, symbols, page numbers, panels or borders. Change the viewpoint to a wide "
+            "overhead establishing shot. Show the world beyond the previous frame, with small "
+            "discoverable details related to the action. Keep all faces and important objects "
+            "outside the central 15 percent (book fold) and away from the outer edges."
+        )
+        return _request_image(prompt, references=references, aspect_ratio="3:2",
+                              size="1536x1024", stage="panorama")
     return _request_image(prompt, references=references, size=size)

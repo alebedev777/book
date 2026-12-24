@@ -105,7 +105,17 @@ export type MeUser = {
   photo_url?: string | null;
 };
 
+export type Period = {
+  id: string; hero: string; next_at: string | null; clock: string; zone: string; style: string;
+  remaining: number; theme: string | null; send: boolean;
+};
+export type Store = {
+  prices: Record<string, number>; discount: number; free_after: string | null; interval: string;
+  video_balance: number; video_enabled: boolean; singles: string[]; subscriptions: Period[];
+  failed: { id: string; name: string; date: string }[];
+};
 export type Me = {
+  store?: Store;
   user: MeUser;
   characters: Character[];
   books_balance: number;
@@ -120,6 +130,8 @@ export type Me = {
 };
 
 export type BookCard = {
+  video_state?: "reserved" | "ready" | null;
+  mini?: boolean;
   id: string;
   title: string;
   cover_url?: string | null;
