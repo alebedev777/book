@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Step } from "./wizard";
 import { tapHaptic } from "./telegram";
 
-export type Panel = "books" | "referrals" | "profile" | "suggest";
+export type Panel = "books" | "referrals" | "profile" | "subscription" | "suggest";
 
 export function WizardHeader({
   title,
@@ -35,7 +35,7 @@ export function WizardHeader({
 }
 
 export function WizardDock({
-  editing,
+  editing: editingHero,
   loading,
   step,
   showBack,
@@ -75,6 +75,7 @@ export function WizardDock({
   onOpenFlow: () => void;
   showMenu: boolean;
 }) {
+  const editing = !panel && editingHero;
   const confirmLabel = freeBook
     ? (creditsLeft ? "Создать бесплатно" : "Пока недоступно")
     : (creditsLeft ? "Создать книгу" : "Нужна оплата");
@@ -91,14 +92,14 @@ export function WizardDock({
         : "Дальше";
 
   const showPrimary = !panel && step !== "shop" && step !== "wait" && !editingPerson;
-  const showBackButton = !panel && (editing || showBack);
+  const showBackButton = panel === "subscription" || (!panel && (editing || showBack));
   const wantDock = showBackButton || showPrimary;
   const face = useRef({ back: showBackButton, primary: showPrimary, editing, label });
   if (wantDock) face.current = { back: showBackButton, primary: showPrimary, editing, label };
   const view = face.current;
   const [dockHeld, setDockHeld] = useState(wantDock);
   if (wantDock && !dockHeld) setDockHeld(true);
-  if (panel && dockHeld) setDockHeld(false);
+  if (panel && !wantDock && dockHeld) setDockHeld(false);
 
   useEffect(() => {
     if (wantDock || panel) return;
@@ -161,7 +162,7 @@ export function WizardDock({
         </button>
         <button
           type="button"
-          className={panel === "profile" || panel === "suggest" ? "on" : ""}
+          className={panel === "profile" || panel === "subscription" || panel === "suggest" ? "on" : ""}
           aria-label="Профиль"
           onClick={() => openMenu("profile", onOpenPanel)}
         >

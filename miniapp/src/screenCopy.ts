@@ -5,6 +5,7 @@ import { STEP_COPY, type Step } from "./wizard";
 const PANEL_COPY = {
   books: { title: "Мои книги", lede: "Нажмите на книгу, чтобы получить PDF в чате." },
   profile: { title: "Профиль", lede: "" },
+  subscription: { title: "Подписка", lede: "" },
   suggest: { title: "Предложение", lede: "Напишите, что улучшить в приложении." },
 } as const;
 

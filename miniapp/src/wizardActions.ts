@@ -297,18 +297,12 @@ export function wizardActions(input: {
   }
 
   function openPanel(next: Panel) {
-    if (panel === next) {
-      setPanelWait(null);
-      setPanel(null);
+    if ((next === "referrals" && !referralsReady) || (next === "books" && !booksReady)) {
+      setPanelWait(next);
       return;
     }
-    const ready = next === "referrals" ? referralsReady : booksReady;
-    if (ready) {
-      setPanelWait(null);
-      setPanel(next);
-      return;
-    }
-    setPanelWait(next);
+    setPanelWait(null);
+    if (panel !== next) setPanel(next);
   }
 
   return {

@@ -1,13 +1,32 @@
 import { useState } from "react";
 import type { BookWizard } from "./useBookWizard";
-import type { Period, Store } from "./apiTypes";
+import type { Character, Period, Store } from "./apiTypes";
 import { Buy } from "./Buy";
 import { PortraitEditor } from "./PortraitEditor";
 import { explain } from "./wizard";
 import { post, rub } from "./shop";
 
-export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
-  const child = w.selectedCharacter!;
+export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
+  const store = w.me?.store;
+  // Browsing another child's subscription must not change the book in progress.
+  const [picked, setPicked] = useState<string>();
+  const child = w.savedCharacters.find(c => c.id === picked)
+    ?? w.savedCharacters.find(c => store?.subscriptions.some(s => s.hero === c.id))
+    ?? w.selectedCharacter ?? w.savedCharacters[0];
+  if (!store || (!store.prices.subscription && !store.subscriptions.length && !store.failed.length)) {
+    return <p className="quiet">Сейчас оформить подписку нельзя.</p>;
+  }
+  if (!child) return <div className="family">
+    <strong>Книга каждый день · {rub(store.prices.subscription)}</strong>
+    <p>30 больших книг с вашим героем. Чтобы оформить подписку, добавьте ребёнка на вкладке с карандашом.</p>
+  </div>;
+  return <FamilyShop key={child.id} wizard={w} child={child} onSelect={c => setPicked(c.id)} />;
+}
+
+export function FamilyShop({ wizard: w, child = w.selectedCharacter!, onSelect = w.onChooseDraft }: {
+  wizard: BookWizard; child?: Character; onSelect?: (child: Character) => void;
+}) {
+  const subscriptionsOnly = w.panel === "subscription";
   const store = w.me!.store!;
   const [mode, setMode] = useState("");
   const [second, setSecond] = useState("");
@@ -31,24 +50,28 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
     {w.savedCharacters.length > 1 ? <label>Герой
       <select value={child.id} onChange={event => {
         const next = w.savedCharacters.find(c => c.id === event.target.value);
-        if (next) w.onChooseDraft(next);
+        if (next) onSelect(next);
       }}>
         {w.savedCharacters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-    </label> : <strong>{child.name}</strong>}
-    {period && <Schedule wizard={w} period={period} />}
+    </label> : !period && <strong>{child.name}</strong>}
+    {period && <Schedule wizard={w} period={period} child={child} />}
     {store.failed?.map(issue => <Retry key={issue.id} issue={issue} wizard={w} />)}
-    {w.me?.gift_available
-      ? <button className="ghost" onClick={() => w.startBook("free")}>Мини-книга · бесплатно</button>
-      : <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
-    {!w.me?.gift_available && !owned && !w.me?.books_balance && !single && !subscription && !period &&
-      <button className="primary" onClick={() => w.openPanel("books")}>Открыть библиотеку</button>}
-    {owned && <button className="primary" onClick={() => w.startBook("single")}>Настроить купленную книгу</button>}
-    {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
-    {single && !owned && <button className="product" aria-expanded={mode === "single"} onClick={() => setMode(mode === "single" ? "" : "single")}>
-      <strong>Большая книга</strong><b>{rub(single)}</b><small>10 страниц истории, 2 панорамы без текста. Выберите тему, близких и стиль. Образ подберём по фото.</small>
-    </button>}
-    {mode === "single" && !owned && <Buy initData={w.initData} product="single" heroes={[child.id]} title={`Одна книга · ${child.name}`} done={done} />}
+    {!subscriptionsOnly && <>
+      {w.me?.gift_available
+        ? <button className="ghost" onClick={() => w.startBook("free")}>Мини-книга · бесплатно</button>
+        : <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
+      {!w.me?.gift_available && !owned && !w.me?.books_balance && !single && !subscription && !period &&
+        <button className="primary" onClick={() => w.openPanel("books")}>Открыть библиотеку</button>}
+      {owned && <button className="primary" onClick={() => w.startBook("single")}>Настроить купленную книгу</button>}
+      {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
+      {single && !owned && <button className="product" aria-expanded={mode === "single"} onClick={() => setMode(mode === "single" ? "" : "single")}>
+        <strong>Большая книга</strong><b>{rub(single)}</b><small>10 страниц истории, 2 панорамы без текста. Выберите тему, близких и стиль. Образ подберём по фото.</small>
+      </button>}
+      {mode === "single" && !owned && <Buy initData={w.initData} product="single" heroes={[child.id]} title={`Одна книга · ${child.name}`} done={done} />}
+    </>}
+    {subscriptionsOnly && !period && (!subscription || store.subscriptions.length >= 2) &&
+      <small>{store.subscriptions.length >= 2 ? "Подписка уже подключена для двух героев." : "Для этого героя подписка пока недоступна."}</small>}
     {subscription && !period && store.subscriptions.length < 2 && <>
       <button className="product" aria-expanded={mode === "sub"} onClick={() => setMode(mode === "sub" ? "" : "sub")}>
         <strong>{first ? "Книга каждый день" : "Подключить второго героя"}</strong>
@@ -70,12 +93,12 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
     </>}
     {store.subscriptions.filter(s => !s.next_at && s.hero !== child.id).map(s => {
       const other = w.savedCharacters.find(c => c.id === s.hero);
-      return other && <button key={s.id} className="ghost" onClick={() => w.onChooseDraft(other)}>Закончить настройку · {other.name}</button>;
+      return other && <button key={s.id} className="ghost" onClick={() => onSelect(other)}>Закончить настройку · {other.name}</button>;
     })}
   </section>;
 }
 
-function Schedule({ wizard: w, period }: { wizard: BookWizard; period: Period }) {
+function Schedule({ wizard: w, period, child }: { wizard: BookWizard; period: Period; child: Character }) {
   const draft = w.scheduleDrafts[period.id];
   const [open, setOpen] = useState(!period.next_at || !!draft);
   const { theme, clock, style, send } = draft ?? period;
@@ -96,12 +119,12 @@ function Schedule({ wizard: w, period }: { wizard: BookWizard; period: Period })
     finally { setBusy(false); }
   }
   return <div className="shop-card">
-    <strong>Подписка · {w.selectedCharacter!.name}</strong>
-    <div className="print-links">
-      <button className="text-link" onClick={() => w.onBeginEdit(w.selectedCharacter!)}>Имя и фото</button>
-      <button className="text-link" onClick={() => w.onEditContext(w.selectedCharacter, "near_people")}>Близкие</button>
-      <button className="text-link" onClick={() => w.onEditContext(w.selectedCharacter, "child_profile")}>Интересы</button>
-    </div>
+    <strong>Подписка · {child.name}</strong>
+    {w.panel !== "subscription" && <div className="print-links">
+      <button className="text-link" onClick={() => w.onBeginEdit(child)}>Имя и фото</button>
+      <button className="text-link" onClick={() => w.onEditContext(child, "near_people")}>Близкие</button>
+      <button className="text-link" onClick={() => w.onEditContext(child, "child_profile")}>Интересы</button>
+    </div>}
     <small>Осталось выпусков — {period.remaining}. {period.next_at
       ? `Следующий — ${new Date(period.next_at).toLocaleString("ru-RU",{timeZone: period.zone, dateStyle:"short", timeStyle:"short"})}`
       : "Выберите образы или оставьте автоматические. До старта книги сохраняются."}</small>
@@ -111,7 +134,7 @@ function Schedule({ wizard: w, period }: { wizard: BookWizard; period: Period })
       <label>Стиль<select value={style} onChange={e => change({ style: e.target.value })}>
         {w.styles.map(s => <option key={s.id} value={s.id}>{s.title_ru}</option>)}
       </select></label>
-      <PortraitEditor child={w.selectedCharacter!} style={style} initData={w.initData} saved={w.refreshMe} />
+      <PortraitEditor child={child} style={style} initData={w.initData} saved={w.refreshMe} />
       <label>Время · {period.zone}<input type="time" value={clock} onChange={e => change({ clock: e.target.value })} /></label>
       <label>Идея для следующего выпуска<textarea maxLength={500} value={theme ?? ""} onChange={e => change({ theme: e.target.value })} placeholder="Если оставить пустым, мы придумаем сами" /></label>
       <label className="check-line"><input type="checkbox" checked={send} onChange={e => change({ send: e.target.checked })} />Отправлять в чат</label>

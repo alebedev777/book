@@ -1,4 +1,4 @@
-import { FamilyShop } from "./FamilyShop";
+import { FamilyShop, SubscriptionPanel } from "./FamilyShop";
 import { PortraitEditor } from "./PortraitEditor";
 import { Library } from "./Library";
 import type { BookWizard } from "./useBookWizard";
@@ -29,16 +29,16 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       {props.panel === "referrals" && props.referrals && (
         <ReferralsPanel data={props.referrals} link={props.me?.referral_link || ""} />
       )}
-      {props.panel === "profile" && props.books && (
+      {props.panel === "profile" && (
         <ProfilePanel
           me={props.me}
-          generated={props.books.length}
+          generated={props.books?.length}
           initData={props.initData}
           onSuggest={props.onSuggest}
-          onShop={props.step === "hero" && !props.editor ? props.openShop : undefined}
-          onPrint={() => props.openPanel("books")}
+          onSubscription={() => props.openPanel("subscription")}
         />
       )}
+      {props.panel === "subscription" && <SubscriptionPanel wizard={props} />}
       {props.panel === "suggest" && (
         <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
       )}

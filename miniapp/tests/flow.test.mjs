@@ -317,6 +317,41 @@ test("Демо сохраняет пропуск, профиль и близки
 const { wizardActions } = await vite.ssrLoadModule("/src/wizardActions.ts");
 const { useChildContext } = await vite.ssrLoadModule("/src/useChildContext.ts");
 
+test("В профиле всегда три действия, повторное нажатие на вкладку не открывает создание", () => {
+  for (const step of ["hero", "photo", "shop", "child_profile", "near_people", "door", "class", "own", "detail", "style", "confirm", "wait"]) {
+    for (const store of [undefined, { video_balance: 0 }]) {
+      const wizard = { panel: "profile", step, editor: step === "hero" ? {} : null, books: store ? [] : null,
+        me: { user: {}, store }, openPanel() {} };
+      const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+      assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => m[1]),
+        ["Подписка", "Поддержка", "Предложить улучшение"], step);
+    }
+  }
+  let panel = "profile";
+  const actions = wizardActions({ panel, booksReady: false, setPanelWait() {}, setPanel(next) { panel = next; } });
+  actions.openPanel("profile");
+  assert.equal(panel, "profile");
+  actions.openPanel("subscription");
+  assert.equal(panel, "subscription");
+});
+
+test("Подписка остаётся в профиле с кнопкой Назад независимо от черновика книги", () => {
+  const child = { id: "m", name: "Мира" };
+  const store = { prices: { subscription: 299000, single: 29900 }, subscriptions: [], singles: [], failed: [] };
+  for (const step of ["hero", "shop", "confirm", "wait"]) {
+    const wizard = { panel: "subscription", step, editing: step === "hero", showMenu: true,
+      clientName: "Анна", savedCharacters: [child], me: { gift_available: true, books_balance: 2, store } };
+    const dock = renderToStaticMarkup(createElement(WizardDock, wizard));
+    assert.match(dock, /class="on" aria-label="Профиль"/);
+    assert.match(dock, />Назад<\/button>/);
+    assert.doesNotMatch(dock, /Отмена|Дальше|Создать книгу|class="on" aria-label="К книге"/);
+    assert.equal(screenCopy(wizard).title, "Подписка");
+    const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+    assert.match(html, /Книга каждый день/);
+    assert.doesNotMatch(html, /Мини-книга|Большая книга|Использовать 1 книгу|библиотеку/);
+  }
+});
+
 test("Обновление данных ребёнка сохраняет черновик до выхода из анкеты", async (t) => {
   const document = Object.assign(new EventTarget(), { nodeType: 9 });
   const container = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: document });

@@ -190,6 +190,10 @@ export function useBookWizard() {
     else actions.goNext();
   }
   function goBack() {
+    if (panel === "subscription") {
+      setPanel("profile");
+      return;
+    }
     if (loading) return;
     if (step === "shop" || (step === "door" && me?.store)) setStep("hero");
     else if (step === "child_profile" || step === "near_people") childContext.back(step);
@@ -228,11 +232,6 @@ export function useBookWizard() {
   return {
     refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
     updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks, scheduleDrafts, setScheduleDrafts,
-    openShop: () => {
-      setPanel(null);
-      if (selectedCharacter) setStep("shop");
-      else setShopRequested(true);
-    },
     startBook,
     childContext,
     nearPeople: context.people,

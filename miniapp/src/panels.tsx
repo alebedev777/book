@@ -127,15 +127,13 @@ export function ProfilePanel({
   generated,
   initData,
   onSuggest,
-  onShop,
-  onPrint,
+  onSubscription,
 }: {
   me: Me | null;
-  generated: number;
+  generated: number | undefined;
   initData: string;
   onSuggest: () => void;
-  onShop?: () => void;
-  onPrint: () => void;
+  onSubscription: () => void;
 }) {
   const [opening, setOpening] = useState(false);
   const [supportError, setSupportError] = useState<string | null>(null);
@@ -170,22 +168,13 @@ export function ProfilePanel({
           {me?.user.username ? <em>@{me.user.username}</em> : null}
         </div>
       </div>
-      <div className="stat">
-        <strong>{generated}</strong>
-        <span>готовых книг</span>
+      <div className="stat-row">
+        <div className="stat"><strong>{generated ?? "…"}</strong><span>готовых книг</span></div>
+        {me?.payments_enabled && <div className="stat"><strong>{me.books_balance}</strong><span>на балансе</span></div>}
+        {me?.store && <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>}
       </div>
-      {me?.payments_enabled ? (
-        <div className="stat">
-          <strong>{me.books_balance}</strong>
-          <span>на балансе</span>
-        </div>
-      ) : null}
-      {me?.store && <>
-        <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>
-        {onShop && <button type="button" className="ghost" onClick={onShop}>Книги и подписка</button>}
-        <button type="button" className="ghost" onClick={onPrint}>Печать и видео · выбрать книгу</button>
-      </>}
-      <button type="button" className="primary" disabled={opening} onClick={() => void openSupportChat()}>
+      <button type="button" className="primary" onClick={onSubscription}>Подписка</button>
+      <button type="button" className="ghost" disabled={opening} onClick={() => void openSupportChat()}>
         {opening ? "Открываем…" : "Поддержка"}
       </button>
       <button type="button" className="ghost" onClick={onSuggest}>
