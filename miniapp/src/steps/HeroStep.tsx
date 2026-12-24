@@ -21,6 +21,7 @@ export function HeroStep({
   onEditPhoto,
   onChooseLook,
   onChooseDraft,
+  canEdit,
   onBeginEdit,
   onAskDelete,
   onStartCreate,
@@ -43,6 +44,7 @@ export function HeroStep({
   onEditPhoto: (file: File | null) => void;
   onChooseLook: (character: Character, style: string) => void;
   onChooseDraft: (character: Character) => void;
+  canEdit: (id: string) => boolean;
   onBeginEdit: (character: Character) => void;
   onAskDelete: (id: string) => void;
   onStartCreate: () => void;
@@ -124,11 +126,11 @@ export function HeroStep({
             <div className="hero-actions" role="group" aria-label={`Действия: ${character.name}`}>
               <button type="button" className="hero-action-link" onClick={() => onEditContext(character, "child_profile")}>О ребёнке</button>
               <button type="button" className="hero-action-link" onClick={() => onEditContext(character, "near_people")}>Близкие</button>
-              <button type="button" className="hero-action-icon" aria-label={`Изменить: ${character.name}`} title="Изменить имя и фото" onClick={() => onBeginEdit(character)}>
+              {canEdit(character.id) && <button type="button" className="hero-action-icon" aria-label={`Изменить: ${character.name}`} title="Изменить имя и фото" onClick={() => onBeginEdit(character)}>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              </button>
+              </button>}
               <button type="button" className="hero-action-icon remove" aria-label={`Удалить: ${character.name}`} title="Удалить ребёнка" onClick={() => onAskDelete(character.id)}>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

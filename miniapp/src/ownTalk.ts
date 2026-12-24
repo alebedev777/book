@@ -1,6 +1,7 @@
 import { explain } from "./wizard";
 import { startTransition, useRef, useState } from "react";
 import { replyTheme, type ThemeChatMessage } from "./api";
+import type { BookSource } from "./orderForm";
 
 export type ChatLine = { role: "user" | "assistant"; text: string };
 
@@ -8,7 +9,7 @@ export const GREETING =
   "О чём сочиним? Можно назвать любимую игру, семейный момент или случай, о котором хочется поговорить. Напишите или надиктуйте, затем нажмите «Дальше».";
 const MIN_MESSAGE = 2;
 
-export function useOwnTalk() {
+export function useOwnTalk(source: BookSource) {
   const [lines, setLines] = useState<ChatLine[]>([{ role: "assistant", text: GREETING }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function useOwnTalk() {
       .filter((line) => line.text !== GREETING && line.text.trim())
       .map((line) => ({ role: line.role, content: line.text.trim() }));
     try {
-      const reply = await replyTheme(initData, payload);
+      const reply = await replyTheme(initData, payload, source);
       setLines([...next, { role: "assistant", text: reply || "Можно переходить к иллюстрациям." }]);
     } catch (reason) {
       setLines(lines);

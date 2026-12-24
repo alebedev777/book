@@ -244,6 +244,8 @@ class FamilyJourney(unittest.TestCase):
                 theme_id="pretend-play",
                 door_id="peers",
                 style_id="anime",
+                story_problem="Мира строит город из коробок.",
+                story_register="wonder",
             )
             result = self.post("orders", **data)
             self.assertEqual(result, self.post("orders", **data))
@@ -251,7 +253,11 @@ class FamilyJourney(unittest.TestCase):
             with SyncSession() as db:
                 order = db.get(Order, uuid.UUID(result["id"]))
                 self.assertEqual(order.is_gift, source == "free")
-                self.assertEqual(order.style_id, "watercolor" if order.is_gift else "anime")
+                self.assertEqual(order.style_id, "anime")
+                self.assertEqual((order.door_id, order.theme_id), ("peers", "pretend-play"))
+                self.assertEqual(order.story_problem, data["story_problem"])
+                self.assertEqual(order.story_register, "wonder")
+                self.assertEqual(order.model_profile, models_for(order.is_gift))
                 run_book_pipeline(order, db)
                 self.assertEqual(order.page_count, 4 if order.is_gift else 14)
                 self.assertIn(order.print_key, self.assets)
@@ -331,7 +337,7 @@ class FamilyJourney(unittest.TestCase):
                         request_id=str(uuid.uuid4()),
                         style_id="anime",
                         door_id="own",
-                        custom_theme="Пользователь не выбирает тему в мини",
+                        custom_theme="Построим маяк для маленьких корабликов",
                     ),
                 ).status_code
 
@@ -339,9 +345,65 @@ class FamilyJourney(unittest.TestCase):
         self.assertEqual(sorted(results), [200, 409])
         with SyncSession() as db:
             order = db.scalars(select(Order).where(Order.telegram_user_id == self.uid)).one()
-            self.assertIsNone(order.custom_theme)
+            self.assertEqual(order.custom_theme, "Построим маяк для маленьких корабликов")
+            self.assertEqual(order.story_problem, order.custom_theme)
+            self.assertEqual(order.style_id, "anime")
             self.assertEqual(order.model_profile["text"], get_settings().mini_text_model)
             self.assertFalse(order.child_context["people"])
+
+    def test_free_hero_identity_locked_but_context_and_family_available(self):
+        url = f"/api/characters/{self.a}"
+        changes = dict(init_data=self.auth, child_name="Лена", child_age=7, consent=True)
+        self.buy("subscription", [self.b])
+        self.buy("video_1")
+        for files in (None, {"photo": ("new.jpg", demo_image(2), "image/jpeg")}):
+            self.assertEqual(self.client.patch(url, data=changes, files=files).status_code, 403)
+        self.post(f"characters/{self.a}/portraits", 403, action="generate", style="anime")
+        result = self.client.patch(url + "/context", data={
+            "init_data": self.auth, "payload": '{"profile":{"interests":["Маяки"]}}',
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual((result.json()["name"], result.json()["age"]), ("Мира", 5))
+        person = str(uuid.uuid4())
+        result = self.client.put(url + "/people/" + person, data={
+            "init_data": self.auth, "payload": '{"name":"Лиза","role":"Мама","in_stories":true}',
+        })
+        self.assertEqual(result.status_code, 200)
+        self.post("orders", 400, source="free", request_id=uuid.uuid4(), character_id=self.a,
+                  door_id="peers", theme_id="pretend-play", style_id="invalid")
+        result = self.post("orders", source="free", request_id=uuid.uuid4(), character_id=self.a,
+                           door_id="peers", theme_id="pretend-play", style_id="anime")
+        with SyncSession() as db:
+            order = db.get(Order, uuid.UUID(result["id"]))
+            self.assertEqual(order.child_context["profile"]["interests"], ["Маяки"])
+            self.assertEqual([p["name"] for p in order.child_context["people"]], ["Лиза"])
+        self.buy("single", [self.a])
+        for child in (self.a, self.b):
+            result = self.client.patch(f"/api/characters/{child}", data=changes)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["name"], "Лена")
+
+    def test_free_uses_original_photos_even_for_subscriber(self):
+        with SyncSession() as db:
+            child = db.get(Character, uuid.UUID(self.a))
+            child.context = {"people": [
+                {"id": "mum", "name": "Анна", "role": "Мама", "in_stories": True, "photo_key": "raw"},
+                {"id": "other", "in_stories": False, "photo_key": "hidden"},
+            ]}
+            child.portraits = {f"{target}:anime": {"selected": "paid"} for target in ("hero", "mum")}
+            original = self.assets[child.photo_key]
+            db.commit()
+        self.assets["raw"] = b"family photo"
+        self.buy("subscription", [self.a])
+        result = self.post("orders", source="free", request_id=uuid.uuid4(), character_id=self.a,
+                           door_id="own", custom_theme="Про маму и кораблик", style_id="anime")
+        with SyncSession() as db:
+            order = db.get(Order, uuid.UUID(result["id"]))
+            self.assertEqual(self.assets[order.photo_key], original)
+            self.assertFalse(order.child_context["approved"])
+            (mum,) = order.child_context["people"]
+            self.assertFalse(mum["approved"])
+            self.assertEqual(self.assets[mum["photo_key"]], b"family photo")
 
     def test_family_permissions_and_frozen_portrait(self):
         from app.orders_service import ensure_consent

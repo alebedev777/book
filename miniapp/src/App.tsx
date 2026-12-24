@@ -53,6 +53,7 @@ export function App() {
           canSave={wizard.canSave}
           canAdvance={wizard.canAdvance}
           creditsLeft={wizard.creditsLeft}
+          freeBook={wizard.source === "free"}
           onCancel={wizard.closeEditor}
           onSave={() => void wizard.saveEdit()}
           onBack={wizard.goBack}

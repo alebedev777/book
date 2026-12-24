@@ -10,7 +10,7 @@ import {
   type Order,
 } from "./api";
 import { contextOf } from "./childContext";
-import { orderForm } from "./orderForm";
+import { orderForm, type BookSource } from "./orderForm";
 import type { useOwnTalk } from "./ownTalk";
 import { useHeroDraft } from "./useHeroDraft";
 import { useStoryDraft } from "./useStoryDraft";
@@ -23,7 +23,8 @@ type Story = ReturnType<typeof useStoryDraft>;
 type Talk = ReturnType<typeof useOwnTalk>;
 
 export function wizardActions(input: {
-  source: "single" | "balance";
+  source: BookSource;
+  onFirstMini: () => void;
   requestId: string;
   hero: Hero;
   story: Story;
@@ -179,8 +180,8 @@ export function wizardActions(input: {
     setError(null);
   }
 
-  async function submitOrder(source: "single" | "balance" | "free" = input.source) {
-    if ((!story.styleId && source !== "free") || !hero.characterId) return;
+  async function submitOrder() {
+    if (!story.styleId || !hero.characterId) return;
     if (!initData) {
       setError(TELEGRAM_HINT);
       return;
@@ -192,7 +193,7 @@ export function wizardActions(input: {
         orderForm({
           initData,
           characterId: hero.characterId,
-          styleId: story.styleId ?? "watercolor", source, requestId: input.requestId,
+          styleId: story.styleId, source: input.source, requestId: input.requestId,
           own,
           ownTheme: input.ownTheme,
           doorId: story.doorId,
@@ -240,7 +241,8 @@ export function wizardActions(input: {
       setMe((current) => withCharacter(current ?? profile, created));
       chooseDraft(created);
       hero.setConsent(true);
-      setStep(next);
+      if (!hasSaved && profile.store && profile.gift_available) input.onFirstMini();
+      else setStep(next);
     } catch (reason) {
       setError(explain(reason));
     } finally {
@@ -311,7 +313,7 @@ export function wizardActions(input: {
 
   return {
     chooseLook, chooseDraft, startCreate, beginEdit, closeEditor, saveEdit, removeHero,
-    goBack, submitOrder, saveHero, goNext, startAnother, openPanel,
+    goBack, saveHero, goNext, startAnother, openPanel,
   };
 }
 

@@ -80,7 +80,7 @@ cloudflared tunnel --url http://127.0.0.1:8000
 
 - `GET /health`
 - `GET /api/doors`, `GET /api/styles`
-- `POST /api/orders` принимает `init_data`, `character_id`, `request_id` (UUID) и `source` (`free`, `single` или `balance`). Для большой книги добавьте тему и стиль.
+- `POST /api/orders` принимает `init_data`, `character_id`, `request_id` (UUID) и `source` (`free`, `single` или `balance`). Для обоих форматов передайте `style_id`, `door_id` и `theme_id` или свою историю через `door_id=own` и `custom_theme`.
 - `GET /api/orders/{id}?init_data=...`
 
 Без `OPENAI_API_KEY` worker генерирует демо-книгу (заглушки текста и картинок) для проверки пайплайна.

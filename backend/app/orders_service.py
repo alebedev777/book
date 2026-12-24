@@ -276,8 +276,6 @@ def freeze_context(order, character, copied):
     selected = get_class(order.theme_id) if order.theme_id else None
     if selected and set(selected[1].conflicts).intersection(avoid):
         raise ValueError("excluded_theme")
-    if order.is_gift:
-        snapshot = {"profile": {"avoid": avoid}}
     snapshot["people"] = allowed_people(snapshot)
 
     def copy_ref(target, raw, key):

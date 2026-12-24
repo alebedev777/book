@@ -4,7 +4,7 @@ import { Library } from "./Library";
 import { rub } from "./shop";
 import type { BookWizard } from "./useBookWizard";
 import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
-import { OWN_DOOR } from "./wizard";
+import { canEditHero, OWN_DOOR } from "./wizard";
 import { WideComposeField } from "./WideComposeField";
 import { stylePreview } from "./previews";
 import { ChildProfileStep } from "./steps/ChildProfileStep";
@@ -53,7 +53,14 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onDelete={props.childContext.removePerson} loading={props.loading} />
       )}
       {props.panel === null && props.step === "door" && (
-        <DoorStep doors={props.doors} doorId={props.doorId} onChoose={props.onChooseDoor} />
+        <>
+          {props.me?.store && <div className="story-family">
+            <small>{props.source === "free" ? "Мини-книга" : "Большая книга"}</small>
+            <button type="button" className="text-link" onClick={() => props.onEditContext(props.selectedCharacter, "child_profile")}>О ребёнке</button>
+            <button type="button" className="text-link" onClick={() => props.onEditContext(props.selectedCharacter, "near_people")}>Близкие</button>
+          </div>}
+          <DoorStep doors={props.doors} doorId={props.doorId} onChoose={props.onChooseDoor} />
+        </>
       )}
       {props.panel === null && props.step === "class" && props.door && (
         <ClassStep
@@ -111,6 +118,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onEditPhoto={props.onEditPhoto}
           onChooseLook={props.onChooseLook}
           onChooseDraft={props.onChooseDraft}
+          canEdit={id => canEditHero(props.me, id)}
           onBeginEdit={props.onBeginEdit}
           onAskDelete={props.onAskDelete}
           onStartCreate={props.onStartCreate}
@@ -127,12 +135,13 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
         type="checkbox" checked={props.editConsent} onChange={event => props.setEditConsent(event.target.checked)} />
         Разрешаю использовать новое фото. Прежние образы ребёнка будут удалены.</label>}
       {props.panel === null && props.step === "photo" && (
-        <PhotoStep photoUrl={props.photoUrl} consent={props.consent} onPhoto={props.onPhoto} onConsent={props.onConsent} />
+        <PhotoStep photoUrl={props.photoUrl} consent={props.consent} onPhoto={props.onPhoto} onConsent={props.onConsent}
+          hero={props.me?.store ? `${props.childName.trim()} · возраст ${props.childAge}` : undefined} />
       )}
       {props.panel === null && props.step === "style" && (
         <StyleGallery styles={props.styles} styleId={props.styleId} onSelect={props.onStyle} />
       )}
-      {!props.panel && props.step === "style" && props.styleId && props.me?.store?.subscriptions.some(p => p.hero === props.characterId) && props.selectedCharacter &&
+      {!props.panel && props.source !== "free" && props.step === "style" && props.styleId && props.me?.store?.subscriptions.some(p => p.hero === props.characterId) && props.selectedCharacter &&
         <PortraitEditor child={props.selectedCharacter} style={props.styleId} initData={props.initData} saved={props.refreshMe} />}
       {props.panel === null && props.step === "confirm" && (
         <ConfirmStep

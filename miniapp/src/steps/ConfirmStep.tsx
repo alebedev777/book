@@ -1,4 +1,5 @@
 import { BookCover } from "../BookCover";
+import type { BookSource } from "../orderForm";
 
 export function ConfirmStep({
   preview,
@@ -27,7 +28,7 @@ export function ConfirmStep({
   sceneTitle?: string;
   styleTitle?: string;
   registerLabel: string;
-  source: "single" | "balance";
+  source: BookSource;
   premise?: string;
   problem: string;
   ownTheme?: boolean;
@@ -44,6 +45,9 @@ export function ConfirmStep({
           <span>Герой</span>
           <strong>{childName.trim()}{childAge ? `, ${age} ${years}` : ""}</strong>
         </li>
+        {source === "free"
+          ? <li><span>Мини-книга</span><strong>4 страницы · бесплатно</strong></li>
+          : <li><span>Большая книга</span><strong>10 страниц и 2 панорамы</strong></li>}
         {!ownTheme && <li><span>Тема</span><strong>{classTitle}</strong></li>}
         {premise && <li className="story"><span>Завязка</span><strong>{premise}</strong></li>}
         {problem.trim() && <li className="story">
@@ -54,12 +58,11 @@ export function ConfirmStep({
         {sceneTitle && <li><span>Как покажем</span><strong>{sceneTitle}</strong></li>}
         {!ownTheme && <li><span>История</span><strong>{registerLabel}</strong></li>}
         <li><span>Иллюстрации</span><strong>{styleTitle}</strong></li>
-        <li><span>Большая книга</span><strong>10 страниц и 2 панорамы</strong></li>
       </ul>
       {offlineCatalog && (
         <p className="note">Нет связи. Проверьте интернет и откройте приложение снова.</p>
       )}
-      {paymentsEnabled && (
+      {paymentsEnabled && source !== "free" && (
         <p className="note">
           {creditsLeft ? (source === "single" ? "Разовая книга уже оплачена." : "Спишем одну книгу с баланса.") : "Проверьте доступные покупки."}
         </p>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchBooks, fetchMe, type Order } from "./api";
 import { useOwnTalk } from "./ownTalk";
+import type { BookSource } from "./orderForm";
 import { screenCopy } from "./screenCopy";
 import { useBookSession } from "./useBookSession";
 import { useEnterAdvance } from "./useEnterAdvance";
@@ -18,11 +19,11 @@ import type { Panel } from "./WizardChrome";
 export function useBookWizard() {
   const hero = useHeroDraft();
   const session = useBookSession(hero.askCreate);
-  const ownTalk = useOwnTalk();
+  const [source, setSource] = useState<BookSource>("single");
+  const ownTalk = useOwnTalk(source);
   const story = useStoryDraft(session.styles[0]?.id ?? null, ownTalk.reset);
   const { initData, telegramUser, me, setMe } = session;
 
-  const [source, setSource] = useState<"single" | "balance">("single");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [editConsent, setEditConsent] = useState(false);
   const [step, setStep] = useState<Step>("hero");
@@ -114,10 +115,11 @@ export function useBookWizard() {
   const flow = step === "hero" || !journey ? plannedFlow : bookFlow(
     journey.includes("photo"), directOwn, journey.includes("child_profile"), journey.includes("near_people"), inlineDetail);
   const childContext = useChildContext({ character: selectedCharacter, initData, loading, setLoading, setError, setMe, setStep, flow });
-  const portraitUrl = selectedCharacter?.looks.find(l => l.style_id === story.styleId)?.image_url
+  const portraitUrl = source === "free" ? selectedCharacter?.photo_url ?? null
+    : selectedCharacter?.looks.find(l => l.style_id === story.styleId)?.image_url
     ?? coverPortraitUrl(selectedCharacter, hero.photoUrl, hero.creating);
   const paymentsOn = me?.payments_enabled ?? false;
-  const creditsLeft = !me?.store || (source === "balance"
+  const creditsLeft = !me?.store || (source === "free" ? Boolean(me.gift_available) : source === "balance"
     ? me.books_balance > 0 : me.store.singles.includes(characterId ?? ""));
   const storefront = Boolean(me?.store && step === "hero" && !hero.editor && !showCreateForm);
   const updateStore = (store: NonNullable<NonNullable<typeof me>["store"]>) =>
@@ -134,7 +136,14 @@ export function useBookWizard() {
     creditsLeft,
   });
 
+  function startBook(choice: BookSource, fromPhoto = false) {
+    setSource(choice);
+    setJourney(bookFlow(fromPhoto, directOwn, false, false, inlineDetail));
+    setStep("door");
+  }
+
   const actions = wizardActions({
+    onFirstMini: () => startBook("free", true),
     source, requestId,
     hero,
     story,
@@ -169,7 +178,8 @@ export function useBookWizard() {
   }
   function goBack() {
     if (loading) return;
-    if (step === "child_profile" || step === "near_people") childContext.back(step);
+    if (step === "door" && me?.store) setStep("hero");
+    else if (step === "child_profile" || step === "near_people") childContext.back(step);
     else actions.goBack();
   }
   useEnterAdvance(goNext, hero.editor !== null);
@@ -191,19 +201,21 @@ export function useBookWizard() {
     factStands: Boolean(facts.storyClass?.fact_stands),
     referralBonus: session.referrals?.bonus_books,
   });
-  const progressStep = childContext.editing ? "hero" : step;
-  const stepIndex = flow.indexOf(progressStep);
+  // The topic, situation and parent's details are one stage, regardless of the path chosen.
+  const steps: Step[] = [];
+  if (!me?.store) steps.push(...flow);
+  else {
+    if (flow.includes("photo")) steps.push("hero", "photo");
+    if (!showCreateForm || (!hasSaved && me.gift_available)) steps.push("door", "style", "confirm");
+  }
+  const inTopic = step === "class" || step === "own" || step === "detail";
+  const stepIndex = steps.indexOf(me?.store && inTopic ? "door" : step);
   const stepNumber = !panel && stepIndex >= 0 ? stepIndex + 1 : null;
 
   return {
     refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
     storefront, updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks,
-    startFull: (choice: "balance" | "single") => {
-      setSource(choice);
-      setJourney(flow);
-      actions.goNext();
-    },
-    startMini: () => { story.setStyleId("watercolor"); void actions.submitOrder("free"); },
+    startBook,
     childContext,
     nearPeople: context.people,
     onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
@@ -213,7 +225,7 @@ export function useBookWizard() {
         if (look) actions.chooseLook(character, look.style_id);
         else actions.chooseDraft(character);
       }
-      childContext.open(next);
+      childContext.open(next, step === "door" ? "door" : "hero");
     },
     profileReady: session.profileReady,
     profileLoaded: session.profileLoaded,
@@ -223,8 +235,8 @@ export function useBookWizard() {
     stageRef: suggestionThanks.stageRef,
     step,
     flow,
-    stepNumber: storefront || hero.editor ? null : stepNumber,
-    stepCount: flow.length,
+    stepNumber: storefront || hero.editor || childContext.editing ? null : stepNumber,
+    stepCount: steps.length,
     copy: !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,

@@ -30,13 +30,13 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
     {period && <Schedule wizard={w} period={period} />}
     {store.failed?.map(issue => <Retry key={issue.id} issue={issue} wizard={w} />)}
     {w.me?.gift_available ?
-      <button className="product" disabled={w.loading} onClick={w.startMini}>
-        <strong>{w.loading ? "Отправляем…" : "Создать мини-книгу"}</strong><b>Бесплатно</b>
-        <small>Герой — {child.name}. 4 страницы, тему и стиль подберём сами.</small>
+      <button className="product" disabled={w.loading} onClick={() => w.startBook("free")}>
+        <strong>Создать мини-книгу</strong><b>Бесплатно</b>
+        <small>Герой — {child.name}. 4 страницы. Выберите тему и стиль иллюстраций.</small>
       </button> :
       <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
-    {owned && <button className="primary" onClick={() => w.startFull("single")}>Настроить купленную книгу</button>}
-    {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startFull("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
+    {owned && <button className="primary" onClick={() => w.startBook("single")}>Настроить купленную книгу</button>}
+    {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
     {single && !owned && <button className="product" aria-expanded={mode === "single"} onClick={() => setMode(mode === "single" ? "" : "single")}>
       <strong>Большая книга</strong><b>{rub(single)}</b><small>10 страниц истории, 2 панорамы без текста. Выберите тему, близких и стиль. Образ подберём по фото.</small>
     </button>}

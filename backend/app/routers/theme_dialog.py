@@ -4,6 +4,7 @@ from fastapi import APIRouter, Form, HTTPException, status
 from pydantic import BaseModel
 
 from app.config import get_settings
+from app.model_profile import models_for, use_models
 from app.telegram_auth import validate_init_data
 from app.theme_dialog import clip_history, reply_theme
 
@@ -36,12 +37,14 @@ def _history(raw: str) -> list[tuple[str, str]]:
 async def post_theme_dialog(
     init_data: str = Form(...),
     messages: str = Form("[]"),
+    source: str = Form(""),
 ) -> ThemeDialogOut:
     settings = get_settings()
     validate_init_data(init_data, settings.bot_token)
     history = _history(messages)
     try:
-        return ThemeDialogOut(reply=reply_theme(history))
+        with use_models(models_for(True) if source == "free" else None):
+            return ThemeDialogOut(reply=reply_theme(history))
     except ValueError as exc:
         code = str(exc)
         detail = "Напишите, о чём история." if code == "short_draft" else "Текст не прошёл проверку."

@@ -2,11 +2,13 @@ import { PhotoPicker } from "../PhotoPicker";
 import { ConsentCheckbox } from "../legal/consent";
 
 export function PhotoStep({
+  hero,
   photoUrl,
   consent,
   onPhoto,
   onConsent,
 }: {
+  hero?: string;
   photoUrl: string | null;
   consent: boolean;
   onPhoto: (file: File | null) => void;
@@ -20,10 +22,11 @@ export function PhotoStep({
           onConsent(false);
         }} />
         <div className="person-photo-note">
-          <strong>Главный герой — ваш ребёнок</strong>
-          <p>Выберите фото, где хорошо видно лицо. По нему мы создадим образ для сказки.</p>
+          <strong>{hero || "Главный герой — ваш ребёнок"}</strong>
+          <p>Выберите фото, где хорошо видно лицо.</p>
         </div>
       </div>
+      {hero && <p className="quiet">Проверьте имя, возраст и фото. В бесплатном режиме после сохранения их нельзя изменить.</p>}
       <ConsentCheckbox checked={consent} onChange={onConsent} />
     </div>
   );

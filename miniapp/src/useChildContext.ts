@@ -19,7 +19,7 @@ export function useChildContext(input: {
   function setProfile(value: ChildProfile) {
     if (character) setDraft({ id: character.id, profile: value });
   }
-  const [editing, setEditing] = useState(false);
+  const [returnTo, setReturnTo] = useState<"hero" | "door" | null>(null);
   const [personEditor, setPersonEditor] = useState<NearPerson | "new" | null>(null);
 
   async function mutate(task: () => Promise<Character>, done?: (next: Character) => void) {
@@ -33,8 +33,8 @@ export function useChildContext(input: {
     } catch (reason) { setError(explain(reason)); }
     finally { setLoading(false); }
   }
-  function open(step: "child_profile" | "near_people") {
-    setEditing(true);
+  function open(step: "child_profile" | "near_people", from: "hero" | "door" = "hero") {
+    setReturnTo(from);
     setPersonEditor(null);
     setDraft(null);
     setStep(step);
@@ -46,27 +46,27 @@ export function useChildContext(input: {
       ? { profile_status: "skipped" }
       : { profile, profile_status: "completed" }), () => {
       setDraft(null);
-      setStep(editing ? "hero" : flow[flow.indexOf("child_profile") + 1] ?? "door");
-      setEditing(false);
+      setStep(returnTo ?? flow[flow.indexOf("child_profile") + 1] ?? "door");
+      setReturnTo(null);
     });
   }
   function finishPeople(skip = false) {
     if (!character || personEditor) return;
     void mutate(() => saveContext(character.id, initData, { people_status: skip ? "skipped" : "completed" }), () => {
-      setStep(editing ? "hero" : "door");
-      setEditing(false);
+      setStep(returnTo ?? "door");
+      setReturnTo(null);
     });
   }
   function back(step: "child_profile" | "near_people") {
     if (loading) return;
     if (personEditor) { setPersonEditor(null); setError(null); return; }
     setDraft(null);
-    setStep(editing ? "hero" : flow[flow.indexOf(step) - 1] ?? "hero");
-    setEditing(false);
+    setStep(returnTo ?? flow[flow.indexOf(step) - 1] ?? "hero");
+    setReturnTo(null);
     setError(null);
   }
   return {
-    profile, setProfile, editing, open, back, finishProfile, finishPeople, personEditor, setPersonEditor,
+    profile, setProfile, editing: returnTo !== null, open, back, finishProfile, finishPeople, personEditor, setPersonEditor,
     savePerson: (personId: string, values: PersonInput, photo: File | null) => {
       if (!character) return;
       return mutate(() => savePerson(character.id, personId, initData, values, photo), () => setPersonEditor(null));

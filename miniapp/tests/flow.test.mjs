@@ -10,7 +10,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
-const { withCharacter, explain } = await vite.ssrLoadModule("/src/wizard.ts");
+const { withCharacter, explain, canEditHero } = await vite.ssrLoadModule("/src/wizard.ts");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
 const { DetailStep } = await vite.ssrLoadModule("/src/steps/DetailStep.tsx");
@@ -44,14 +44,35 @@ test("Добавление ребёнка сохраняет подарок пр
   const html = confirm({ me, source: "single" });
   assert.match(html, /10 страниц и 2 панорамы/);
   assert.doesNotMatch(html, /Мини-книга/);
-  const form = orderForm({ source: "free", requestId: "attempt", characterId: "hero", problem: "ignored" });
-  assert.equal(form.get("source"), "free");
-  assert.equal(form.get("request_id"), "attempt");
-  assert.equal(form.has("story_problem"), false);
-  assert.equal(form.has("style_id"), false);
   assert.doesNotMatch(html, /Спишем|Баланс|Дверь/);
   assert.match(html, /Лена, 4 года/);
   assert.ok(html.includes(props.problem) && html.indexOf(props.problem) < html.indexOf("cover-art"));
+});
+
+test("Бесплатный заказ сохраняет те же поля истории и стиль, включая свою тему", () => {
+  const story = { requestId: "attempt", characterId: "hero", styleId: "anime", register: "wonder",
+    doorId: "peers", classId: "pretend-play", problem: "Строим маяк", who: "Мама", scene: "literal" };
+  for (const input of [story, { ...story, own: true, ownTheme: "Домик на луне" }]) {
+    const mini = Object.fromEntries(orderForm({ ...input, source: "free" }));
+    const full = Object.fromEntries(orderForm({ ...input, source: "single" }));
+    assert.deepEqual(mini, { ...full, source: "free" });
+    assert.equal(mini.style_id, "anime");
+    assert.equal(mini.story_problem, input.ownTheme ?? story.problem);
+    assert.equal(mini.story_register, "wonder");
+  }
+  const html = confirm({ source: "free" });
+  assert.match(html, /Мини-книга.*4 страницы · бесплатно/);
+  assert.match(html, /Аниме/);
+  assert.doesNotMatch(html, /Спишем|оплачена|панорамы|Большая книга/);
+});
+
+test("Редактирование имени и фото открыто только для оплаченного героя", () => {
+  const me = { characters: [{ id: "a" }, { id: "b" }], gift_available: true,
+    store: { subscriptions: [{ hero: "b" }], singles: ["c"], video_balance: 5 } };
+  assert.equal(canEditHero(me, "a"), false);
+  assert.equal(canEditHero(me, "b"), true);
+  assert.equal(canEditHero(me, "c"), true);
+  assert.deepEqual(withCharacter(me, { id: "a", context: {} }).characters.map(c => c.id), ["a", "b"]);
 });
 
 test("Своя тема показывает слова родителя без полей готовой темы", () => {

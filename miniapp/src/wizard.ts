@@ -1,8 +1,16 @@
 import type { Character, Me } from "./api";
 
 export function withCharacter(profile: Me, created: Character): Me {
-  const others = profile.characters.filter((item) => item.id !== created.id);
-  return { ...profile, characters: [...others, created] };
+  const characters = profile.characters.slice();
+  const index = characters.findIndex(item => item.id === created.id);
+  if (index < 0) characters.push(created);
+  else characters[index] = created;
+  return { ...profile, characters };
+}
+
+export function canEditHero(me: Me | null, id: string): boolean {
+  const store = me?.store;
+  return !store || store.singles.includes(id) || store.subscriptions.some(s => s.hero === id);
 }
 
 export type Step = "hero" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
@@ -31,7 +39,7 @@ export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: str
   child_profile: { title: "Расскажите о ребёнке", lede: "Можно ответить выборочно и дополнить анкету позже." },
   near_people: { title: "Кто рядом?", lede: "Близкие и питомцы могут появляться в сказках. Добавьте сейчас или позже." },
   photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },
-  door: { title: "Какую сказку прочитаем вместе?", lede: "Выберите тему или предложите свою." },
+  door: { title: "О чём сказка?", lede: "Выберите тему или предложите свою." },
   class: { title: "Выберите историю", lede: "Выберите историю или предложите свою." },
   detail: { title: "Что произошло?", lede: "Расскажите о случае из жизни ребёнка." },
   own: { title: "Своя история", lede: "" },

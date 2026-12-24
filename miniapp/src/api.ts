@@ -1,4 +1,5 @@
 import { DEMO_BOOKS, DEMO_REFERRALS, isDemo, demoProfile, saveDemoCharacter, deleteDemoCharacter, demoPhoto } from "./demo";
+import type { BookSource } from "./orderForm";
 import type {
   BookCard,
   Character,
@@ -151,12 +152,13 @@ const THEME_FALLBACKS = [
   "Какой момент вам хочется прочитать вместе в конце?",
 ];
 
-export async function replyTheme(initData: string, messages: ThemeChatMessage[]): Promise<string> {
+export async function replyTheme(initData: string, messages: ThemeChatMessage[], source: BookSource): Promise<string> {
   const said = messages.filter((item) => item.role === "user").length;
   if (isDemo()) return THEME_FALLBACKS[Math.min(said - 1, THEME_FALLBACKS.length - 1)] ?? THEME_FALLBACKS[0];
   const form = new FormData();
   form.append("init_data", initData);
   form.append("messages", JSON.stringify(messages));
+  form.append("source", source);
   const r = await fetch(`${API}/api/theme-dialog`, { method: "POST", body: form });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));

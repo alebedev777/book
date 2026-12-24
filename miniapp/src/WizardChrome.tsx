@@ -42,6 +42,7 @@ export function WizardDock({
   canSave,
   canAdvance,
   creditsLeft,
+  freeBook,
   onCancel,
   onSave,
   onBack,
@@ -61,6 +62,7 @@ export function WizardDock({
   canSave: boolean;
   canAdvance: boolean;
   creditsLeft: boolean;
+  freeBook: boolean;
   onCancel: () => void;
   onSave: () => void;
   onBack: () => void;
@@ -73,6 +75,9 @@ export function WizardDock({
   onOpenFlow: () => void;
   showMenu: boolean;
 }) {
+  const confirmLabel = freeBook
+    ? (creditsLeft ? "Создать бесплатно" : "Пока недоступно")
+    : (creditsLeft ? "Создать книгу" : "Нужна оплата");
   const label = editing
     ? loading
       ? "Сохраняем…"
@@ -80,9 +85,7 @@ export function WizardDock({
     : step === "confirm"
       ? loading
         ? "Отправляем…"
-        : creditsLeft
-          ? "Создать книгу"
-          : "Нужна оплата"
+        : confirmLabel
       : loading
         ? "Сохраняем…"
         : "Дальше";

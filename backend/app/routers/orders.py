@@ -56,9 +56,6 @@ async def post_order(
         await db.run_sync(refresh_free, user)
         if not user.gift_available:
             raise HTTPException(409, "Бесплатная мини-книга пока недоступна.")
-        style_id, door_id, theme_id = "watercolor", "adventure", "treasure-hunt"
-        story_problem = custom_theme = story_who = story_scene = voices = None
-        story_register = "wonder"
     elif source == "single":
         if not any(p.details["heroes"] == [str(character_id)] for p in await db.run_sync(singles, telegram_user_id)):
             raise HTTPException(409, "Купите большую книгу для этого героя.")
