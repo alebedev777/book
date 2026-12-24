@@ -8,7 +8,9 @@ import { WizardDock, WizardHeader } from "./WizardChrome";
 
 export function App() {
   const wizard = useBookWizard();
-  const screenKey = wizard.panel ?? (wizard.step === "near_people"
+  const screenKey = wizard.panel === "subscription"
+    ? `subscription:${wizard.addingHero ? wizard.step : wizard.plan ?? "plans"}`
+    : wizard.panel ?? (wizard.step === "near_people"
     ? `near_people:${wizard.childContext.personEditor === "new" ? "new" : wizard.childContext.personEditor?.id ?? "list"}`
     : wizard.step === "hero" ? `hero:${wizard.editor?.id ?? (wizard.creating ? "new" : "list")}` : wizard.step);
 
@@ -40,12 +42,13 @@ export function App() {
           />
         )}
         <main ref={wizard.stageRef} className={stageClass(wizard)}>
-          <div className="step-pane" key={screenKey}>
+          <div className="step-pane" key={wizard.panel ?? screenKey}>
             <WizardStage wizard={wizard} />
           </div>
         </main>
         {wizard.error && <p className="error banner">{wizard.error}</p>}
         <WizardDock
+          addingHero={wizard.addingHero}
           editing={wizard.editor !== null}
           loading={wizard.loading}
           step={wizard.step}

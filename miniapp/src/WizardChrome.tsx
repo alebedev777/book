@@ -35,6 +35,7 @@ export function WizardHeader({
 }
 
 export function WizardDock({
+  addingHero,
   editing: editingHero,
   loading,
   step,
@@ -55,6 +56,7 @@ export function WizardDock({
   onOpenFlow,
   showMenu,
 }: {
+  addingHero: boolean;
   editing: boolean;
   loading: boolean;
   step: Step;
@@ -91,7 +93,7 @@ export function WizardDock({
         ? "Сохраняем…"
         : "Дальше";
 
-  const showPrimary = !panel && step !== "shop" && step !== "wait" && !editingPerson;
+  const showPrimary = addingHero || (!panel && step !== "shop" && step !== "wait" && !editingPerson);
   const showBackButton = panel === "subscription" || (!panel && (editing || showBack));
   const wantDock = showBackButton || showPrimary;
   const face = useRef({ back: showBackButton, primary: showPrimary, editing, label });
@@ -112,6 +114,8 @@ export function WizardDock({
       <footer className={wantDock ? "dock" : "dock off"}>
         {dockHeld && (
           <div className="dock-actions">
+            {view.back && !view.primary && !view.editing ?
+              <button type="button" className="primary" disabled={loading} onClick={onBack}>Назад</button> :
             <div className={view.editing || view.back ? "back-slot on" : "back-slot"}>
               <button
                 type="button"
@@ -122,7 +126,7 @@ export function WizardDock({
               >
                 {view.editing ? "Отмена" : "Назад"}
               </button>
-            </div>
+            </div>}
             {view.primary && (
               <button
                 type="button"

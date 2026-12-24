@@ -34,7 +34,7 @@ export function Buy({ initData, product, heroes = [], clock = "19:00", title, do
   }
   return <div className="buy">
     <strong>{title}</strong>
-    {offer?.start && <small>По {offer.count} выпусков. После настройки первый возможен {new Date(offer.start).toLocaleString("ru-RU", {timeZone: offer.zone, dateStyle:"short", timeStyle:"short"})} ({offer.zone}).
+    {offer?.start && <small>Выпусков — {offer.count}. После настройки первая книга выйдет не раньше {new Date(offer.start).toLocaleString("ru-RU", {timeZone: offer.zone, dateStyle:"short", timeStyle:"short"})} ({offer.zone}).
       {!!offer.discount && ` Скидка на второго героя ${offer.discount}%.`} Без автопродления.</small>}
     <small>Тестовый режим. Деньги не спишутся.</small>
     {error && <p className="error">{error} <button className="text-link" onClick={() => setReload(n => n + 1)}>Обновить</button></p>}

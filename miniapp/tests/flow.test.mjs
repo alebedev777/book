@@ -345,9 +345,12 @@ test("Подписка остаётся в профиле с кнопкой На
     assert.match(dock, /class="on" aria-label="Профиль"/);
     assert.match(dock, />Назад<\/button>/);
     assert.doesNotMatch(dock, /Отмена|Дальше|Создать книгу|class="on" aria-label="К книге"/);
-    assert.equal(screenCopy(wizard).title, "Подписка");
+    assert.equal(screenCopy(wizard).title, "Книга или подписка");
     const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
-    assert.match(html, /Книга каждый день/);
+    assert.match(html, /Одна книга.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
+    const fresh = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, savedCharacters: [] } }));
+    assert.match(fresh, /Одна книга.*Подписка на месяц.*30 книг/);
+    assert.doesNotMatch(fresh, /карандашом|Купить ·/);
     assert.doesNotMatch(html, /Мини-книга|Большая книга|Использовать 1 книгу|библиотеку/);
   }
 });

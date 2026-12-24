@@ -35,10 +35,10 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           generated={props.books?.length}
           initData={props.initData}
           onSuggest={props.onSuggest}
-          onSubscription={() => props.openPanel("subscription")}
+          onSubscription={props.openPlans}
         />
       )}
-      {props.panel === "subscription" && <SubscriptionPanel wizard={props} />}
+      {props.panel === "subscription" && !props.addingHero && <SubscriptionPanel wizard={props} />}
       {props.panel === "suggest" && (
         <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
       )}
@@ -99,7 +99,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onSend={props.goNext}
         />
       )}
-      {props.panel === null && props.step === "hero" && (
+      {(props.panel === null || props.addingHero) && props.step === "hero" && (
         <HeroStep
           creating={props.creating}
           hasSaved={props.hasSaved}
@@ -130,7 +130,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       {!props.panel && props.editor && props.editPhotoUrl && <label className="check-line"><input
         type="checkbox" checked={props.editConsent} onChange={event => props.setEditConsent(event.target.checked)} />
         Разрешаю использовать новое фото. Прежние образы ребёнка будут удалены.</label>}
-      {props.panel === null && props.step === "photo" && (
+      {(props.panel === null || props.addingHero) && props.step === "photo" && (
         <PhotoStep photoUrl={props.photoUrl} consent={props.consent} onPhoto={props.onPhoto} onConsent={props.onConsent}
           hero={props.me?.store ? `${props.childName.trim()} · возраст ${props.childAge}` : undefined} />
       )}

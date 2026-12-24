@@ -34,6 +34,7 @@ export function useBookWizard() {
   const [order, setOrder] = useState<Order | null>(null);
   const [panel, setPanel] = useState<Panel | null>(() =>
     /[?&](print|video|books)=/.test(location.search) ? "books" : null);
+  const [plan, setPlan] = useState<"single" | "subscription" | null>(null);
   const [shopRequested, setShopRequested] = useState(() => new URLSearchParams(location.search).has("shop"));
   const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Pick<Period, "style" | "clock" | "theme" | "send"> | undefined>>({});
   const { setBooks } = session;
@@ -105,6 +106,7 @@ export function useBookWizard() {
   const savedCharacters = me?.characters ?? [];
   const deleting = savedCharacters.find((item) => item.id === hero.pendingDelete) ?? null;
   const hasSaved = savedCharacters.length > 0;
+  const addingHero = panel === "subscription" && !!plan && !hasSaved;
   const showCreateForm = hero.creating || !hasSaved;
   const selectedCharacter = savedCharacters.find((item) => item.id === hero.characterId) ?? null;
   const context = contextOf(selectedCharacter);
@@ -151,7 +153,7 @@ export function useBookWizard() {
   }
 
   const actions = wizardActions({
-    onFirstMini: () => shopRequested ? setStep("hero") : startBook("free", true),
+    onFirstMini: () => shopRequested || addingHero ? setStep("hero") : startBook("free", true),
     source, requestId,
     hero,
     story,
@@ -177,7 +179,7 @@ export function useBookWizard() {
     referralsReady: session.referrals !== null,
   });
   function goNext() {
-    if (panel || loading || !canAdvance) return;
+    if ((panel && !addingHero) || loading || !canAdvance) return;
     if (step === "hero" && me?.store && selectedCharacter && !showCreateForm) {
       const choices = bookChoices(me, selectedCharacter.id);
       if (choices.length === 1) startBook(choices[0]);
@@ -190,11 +192,14 @@ export function useBookWizard() {
     else actions.goNext();
   }
   function goBack() {
+    if (loading) return;
     if (panel === "subscription") {
-      setPanel("profile");
+      if (addingHero && step === "photo") setStep("hero");
+      else if (plan) setPlan(null);
+      else setPanel("profile");
+      setError(null);
       return;
     }
-    if (loading) return;
     if (step === "shop" || (step === "door" && me?.store)) setStep("hero");
     else if (step === "child_profile" || step === "near_people") childContext.back(step);
     else actions.goBack();
@@ -211,7 +216,7 @@ export function useBookWizard() {
 
   const picking = step === "hero" && !hero.creating && hasSaved;
   const copy = screenCopy({
-    panel,
+    panel: addingHero ? null : panel,
     step,
     picking,
     orderStatus: order?.status,
@@ -233,6 +238,15 @@ export function useBookWizard() {
     refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
     updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks, scheduleDrafts, setScheduleDrafts,
     startBook,
+    plan, setPlan, addingHero,
+    openPlans: () => { setPlan(null); actions.openPanel("subscription"); },
+    openPaidBook: (child: NonNullable<typeof selectedCharacter>) => {
+      actions.chooseDraft(child);
+      setPanel(null);
+      setShopRequested(false);
+      setRequestId(crypto.randomUUID());
+      startBook("single");
+    },
     childContext,
     nearPeople: context.people,
     onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
@@ -254,7 +268,9 @@ export function useBookWizard() {
     flow,
     stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
     stepCount: steps.length,
-    copy: !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
+    copy: panel === "subscription" && plan && !addingHero
+      ? { title: plan === "single" ? "Одна книга" : "Подписка на месяц", lede: "" }
+      : !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,
     order,

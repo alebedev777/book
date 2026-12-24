@@ -12,6 +12,7 @@
 .story-family small { margin-right: auto; color: var(--muted); }
 .photo-step .person-photo-note { overflow-wrap: anywhere; }
 @media (max-width: 360px) {
+  .app:has(.plans) h1 { font-size: 1.62rem; }
   .app:has(.confirm) .dock .primary { padding-inline: 8px; font-size: 1rem; }
   .photo-step .hero-photo-card { flex-direction: row; padding: 14px; gap: 12px; text-align: left; }
   .photo-step .photo-picker-tile { width: 96px; height: 112px; }
@@ -30,6 +31,11 @@
   gap: 6px;
   text-align: left;
 }
+.plans .product { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.plans .product strong { font-size: 1.08rem; }
+.plans .product b { white-space: nowrap; }
+.plans .product small { font-size: .96rem; }
+.plans .product em { grid-column: 1 / -1; color: #994726; font-style: normal; font-size: .87rem; font-weight: 650; }
 .product b, .text-link, .packs b { color: #994726; }
 .product small { grid-column: 1 / -1; }
 .family small, .studio small, .compare figcaption {
