@@ -10,7 +10,9 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
-const { withCharacter, explain, canEditHero } = await vite.ssrLoadModule("/src/wizard.ts");
+const { withCharacter, explain, canEditHero, bookChoices } = await vite.ssrLoadModule("/src/wizard.ts");
+const { WizardDock } = await vite.ssrLoadModule("/src/WizardChrome.tsx");
+const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
 const { DetailStep } = await vite.ssrLoadModule("/src/steps/DetailStep.tsx");
@@ -25,6 +27,33 @@ const props = {
   styleTitle: "Аниме", paymentsEnabled: true, creditsLeft: true,
 };
 const confirm = (extra) => renderToStaticMarkup(createElement(ConfirmStep, { ...props, ...extra }));
+
+test("У сохранённого героя есть Дальше, на экране выбора нет витрины и печати", () => {
+  const child = { id: "m", name: "Миша", photo_url: "test", looks: [
+    { status: "ready", style_id: "watercolor", image_url: "look", title_ru: "Акварель" },
+  ] };
+  for (const prices of [{}, { single: 29900, subscription: 299000 }]) {
+    const me = { books_balance: 0, gift_available: true, store: { prices, singles: [], subscriptions: [] } };
+    const wizard = { step: "hero", panel: null, hasSaved: true, selectedCharacter: child,
+      savedCharacters: [child], characterId: child.id, me, canAdvance: true };
+    const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+    assert.match(html, /Миша.*Акварель.*О ребёнке.*Близкие.*Добавить ребёнка/);
+    assert.doesNotMatch(html, /мини-книгу|печать|озвучк|Большая книга|Книга каждый день|class="family"/i);
+    const dock = renderToStaticMarkup(createElement(WizardDock, wizard));
+    assert.match(dock, /class="primary">Дальше<\/button>/);
+    assert.deepEqual(bookChoices(me, "m"), ["free"]);
+  }
+});
+
+test("Новая книга учитывает только покупки выбранного ребёнка и не списывает баланс вместо подарка", () => {
+  const me = { books_balance: 0, gift_available: false, store: { singles: ["a"] } };
+  assert.deepEqual(bookChoices(me, "b"), []);
+  assert.deepEqual(bookChoices(me, "a"), ["single"]);
+  me.books_balance = 1;
+  assert.deepEqual(bookChoices(me, "b"), ["balance"]);
+  me.gift_available = true;
+  assert.deepEqual(bookChoices(me, "a"), ["free", "single", "balance"]);
+});
 
 test("Режим совпадает в выборе и подтверждении, заказ сохраняет код", () => {
   for (const [register, label] of [["life", "Без волшебства"], ["wonder", "Волшебство"]]) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchBooks, fetchMe, type Order } from "./api";
+import type { Period } from "./apiTypes";
 import { useOwnTalk } from "./ownTalk";
 import type { BookSource } from "./orderForm";
 import { screenCopy } from "./screenCopy";
@@ -13,7 +14,7 @@ import { useOrderWatch } from "./useOrderWatch";
 import { useStoryDraft } from "./useStoryDraft";
 import { useSuggestionThanks } from "./useSuggestionThanks";
 import { canMove, storySelection } from "./wizardView";
-import { bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, type Scene, type Step } from "./wizard";
+import { bookChoices, bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, type Scene, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
 
 export function useBookWizard() {
@@ -32,7 +33,9 @@ export function useBookWizard() {
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [panel, setPanel] = useState<Panel | null>(() =>
-    /[?&](print|video)=/.test(location.search) ? "books" : null);
+    /[?&](print|video|books)=/.test(location.search) ? "books" : null);
+  const [shopRequested, setShopRequested] = useState(() => new URLSearchParams(location.search).has("shop"));
+  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Pick<Period, "style" | "clock" | "theme" | "send"> | undefined>>({});
   const { setBooks } = session;
   useEffect(() => {
     if (!initData || !panel) return;
@@ -64,7 +67,7 @@ export function useBookWizard() {
       setChildAge(character.age ? String(character.age) : "");
       return;
     }
-    const draft = me.characters.find((character) => character.looks.length === 0);
+    const draft = me.characters.find((character) => character.looks.length === 0) ?? me.characters[0];
     if (draft) {
       setCharacterId(draft.id);
       setChildName(draft.name);
@@ -121,7 +124,12 @@ export function useBookWizard() {
   const paymentsOn = me?.payments_enabled ?? false;
   const creditsLeft = !me?.store || (source === "free" ? Boolean(me.gift_available) : source === "balance"
     ? me.books_balance > 0 : me.store.singles.includes(characterId ?? ""));
-  const storefront = Boolean(me?.store && step === "hero" && !hero.editor && !showCreateForm);
+  useEffect(() => {
+    if (shopRequested && me?.store && selectedCharacter && !hero.editor && step === "hero") {
+      setShopRequested(false);
+      setStep("shop");
+    }
+  }, [shopRequested, me?.store, selectedCharacter, hero.editor, step]);
   const updateStore = (store: NonNullable<NonNullable<typeof me>["store"]>) =>
     setMe(current => current ? { ...current, store } : current);
   const canAdvance = step === "child_profile" || (step === "near_people" && !childContext.personEditor) || canMove({
@@ -143,7 +151,7 @@ export function useBookWizard() {
   }
 
   const actions = wizardActions({
-    onFirstMini: () => startBook("free", true),
+    onFirstMini: () => shopRequested ? setStep("hero") : startBook("free", true),
     source, requestId,
     hero,
     story,
@@ -169,8 +177,13 @@ export function useBookWizard() {
     referralsReady: session.referrals !== null,
   });
   function goNext() {
-    if (storefront) return;
-    if (loading || !canAdvance) return;
+    if (panel || loading || !canAdvance) return;
+    if (step === "hero" && me?.store && selectedCharacter && !showCreateForm) {
+      const choices = bookChoices(me, selectedCharacter.id);
+      if (choices.length === 1) startBook(choices[0]);
+      else setStep("shop");
+      return;
+    }
     if (step === "hero") setJourney(flow);
     if (step === "child_profile") childContext.finishProfile();
     else if (step === "near_people") childContext.finishPeople(context.people.length === 0);
@@ -178,7 +191,7 @@ export function useBookWizard() {
   }
   function goBack() {
     if (loading) return;
-    if (step === "door" && me?.store) setStep("hero");
+    if (step === "shop" || (step === "door" && me?.store)) setStep("hero");
     else if (step === "child_profile" || step === "near_people") childContext.back(step);
     else actions.goBack();
   }
@@ -214,7 +227,12 @@ export function useBookWizard() {
 
   return {
     refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
-    storefront, updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks,
+    updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks, scheduleDrafts, setScheduleDrafts,
+    openShop: () => {
+      setPanel(null);
+      if (selectedCharacter) setStep("shop");
+      else setShopRequested(true);
+    },
     startBook,
     childContext,
     nearPeople: context.people,
@@ -225,7 +243,7 @@ export function useBookWizard() {
         if (look) actions.chooseLook(character, look.style_id);
         else actions.chooseDraft(character);
       }
-      childContext.open(next, step === "door" ? "door" : "hero");
+      childContext.open(next, step === "door" || step === "shop" ? step : "hero");
     },
     profileReady: session.profileReady,
     profileLoaded: session.profileLoaded,
@@ -235,7 +253,7 @@ export function useBookWizard() {
     stageRef: suggestionThanks.stageRef,
     step,
     flow,
-    stepNumber: storefront || hero.editor || childContext.editing ? null : stepNumber,
+    stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
     stepCount: steps.length,
     copy: !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
@@ -317,7 +335,13 @@ export function useBookWizard() {
     onEditPhoto: (file: File | null) => { setEditConsent(false); hero.setEditPhoto(file); },
     onChooseLook: actions.chooseLook,
     onChooseDraft: actions.chooseDraft,
-    onBeginEdit: actions.beginEdit,
+    onBeginEdit: (character: NonNullable<typeof selectedCharacter>) => {
+      if (step === "shop") {
+        setShopRequested(true);
+        setStep("hero");
+      }
+      actions.beginEdit(character);
+    },
     onAskDelete: hero.setPendingDelete,
     removeHero: actions.removeHero,
     onStartCreate: actions.startCreate,
@@ -338,6 +362,7 @@ export function useBookWizard() {
     openPanel: actions.openPanel,
     showFlow: () => {
       setPanelWait(null);
+      if (step === "shop") setStep("hero");
       if (panel !== null) setPanel(null);
     },
   };

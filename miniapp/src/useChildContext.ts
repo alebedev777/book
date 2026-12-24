@@ -19,7 +19,7 @@ export function useChildContext(input: {
   function setProfile(value: ChildProfile) {
     if (character) setDraft({ id: character.id, profile: value });
   }
-  const [returnTo, setReturnTo] = useState<"hero" | "door" | null>(null);
+  const [returnTo, setReturnTo] = useState<"hero" | "door" | "shop" | null>(null);
   const [personEditor, setPersonEditor] = useState<NearPerson | "new" | null>(null);
 
   async function mutate(task: () => Promise<Character>, done?: (next: Character) => void) {
@@ -33,7 +33,7 @@ export function useChildContext(input: {
     } catch (reason) { setError(explain(reason)); }
     finally { setLoading(false); }
   }
-  function open(step: "child_profile" | "near_people", from: "hero" | "door" = "hero") {
+  function open(step: "child_profile" | "near_people", from: NonNullable<typeof returnTo> = "hero") {
     setReturnTo(from);
     setPersonEditor(null);
     setDraft(null);

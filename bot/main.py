@@ -4,11 +4,13 @@ import sys
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandStart
+from sqlalchemy import select
 from aiogram.types import (
     BotCommand,
     CallbackQuery,
@@ -25,13 +27,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.billing import format_rub, referral_link
-from app.store import prices
+from app.store import account
 from app.characters_service import upsert_user  # noqa: E402
 from app.client_threads import relay_client_message, relay_manager_message, sync_topic_icons  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import SessionLocal, ensure_schema  # noqa: E402
 from app.idea_schedule import INTERVAL_LABELS, SELECTABLE_INTERVALS  # noqa: E402
-from app.models import OrderStatus, User  # noqa: E402
+from app.models import Character, OrderStatus, User  # noqa: E402
 from app.order_present import book_title, list_done_books, get_order_for_user, resend_book  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -41,7 +43,8 @@ BOT_USERNAME = ""
 
 CREATE = "📖 Создать книгу"
 BOOKS = "📚 Мои книги"
-BALANCE = "💳 Баланс"
+BALANCE = "💳 Баланс и тарифы"
+OLD_BALANCE = "💳 Баланс"
 INVITE = "🎁 Пригласить"
 IDEAS = "💡 Идеи"
 MENU = "🏠 Меню"
@@ -87,11 +90,6 @@ async def show_menu(message: Message, user: User, text: str, markup=None, *, par
                 await message.bot.delete_message(chat_id=message.chat.id, message_id=previous_id)
             except TelegramAPIError:
                 logger.info("Could not remove previous menu card")
-
-
-def home_text(user: User) -> str:
-    gift = "\nВам доступна подарочная мини-книга." if user.gift_available else ""
-    return balance_text(user) + gift
 
 
 def invite_text(user: User) -> str:
@@ -245,15 +243,70 @@ def start_code(message: Message) -> str | None:
     return code
 
 
-def balance_text(user: User) -> str:
-    lines = [f"Книг на балансе — {user.books_balance}", f"Озвучек — {user.video_balance}"]
-    names = {"single": "Большая книга", "subscription": "30 книг для героя",
-             "video_1": "Видео на 1 книгу", "video_5": "Видео на 5 книг", "video_10": "Видео на 10 книг"}
-    tariff = prices()
-    if tariff:
-        lines.append("Тестовый режим. Деньги не спишутся.")
-        lines.extend(f"{names[k]} · {format_rub(v)}" for k, v in tariff.items())
-    return "\n".join(lines)
+def app_button(label: str, section: str) -> InlineKeyboardButton:
+    url = urlsplit(get_settings().mini_app_url)
+    query = "&".join(filter(None, (url.query, f"{section}=1")))
+    return InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url._replace(query=query).geturl()))
+
+
+def balance_card(user: User, store: dict, names: dict) -> tuple[str, InlineKeyboardMarkup]:
+    rows = []
+    if user.gift_available:
+        lines = ["🎁 Можно создать мини-книгу бесплатно.",
+                 "Выберите тему и стиль. Пришлём в чат 4 страницы с иллюстрациями."]
+        rows.append([create_button(user)])
+    elif user.free_after:
+        when = user.free_after.astimezone(ZoneInfo(get_settings().suggestion_timezone))
+        lines = [f"🎁 Следующая бесплатная мини-книга — {when:%d.%m.%Y в %H:%M} ({when.tzname()})."]
+    else:
+        lines = ["⏳ Мини-книга уже создаётся. Пришлём PDF в этот чат."]
+
+    if user.books_balance:
+        lines.append(f"📖 С баланса можно создать ещё {user.books_balance} {book_word(user.books_balance)}.")
+    for hero in store["singles"]:
+        lines.append(f"📖 {names.get(str(hero), 'Герой')} · большая книга оплачена. Осталось выбрать тему.")
+    for period in store["subscriptions"]:
+        name = names.get(str(period["hero"]), "Герой")
+        if period["next_at"]:
+            when = period["next_at"].astimezone(ZoneInfo(period["zone"]))
+            where = "в чате" if period["send"] else "в библиотеке"
+            lines.append(f"📅 {name} · осталось выпусков — {period['remaining']}. "
+                         f"Следующий {where} {when:%d.%m в %H:%M}.")
+        else:
+            lines.append(f"📅 {name} · подписка оплачена. Завершите настройку для первого выпуска.")
+    if user.video_balance:
+        lines.append(f"🎬 Можно озвучить ещё {user.video_balance} {book_word(user.video_balance)}.")
+
+    prices = store["prices"]
+    offers = []
+    if "single" in prices:
+        offers.append(f"Большая книга · {format_rub(prices['single'])} за 10 страниц и 2 панорамы")
+    if "subscription" in prices and not store["subscriptions"]:
+        offers.append(f"По книге каждый день · {format_rub(prices['subscription'])} за 30 выпусков")
+    if offers:
+        lines.extend(["", *offers, "Тестовый режим. Деньги не спишутся."])
+    if store["subscriptions"] or store["singles"] or store["failed"] or offers or user.books_balance:
+        label = "Управлять подпиской" if store["subscriptions"] else "Книги и подписка"
+        if not store["subscriptions"] and (store["singles"] or user.books_balance):
+            label = "Создать большую книгу"
+        rows.append([app_button(label, "shop")])
+    if user.video_balance and store["video_enabled"]:
+        rows.append([app_button("Выбрать книги для озвучки", "books")])
+    elif not rows:
+        rows.append([app_button("Открыть мои книги", "books")])
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def show_balance(message: Message, user: User) -> None:
+    async with SessionLocal() as session:
+        store = await session.run_sync(account, user)
+        names = {}
+        if store["singles"] or store["subscriptions"]:
+            result = await session.execute(select(Character.id, Character.name).where(
+                Character.telegram_user_id == user.telegram_user_id
+            ))
+            names = {str(key): name for key, name in result}
+    await show_menu(message, user, *balance_card(user, store, names))
 
 
 def link_for(user: User) -> str:
@@ -296,7 +349,7 @@ async def on_balance(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await show_menu(message, user, balance_text(user), create_markup(user))
+    await show_balance(message, user)
 
 
 async def on_link(message: Message) -> None:
@@ -313,7 +366,7 @@ async def on_navigation(message: Message) -> None:
         await message.delete()
     except TelegramAPIError:
         logger.warning("Could not remove navigation message")
-    if message.text == BALANCE:
+    if message.text in (BALANCE, OLD_BALANCE):
         await on_balance(message)
     elif message.text == INVITE:
         await on_link(message)
@@ -327,7 +380,7 @@ async def on_navigation(message: Message) -> None:
         elif message.text == IDEAS:
             await show_menu(message, user, *ideas_card(user.ideas_enabled, user.ideas_date, user.ideas_interval_days))
         else:
-            await show_menu(message, user, home_text(user))
+            await show_balance(message, user)
 
 
 async def on_ideas(callback: CallbackQuery) -> None:
@@ -449,7 +502,7 @@ async def on_balance_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, balance_text(user), create_markup(user))
+    await show_balance(callback.message, user)
     await callback.answer()
 
 
@@ -476,9 +529,9 @@ async def main() -> None:
     BOT_USERNAME = (settings.bot_username or me.username or "").lstrip("@")
     dp = Dispatcher()
     dp.message.register(on_start, CommandStart())
-    dp.message.register(on_balance, Command("balance"))
+    dp.message.register(on_balance, F.chat.type == "private", Command("balance"))
     dp.message.register(on_link, Command("link"))
-    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, INVITE, IDEAS, MENU}))
+    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, OLD_BALANCE, INVITE, IDEAS, MENU}))
     dp.callback_query.register(on_ideas, F.data.startswith("ideas:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))
@@ -501,7 +554,7 @@ async def main() -> None:
     await bot.set_my_commands(
         [
             BotCommand(command="start", description="Начало"),
-            BotCommand(command="balance", description="Баланс книг"),
+            BotCommand(command="balance", description="Бесплатная книга, подписка и озвучки"),
             BotCommand(command="link", description="Реферальная ссылка"),
         ]
     )

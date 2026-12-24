@@ -19,6 +19,8 @@ export function Library({ wizard: w }: { wizard: BookWizard }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const remaining = store.video_balance;
+  const packs = [1, 5, 10].filter(n => store.prices[`video_${n}`]);
+  const canSelect = store.video_enabled && (remaining > 0 || packs.length > 0);
   const selected = books.filter(b => picked.includes(b.id) && !b.video_state).map(b => b.id);
   const printBook = books.find(b => b.id === printing);
   async function run(task: () => Promise<string>) {
@@ -35,16 +37,17 @@ export function Library({ wizard: w }: { wizard: BookWizard }) {
       const result = await post<{ balance: number }>("videos", w.initData, { books: ids });
       w.updateStore({ ...store, video_balance: result.balance });
       setPicked([]);
+      w.stageRef.current?.scrollTo(0, 0);
       void fetchBooks(w.initData).then(w.setBooks).catch(() => undefined);
       return "Готовим видео. Пришлём в чат Telegram.";
     });
   }
   if (printBook) return <PrintForm book={printBook} initData={w.initData} close={() => setPrinting(null)} />;
   return <section className="family">
-    {store.video_enabled && <div className="shop-card">
+    {canSelect && books.length > 0 && <div className="shop-card">
       <strong>Видео с озвучкой · осталось {remaining}</strong>
       <small>Покупается отдельно. Отметьте любимые книги, когда захотите их озвучить.</small>
-      <div className="packs">{[1, 5, 10].map(n => {
+      <div className="packs">{packs.map(n => {
         const price = store.prices[`video_${n}`];
         return price && <button key={n} aria-pressed={pack === n} onClick={() => setPack(n === pack ? 0 : n)}>
           {n} {n === 1 ? "книга" : "книг"}<b>{rub(price)}</b>
@@ -53,11 +56,6 @@ export function Library({ wizard: w }: { wizard: BookWizard }) {
       {pack > 0 && <Buy key={pack} product={`video_${pack}`} initData={w.initData}
         title={`За одну озвучку · ${rub(store.prices[`video_${pack}`] / pack)}`}
         done={data => { w.updateStore(data); setPack(0); setMessage("Пакет добавлен. Выберите книги для озвучки."); }} />}
-      {selected.length > 0 && <>
-        <small>{books.filter(b => selected.includes(b.id)).map(b => b.title).join(" · ")}</small>
-        <small>Выбрано — {selected.length}. {selected.length > remaining ? "Не хватает озвучек" : `Останется — ${remaining - selected.length}`}</small>
-        <button className="primary" disabled={busy || selected.length > remaining} onClick={() => video(selected)}>Озвучить выбранные</button>
-      </>}
     </div>}
     {(error || message || w.booksError) && <p role="status" className={error ? "error" : "notice"}>{error || message || w.booksError}</p>}
     {!books.length && <p>Здесь появится ваша первая книга.</p>}
@@ -72,7 +70,7 @@ export function Library({ wizard: w }: { wizard: BookWizard }) {
       {store.video_enabled && (book.video_state === "ready" ?
         <button className="text-link" disabled={busy} onClick={() => video([book.id])}>Прислать видео ещё раз · бесплатно</button>
         : book.video_state === "reserved" ? <small>Готовим видео…</small>
-        : <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}
+        : canSelect && <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}
           onChange={e => setPicked(e.target.checked ? [...selected, book.id] : selected.filter(id => id !== book.id))} />Выбрать для озвучки</label>)}
       <div className="print-links">
         <button className="text-link" onClick={() => setPrinting(book.id)}>Обсудить печать</button>
@@ -82,6 +80,12 @@ export function Library({ wizard: w }: { wizard: BookWizard }) {
         })}>PDF для печати</button>
       </div>
     </article>)}
+    {canSelect && selected.length > 0 && <div className="video-actions">
+      <small>Выбрано — {selected.length}. {selected.length > remaining ? "Не хватает озвучек" : `Останется — ${remaining - selected.length}`}</small>
+      {selected.length > remaining
+        ? packs.length > 0 && <button className="primary" onClick={() => w.stageRef.current?.scrollTo(0, 0)}>Выбрать пакет озвучек</button>
+        : <button className="primary" disabled={busy} onClick={() => video(selected)}>Озвучить выбранные</button>}
+    </div>}
   </section>;
 }
 

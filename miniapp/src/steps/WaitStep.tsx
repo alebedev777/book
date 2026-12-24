@@ -46,14 +46,14 @@ export function WaitStep({
       )}
       {order.status === "done" && (
         <div className="preview">
-          {order.preview_urls?.map((url) => (
-            <img key={url} src={url} alt="Превью страницы" />
-          ))}
           {order.pdf_url && (
             <a className="primary link" href={order.pdf_url} target="_blank" rel="noreferrer">
               Скачать PDF
             </a>
           )}
+          {order.preview_urls?.map((url) => (
+            <img key={url} src={url} alt="Превью страницы" />
+          ))}
           <button type="button" className="ghost" onClick={onAnother}>
             Создать ещё одну книгу
           </button>

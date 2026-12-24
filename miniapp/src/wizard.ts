@@ -1,4 +1,14 @@
 import type { Character, Me } from "./api";
+import type { BookSource } from "./orderForm";
+
+// A direct transition is safe only when the parent has exactly one way to create a book.
+export function bookChoices(me: Me, heroId: string): BookSource[] {
+  const choices: BookSource[] = [];
+  if (me.gift_available) choices.push("free");
+  if (me.store?.singles.includes(heroId)) choices.push("single");
+  if (me.books_balance > 0) choices.push("balance");
+  return choices;
+}
 
 export function withCharacter(profile: Me, created: Character): Me {
   const characters = profile.characters.slice();
@@ -13,7 +23,7 @@ export function canEditHero(me: Me | null, id: string): boolean {
   return !store || store.singles.includes(id) || store.subscriptions.some(s => s.hero === id);
 }
 
-export type Step = "hero" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
+export type Step = "hero" | "shop" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";
 
 export const OWN_DOOR = "own";
 export const REGISTER_LABELS = { life: "Без волшебства", wonder: "Волшебство" } as const;
@@ -36,6 +46,7 @@ export const SCENES: { id: Scene; title: string }[] = [
 
 export const STEP_COPY: Record<Exclude<Step, "wait">, { title: string; lede: string }> = {
   hero: { title: "Как зовут ребёнка?", lede: "Так мы будем называть героя книги." },
+  shop: { title: "Книги и подписка", lede: "" },
   child_profile: { title: "Расскажите о ребёнке", lede: "Можно ответить выборочно и дополнить анкету позже." },
   near_people: { title: "Кто рядом?", lede: "Близкие и питомцы могут появляться в сказках. Добавьте сейчас или позже." },
   photo: { title: "Фото ребёнка", lede: "По нему мы нарисуем героя." },

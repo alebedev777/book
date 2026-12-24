@@ -1,15 +1,56 @@
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from bot.main import (
     BALANCE, BOOKS, IDEAS, INVITE, book_word, ideas_card, ideas_intervals, invite_markup, invite_text,
-    navigation_keyboard, on_start,
+    OLD_BALANCE, balance_card, navigation_keyboard, on_navigation, on_start,
 )
 
 
 class BotMenuTests(unittest.TestCase):
+    def test_balance_when_only_gift_available(self):
+        user = SimpleNamespace(books_balance=0, video_balance=0, gift_available=True)
+        store = dict(prices={}, subscriptions=[], singles=[], failed=[], video_enabled=False)
+        text, markup = balance_card(user, store, {})
+        self.assertIn("мини-книгу бесплатно", text)
+        self.assertNotIn("0", text)
+        self.assertNotIn("₽", text)
+        self.assertEqual([row[0].text for row in markup.inline_keyboard], ["Создать мини-книгу"])
+
+    def test_balance_lists_real_books_dates_and_relevant_actions(self):
+        user = SimpleNamespace(books_balance=2, video_balance=3, gift_available=False,
+                               free_after=datetime(2027, 1, 23, 16, tzinfo=UTC))
+        store = dict(prices={}, singles=["b"], failed=[], video_enabled=True, subscriptions=[
+            dict(hero="a", remaining=12, next_at=datetime(2027, 1, 4, 17, tzinfo=UTC),
+                 zone="Europe/Moscow", send=False),
+        ])
+        settings = SimpleNamespace(suggestion_timezone="Europe/Moscow", mini_app_url="https://example.org/?v=1")
+        with patch("bot.main.get_settings", return_value=settings):
+            text, markup = balance_card(user, store, {"a": "Миша", "b": "Мира"})
+        self.assertIn("23.01.2027 в 19:00", text)
+        self.assertIn("Мира · большая книга оплачена", text)
+        self.assertIn("Миша · осталось выпусков — 12", text)
+        self.assertIn("в библиотеке 04.01 в 20:00", text)
+        self.assertIn("создать ещё 2 книги", text)
+        self.assertIn("озвучить ещё 3 книги", text)
+        self.assertEqual([row[0].web_app.url for row in markup.inline_keyboard],
+                         ["https://example.org/?v=1&shop=1", "https://example.org/?v=1&books=1"])
+
+    def test_no_gift_never_offers_free_creation(self):
+        user = SimpleNamespace(books_balance=0, video_balance=0, gift_available=False, free_after=None)
+        store = dict(prices={}, subscriptions=[], singles=[], failed=[], video_enabled=False)
+        text, markup = balance_card(user, store, {})
+        self.assertIn("уже создаётся", text)
+        self.assertEqual(markup.inline_keyboard[0][0].text, "Открыть мои книги")
+        store["prices"] = {"single": 29900, "subscription": 299000}
+        text, markup = balance_card(user, store, {})
+        self.assertIn("299 ₽", text)
+        self.assertIn("2990 ₽", text)
+        self.assertIn("Деньги не спишутся", text)
+        self.assertIn("shop=1", markup.inline_keyboard[0][0].web_app.url)
+
     def test_navigation_uses_persistent_reply_keyboard(self):
         keyboard = navigation_keyboard()
         self.assertTrue(keyboard.is_persistent)
@@ -47,6 +88,13 @@ class BotMenuTests(unittest.TestCase):
 
 
 class StartTests(unittest.IsolatedAsyncioTestCase):
+    async def test_old_balance_keyboard_opens_updated_card(self):
+        for label in (OLD_BALANCE, BALANCE):
+            message = SimpleNamespace(text=label, from_user=object(), delete=AsyncMock())
+            with patch("bot.main.on_balance", new_callable=AsyncMock) as show:
+                await on_navigation(message)
+                show.assert_awaited_once_with(message)
+
     async def test_creation_stays_available_below_greeting(self):
         for gift, label in [(True, "Создать мини-книгу"), (False, "Создать книгу")]:
             message = SimpleNamespace(text="/start", from_user=object(), answer=AsyncMock())

@@ -1,7 +1,6 @@
 import { FamilyShop } from "./FamilyShop";
 import { PortraitEditor } from "./PortraitEditor";
 import { Library } from "./Library";
-import { rub } from "./shop";
 import type { BookWizard } from "./useBookWizard";
 import { BooksPanel, ProfilePanel, ReferralsPanel, SuggestPanel } from "./panels";
 import { canEditHero, OWN_DOOR } from "./wizard";
@@ -36,6 +35,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           generated={props.books.length}
           initData={props.initData}
           onSuggest={props.onSuggest}
+          onShop={props.step === "hero" && !props.editor ? props.openShop : undefined}
           onPrint={() => props.openPanel("books")}
         />
       )}
@@ -125,12 +125,8 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           onEditContext={props.onEditContext}
         />
       )}
-      {!props.panel && props.storefront && props.selectedCharacter &&
+      {!props.panel && props.step === "shop" && props.me?.store && props.selectedCharacter &&
         <FamilyShop key={props.selectedCharacter.id} wizard={props} />}
-      {!props.panel && props.step === "hero" && props.creating && props.me?.store &&
-        <p className="quiet">Мини-книга — 4 страницы бесплатно {props.me.store.interval === "P1M" ? "раз в месяц" : props.me.store.interval === "P1D" ? "раз в день" : "с перерывом " + props.me.store.interval.slice(1,-1) + (props.me.store.interval.endsWith("M") ? " мес." : " дн.")}. {props.me.store.prices.single &&
-          <>Большая книга — {rub(props.me.store.prices.single)}. </>}
-          {props.me.store.prices.subscription && <>30 ежедневных книг — {rub(props.me.store.prices.subscription)}.</>}</p>}
       {!props.panel && props.editor && props.editPhotoUrl && <label className="check-line"><input
         type="checkbox" checked={props.editConsent} onChange={event => props.setEditConsent(event.target.checked)} />
         Разрешаю использовать новое фото. Прежние образы ребёнка будут удалены.</label>}

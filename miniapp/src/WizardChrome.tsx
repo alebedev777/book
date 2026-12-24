@@ -50,7 +50,7 @@ export function WizardDock({
   panel,
   clientName,
   clientPhoto,
-  showStepActions,
+  editingPerson,
   onOpenPanel,
   onOpenFlow,
   showMenu,
@@ -70,7 +70,7 @@ export function WizardDock({
   panel: Panel | null;
   clientName: string;
   clientPhoto: string | null;
-  showStepActions: boolean;
+  editingPerson: boolean;
   onOpenPanel: (panel: Panel) => void;
   onOpenFlow: () => void;
   showMenu: boolean;
@@ -90,7 +90,7 @@ export function WizardDock({
         ? "Сохраняем…"
         : "Дальше";
 
-  const showPrimary = !panel && (editing || showStepActions);
+  const showPrimary = !panel && step !== "shop" && step !== "wait" && !editingPerson;
   const showBackButton = !panel && (editing || showBack);
   const wantDock = showBackButton || showPrimary;
   const face = useRef({ back: showBackButton, primary: showPrimary, editing, label });

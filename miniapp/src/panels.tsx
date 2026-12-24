@@ -127,12 +127,14 @@ export function ProfilePanel({
   generated,
   initData,
   onSuggest,
+  onShop,
   onPrint,
 }: {
   me: Me | null;
   generated: number;
   initData: string;
   onSuggest: () => void;
+  onShop?: () => void;
   onPrint: () => void;
 }) {
   const [opening, setOpening] = useState(false);
@@ -180,6 +182,7 @@ export function ProfilePanel({
       ) : null}
       {me?.store && <>
         <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>
+        {onShop && <button type="button" className="ghost" onClick={onShop}>Книги и подписка</button>}
         <button type="button" className="ghost" onClick={onPrint}>Печать и видео · выбрать книгу</button>
       </>}
       <button type="button" className="primary" disabled={opening} onClick={() => void openSupportChat()}>

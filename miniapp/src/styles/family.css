@@ -7,6 +7,7 @@
   overflow-wrap: anywhere;
 }
 .family { padding-bottom: 12px; }
+.video-actions { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 8px 0; background: var(--paper); }
 .story-family { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .story-family small { margin-right: auto; color: var(--muted); }
 .photo-step .person-photo-note { overflow-wrap: anywhere; }
@@ -15,7 +16,7 @@
   .photo-step .hero-photo-card { flex-direction: row; padding: 14px; gap: 12px; text-align: left; }
   .photo-step .photo-picker-tile { width: 96px; height: 112px; }
 }
-.looks + .family, .gallery + .studio { margin-top: 16px; }
+.gallery + .studio { margin-top: 16px; }
 .shop-card, .product, .studio {
   padding: 16px;
   border-radius: 20px;
