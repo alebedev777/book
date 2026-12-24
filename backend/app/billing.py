@@ -44,10 +44,16 @@ async def reserve_order_book(session: AsyncSession, telegram_user_id: int, order
     source = getattr(order, "source", None)
     if source == "single":
         available = await session.run_sync(singles, telegram_user_id)
-        receipt = next((p for p in available if p.details["heroes"] == [str(order.character_id)]), None)
+        receipt = next((p for p, _ in available if p.details["heroes"] == [str(order.character_id)]), None)
         if not receipt:
             raise BillingError("no_credits")
-        receipt.spent_on = order.id
+        if receipt.product == "single":
+            receipt.spent_on = order.id
+        else:
+            session.add(CreditLedger(
+                telegram_user_id=telegram_user_id, payment_id=receipt.id, order_id=order.id,
+                delta_books=-1, reason=LedgerReason.book_reserve,
+            ))
         return
     if source == "free" and not user.gift_available:
         raise BillingError("free_unavailable")
@@ -90,7 +96,8 @@ def refund_order_book(session: Session, order: Order) -> bool:
         receipt = session.scalar(select(Payment).where(Payment.spent_on == order.id).with_for_update())
         if receipt:
             receipt.spent_on = None
-        return bool(receipt)
+            return True
+        return refund_reserved_book(session, order.telegram_user_id, order.id)
     if not order.is_gift:
         return refund_reserved_book(session, order.telegram_user_id, order.id)
     locked = session.get(Order, order.id, with_for_update=True)
@@ -106,10 +113,10 @@ def refund_order_book(session: Session, order: Order) -> bool:
 
 def refund_reserved_book(session: Session, telegram_user_id: int, order_id: uuid.UUID) -> bool:
     reserved = session.scalar(
-        select(CreditLedger.id).where(
+        select(CreditLedger).where(
             CreditLedger.order_id == order_id,
             CreditLedger.reason == LedgerReason.book_reserve,
-        )
+        ).with_for_update()
     )
     if reserved is None:
         return False
@@ -124,11 +131,13 @@ def refund_reserved_book(session: Session, telegram_user_id: int, order_id: uuid
     user = session.get(User, telegram_user_id, with_for_update=True)
     if user is None:
         return False
-    user.books_balance += 1
+    if reserved.payment_id is None:
+        user.books_balance += 1
     session.add(
         CreditLedger(
             id=uuid.uuid4(),
             telegram_user_id=telegram_user_id,
+            payment_id=reserved.payment_id,
             delta_books=1,
             amount_minor=0,
             reason=LedgerReason.book_refund,

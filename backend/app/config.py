@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     subscription_month_price_rub: str = ""
     second_hero_discount_percent: int = Field(default=50, ge=0, le=100)
     single_book_price_rub: str = ""
+    book_pack_3_price_rub: str = ""
+    book_pack_5_price_rub: str = ""
+    book_pack_10_price_rub: str = ""
     video_pack_1_price_rub: str = ""
     video_pack_5_price_rub: str = ""
     video_pack_10_price_rub: str = ""

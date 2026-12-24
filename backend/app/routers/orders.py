@@ -57,7 +57,7 @@ async def post_order(
         if not user.gift_available:
             raise HTTPException(409, "Бесплатная мини-книга пока недоступна.")
     elif source == "single":
-        if not any(p.details["heroes"] == [str(character_id)] for p in await db.run_sync(singles, telegram_user_id)):
+        if not any(p.details["heroes"] == [str(character_id)] for p, _ in await db.run_sync(singles, telegram_user_id)):
             raise HTTPException(409, "Купите большую книгу для этого героя.")
     elif user.books_balance < 1:
         raise HTTPException(409, "На балансе нет книг.")

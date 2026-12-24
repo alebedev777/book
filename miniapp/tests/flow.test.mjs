@@ -337,7 +337,7 @@ test("В профиле всегда три действия, повторное
 
 test("Подписка остаётся в профиле с кнопкой Назад независимо от черновика книги", () => {
   const child = { id: "m", name: "Мира" };
-  const store = { prices: { subscription: 299000, single: 29900 }, subscriptions: [], singles: [], failed: [] };
+  const store = { prices: { subscription: 299000, single: 29900, book_3: 79900, book_5: 129900, book_10: 219900 }, subscriptions: [], singles: [], failed: [] };
   for (const step of ["hero", "shop", "confirm", "wait"]) {
     const wizard = { panel: "subscription", step, editing: step === "hero", showMenu: true,
       clientName: "Анна", savedCharacters: [child], me: { gift_available: true, books_balance: 2, store } };
@@ -347,9 +347,11 @@ test("Подписка остаётся в профиле с кнопкой На
     assert.doesNotMatch(dock, /Отмена|Дальше|Создать книгу|class="on" aria-label="К книге"/);
     assert.equal(screenCopy(wizard).title, "Книга или подписка");
     const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
-    assert.match(html, /Одна книга.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
+    assert.match(html, /Без подписки.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
     const fresh = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, savedCharacters: [] } }));
-    assert.match(fresh, /Одна книга.*Подписка на месяц.*30 книг/);
+    assert.match(fresh, /1 книга.*3 книги.*5 книг.*10 книг.*Подписка на месяц.*30 книг/);
+    const pack = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, bookProduct: "book_3" } }));
+    assert.match(pack, /799 ₽.*экономия 98 ₽.*Продолжить · 3 книги/);
     assert.doesNotMatch(fresh, /карандашом|Купить ·/);
     assert.doesNotMatch(html, /Мини-книга|Большая книга|Использовать 1 книгу|библиотеку/);
   }

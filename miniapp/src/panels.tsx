@@ -139,6 +139,7 @@ export function ProfilePanel({
   const [supportError, setSupportError] = useState<string | null>(null);
   const name = me?.user.first_name || "Вы";
   const photo = me?.user.photo_url;
+  const prepaid = Object.values(me?.store?.book_counts ?? {}).reduce((sum, n) => sum + n, 0);
 
   async function openSupportChat() {
     if (opening) return;
@@ -170,7 +171,7 @@ export function ProfilePanel({
       </div>
       <div className="stat-row">
         <div className="stat"><strong>{generated ?? "…"}</strong><span>готовых книг</span></div>
-        {me?.payments_enabled && <div className="stat"><strong>{me.books_balance}</strong><span>на балансе</span></div>}
+        {(me?.payments_enabled || prepaid > 0) && <div className="stat"><strong>{(me?.books_balance ?? 0) + prepaid}</strong><span>на балансе</span></div>}
         {me?.store && <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>}
       </div>
       <button type="button" className="primary" onClick={onSubscription}>Подписка</button>

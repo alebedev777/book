@@ -20,7 +20,7 @@ from app.models import (
 )
 from app.moderation import moderate_text
 from app.orders_service import freeze_context
-from app.store import VIDEO_PACKS, account, first_date, offer, purchase, require_style
+from app.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
 from app.telegram_auth import validate_init_data
 
 router = APIRouter(prefix="/api", tags=["store"])
@@ -47,7 +47,7 @@ async def quote(
         provider="pilot",
         product=product,
         amount_minor=amount,
-        pack_size=VIDEO_PACKS.get(product, len(heroes)),
+        pack_size=BOOK_PACKS.get(product, VIDEO_PACKS.get(product, len(heroes))),
         details=details,
         status=PaymentStatus.pending,
     )

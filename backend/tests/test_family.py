@@ -192,6 +192,41 @@ class FamilyJourney(unittest.TestCase):
         self.assertEqual(state, self.post(path))
         return offer, state
 
+    def test_pack_counts_orders_and_refunds_per_hero(self):
+        from app.billing import refund_order_book
+        from app.store import account
+
+        with patch.multiple(get_settings(), book_pack_3_price_rub="799", book_pack_5_price_rub="", book_pack_10_price_rub=""):
+            self.assertEqual(prices()["book_5"], 150000)
+            self.assertEqual(prices()["book_10"], 300000)
+            self.post("offers", 409, product="book_2", heroes=[self.a])
+            self.post("offers", 422, product="book_3", heroes=[self.a, self.b])
+            offer, state = self.buy("book_3", [self.a])
+            self.assertEqual(offer["amount"], 79900)
+            self.assertEqual(state["book_counts"], {self.a: 3})
+        self.post("orders", 409, source="single", character_id=self.b, request_id=uuid.uuid4())
+        data = dict(source="single", character_id=self.a, door_id="peers", theme_id="pretend-play", style_id="anime")
+        for remaining in (2, 1, 0):
+            data["request_id"] = uuid.uuid4()
+            result = self.post("orders", **data)
+            self.assertEqual(result, self.post("orders", **data))
+            with SyncSession() as db:
+                counts = account(db, db.get(User, self.uid))["book_counts"]
+                self.assertEqual(counts.get(self.a, 0), remaining)
+                if remaining:
+                    from app.worker.pipeline import run_book_pipeline
+                    run_book_pipeline(db.get(Order, uuid.UUID(result["id"])), db)
+        self.post("orders", 409, **dict(data, request_id=uuid.uuid4()))
+        with SyncSession() as db:
+            order = db.get(Order, uuid.UUID(result["id"]))
+            self.assertTrue(refund_order_book(db, order))
+            db.commit()
+            self.assertFalse(refund_order_book(db, order))
+            user = db.get(User, self.uid)
+            self.assertEqual(account(db, user)["book_counts"], {self.a: 1})
+            self.assertEqual(user.books_balance, 0)
+            self.assertTrue(user.gift_available)
+
     def test_month_for_two_heroes(self):
         from app.worker.schedule import reserve_issue
 

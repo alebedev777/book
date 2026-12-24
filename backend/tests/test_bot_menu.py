@@ -31,6 +31,9 @@ class BotMenuTests(unittest.TestCase):
             text, markup = balance_card(user, store, {"a": "Миша", "b": "Мира"})
         self.assertIn("23.01.2027 в 19:00", text)
         self.assertIn("Мира · большая книга оплачена", text)
+        with patch("bot.main.get_settings", return_value=settings):
+            packs, _ = balance_card(user, dict(store, book_counts={"b": 3}), {"b": "Мира"})
+        self.assertIn("Мира · можно создать ещё 3 книги", packs)
         self.assertIn("Миша · осталось выпусков — 12", text)
         self.assertIn("в библиотеке 04.01 в 20:00", text)
         self.assertIn("создать ещё 2 книги", text)

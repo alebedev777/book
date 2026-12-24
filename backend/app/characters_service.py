@@ -131,7 +131,7 @@ async def stop_unpublished(session, character, person_id=None):
 def _has_paid_book(db, character: Character) -> bool:
     uid = character.telegram_user_id
     return any(p.character_id == character.id for p in active(db, uid)) or any(
-        p.details["heroes"] == [str(character.id)] for p in singles(db, uid)
+        p.details["heroes"] == [str(character.id)] for p, _ in singles(db, uid)
     )
 
 

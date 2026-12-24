@@ -92,3 +92,23 @@
 }
 .notice { color: #396047; }
 .family button:disabled, .studio button:disabled { opacity: .6; }
+
+.book-packs { gap: 10px; }
+.book-packs > div { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.book-packs strong { font-size: 1.08rem; }
+.book-packs b { color: #994726; }
+.book-packs [aria-pressed] {
+  flex: 1; min-width: 0; padding: 8px 0; border-radius: 12px; color: inherit;
+  background: #faf6ef; border: 1px solid var(--line); font-size: .82rem; font-weight: 700;
+}
+.book-packs button[aria-pressed=true] {
+  color: #893b20;
+  background: #ffe8d6;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.book-packs svg { display: block; margin: 0 auto 5px; max-width: 100%; }
+.book-packs .primary { min-height: 44px; padding: 10px; }
+@media (max-width: 360px) {
+  .book-packs { padding: 12px; }
+  .book-packs [aria-pressed] { font-size: .74rem; }
+}

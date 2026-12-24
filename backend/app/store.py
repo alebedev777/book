@@ -9,13 +9,14 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.catalog import load_styles
 from app.config import get_settings
 from app.models import (
     Character,
+    CreditLedger,
     Order,
     OrderStatus,
     Payment,
@@ -26,6 +27,7 @@ from app.models import (
 )
 
 DAYS = 30
+BOOK_PACKS = {"book_3": 3, "book_5": 5, "book_10": 10}
 VIDEO_PACKS = {"video_1": 1, "video_5": 5, "video_10": 10}
 
 
@@ -77,6 +79,10 @@ def prices() -> dict[str, int]:
     values = {"single": s.single_book_price_rub, "subscription": s.subscription_month_price_rub}
     if video_enabled():
         values.update({sku: getattr(s, f"video_pack_{n}_price_rub") for sku, n in VIDEO_PACKS.items()})
+    for sku, count in BOOK_PACKS.items():
+        raw = getattr(s, f"book_pack_{count}_price_rub").strip()
+        if raw:
+            values[sku] = raw
     result = {}
     for product, raw in values.items():
         if re.fullmatch(r"[0-9]{1,8}(?:[.][0-9]{1,2})?", raw.strip()):
@@ -85,6 +91,10 @@ def prices() -> dict[str, int]:
                 result[product] = amount
                 continue
         logging.error("Invalid pilot price for %s", product)
+    for sku, count in BOOK_PACKS.items():
+        total = result.get("single", 0) * count
+        if sku not in values and 0 < total <= 1_000_000_000:
+            result[sku] = total
     return result
 
 
@@ -115,23 +125,30 @@ def active(db, uid):
 
 
 def singles(db, uid):
-    return list(
-        db.scalars(
-            select(Payment)
-            .where(
-                Payment.telegram_user_id == uid,
-                Payment.product == "single",
-                Payment.status == PaymentStatus.paid,
-                Payment.spent_on.is_(None),
-            )
-            .order_by(Payment.paid_at)
+    """Paid receipts and remaining books, oldest first. Legacy singles use spent_on."""
+    remaining = Payment.pack_size + func.coalesce(func.sum(CreditLedger.delta_books), 0)
+    return db.execute(
+        select(Payment, remaining)
+        .outerjoin(CreditLedger, CreditLedger.payment_id == Payment.id)
+        .where(
+            Payment.telegram_user_id == uid,
+            Payment.product.in_(["single", *BOOK_PACKS]),
+            Payment.status == PaymentStatus.paid,
+            Payment.spent_on.is_(None),
         )
-    )
+        .group_by(Payment.id)
+        .having(remaining > 0)
+        .order_by(Payment.paid_at, Payment.id)
+    ).all()
 
 
 def account(db, user):
     uid = user.telegram_user_id
     items = prices()
+    counts = {}
+    for payment, remaining in singles(db, uid):
+        hero = payment.details["heroes"][0]
+        counts[hero] = counts.get(hero, 0) + remaining
     return dict(
         failed=[
             dict(id=o.id, name=o.child_name, date=o.deliver_at)
@@ -150,7 +167,8 @@ def account(db, user):
         interval=get_settings().free_book_interval,
         video_balance=user.video_balance,
         video_enabled=video_enabled(),
-        singles=[p.details["heroes"][0] for p in singles(db, uid)],
+        singles=list(counts),
+        book_counts=counts,
         subscriptions=[
             dict(
                 id=s.id,
@@ -180,7 +198,7 @@ def offer(db, uid, product, heroes, zone, clock):
         child = db.get(Character, uuid.UUID(hero))
         if not child or child.telegram_user_id != uid:
             raise HTTPException(404, "Герой не найден.")
-    if product == "single":
+    if product == "single" or product in BOOK_PACKS:
         if len(heroes) != 1:
             raise HTTPException(422, "Для книги выберите одного героя.")
         return price, {"heroes": heroes}
@@ -244,7 +262,7 @@ def purchase(db, uid, payment_id):
                     remaining=d["count"],
                 )
             )
-    # The unspent single-book receipt is itself the entitlement.
+    # Book purchases are consumed by reserve_order_book.
     db.flush()
 
 

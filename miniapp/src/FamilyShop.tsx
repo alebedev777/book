@@ -1,3 +1,4 @@
+import { BookPacks, bookLabel, packTitle } from "./BookPacks";
 import { useState } from "react";
 import type { BookWizard } from "./useBookWizard";
 import type { Character, Period, Store } from "./apiTypes";
@@ -15,6 +16,8 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
     ?? w.selectedCharacter ?? w.savedCharacters[0];
   if (!store) return <p className="quiet">Не удалось загрузить тарифы. Откройте профиль ещё раз.</p>;
   const { single, subscription } = store.prices;
+  const product = store.prices[w.bookProduct] ? w.bookProduct : "single";
+  const remaining = child ? store.book_counts?.[child.id] ?? 1 : 0;
   const period = store.subscriptions.find(s => s.hero === child?.id);
   const owned = child && store.singles.includes(child.id);
   const first = !store.subscriptions.length;
@@ -24,10 +27,13 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
     setPicked(child?.id);
     w.setPlan(null);
   };
+  if (w.plan === "single" && !store.prices[w.bookProduct]) {
+    return <p className="quiet">Этот вариант больше недоступен. Вернитесь к выбору количества книг.</p>;
+  }
   if (child && w.plan === "single" && !owned && single) {
     return <section className="family">
-      <p>10 страниц истории и 2 панорамы без текста. Тему и стиль вы выберете после покупки.</p>
-      <Buy initData={w.initData} product="single" heroes={[child.id]} title={`Герой · ${child.name}`} done={done} />
+      <p>{product === "single" ? "Выберите тему и стиль после покупки." : "Все книги для одного героя. Для каждой можно выбрать свою тему и стиль."}</p>
+      <Buy initData={w.initData} product={product} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
     </section>;
   }
   if (child && w.plan === "subscription" && canSubscribe) {
@@ -46,15 +52,13 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
       return other && <button key={s.id} className="ghost" onClick={() => setPicked(other.id)}>Закончить настройку · {other.name}</button>;
     })}
     {owned ? <div className="shop-card">
-      <strong>Одна книга · оплачено</strong>
+      <strong>Доступно · {bookLabel(remaining)}</strong>
       {!w.editor && !w.childContext.editing && !w.creating && w.step !== "wait" &&
         (w.step === "hero" || w.step === "shop" || w.characterId === child.id)
         ? <button className="primary" onClick={() => w.openPaidBook(child)}>Выбрать тему</button>
-        : <small>Книга сохранена за героем {child.name}. Вы сможете создать её после завершения текущего шага.</small>}
-    </div> : !!single && <button className="product" onClick={() => w.setPlan("single")}>
-      <strong>Одна книга</strong><b>{rub(single)}</b>
-      <small>Разовая покупка. Вы выбираете тему и стиль иллюстраций.</small>
-    </button>}
+        : <small>Герой · {child.name}. Завершите текущий шаг, чтобы выбрать тему.</small>}
+    </div> : !!single && <BookPacks prices={store.prices} product={product}
+      select={w.setBookProduct} proceed={() => w.setPlan("single")} />}
     {!!canSubscribe && <button className="product" onClick={() => w.setPlan("subscription")}>
       <strong>{first ? "Подписка на месяц" : "Второй герой"}</strong>
       {first && <b>{rub(subscription)}</b>}
@@ -75,6 +79,8 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
   const period = store.subscriptions.find(s => s.hero === child.id);
   const owned = store.singles.includes(child.id);
   const { single, subscription } = store.prices;
+  const product = store.prices[w.bookProduct] ? w.bookProduct : "single";
+  const remaining = child ? store.book_counts?.[child.id] ?? 1 : 0;
   const first = !store.subscriptions.length;
   const discount = store.discount ? ` · второй герой −${store.discount}%` : "";
   const done = (data: Store) => {
@@ -102,12 +108,12 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
       : <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
     {!w.me?.gift_available && !owned && !w.me?.books_balance && !single && !subscription && !period &&
       <button className="primary" onClick={() => w.openPanel("books")}>Открыть библиотеку</button>}
-    {owned && <button className="primary" onClick={() => w.startBook("single")}>Настроить купленную книгу</button>}
+    {owned && <button className="primary" onClick={() => w.startBook("single")}>Выбрать тему · осталось {remaining}</button>}
     {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
-    {single && !owned && <button className="product" aria-expanded={mode === "single"} onClick={() => setMode(mode === "single" ? "" : "single")}>
-      <strong>Большая книга</strong><b>{rub(single)}</b><small>10 страниц истории, 2 панорамы без текста. Выберите тему, близких и стиль. Образ подберём по фото.</small>
-    </button>}
-    {mode === "single" && !owned && <Buy initData={w.initData} product="single" heroes={[child.id]} title={`Одна книга · ${child.name}`} done={done} />}
+    {!!single && !owned && (mode === "single" ? <>
+      <Buy initData={w.initData} product={product} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
+      <button className="text-link" onClick={() => setMode("")}>Изменить количество</button>
+    </> : <BookPacks prices={store.prices} product={product} select={w.setBookProduct} proceed={() => setMode("single")} />)}
     {subscription && !period && store.subscriptions.length < 2 && <>
       <button className="product" aria-expanded={mode === "sub"} onClick={() => setMode(mode === "sub" ? "" : "sub")}>
         <strong>{first ? "Книга каждый день" : "Подключить второго героя"}</strong>

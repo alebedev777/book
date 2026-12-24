@@ -111,7 +111,7 @@ export type Period = {
 };
 export type Store = {
   prices: Record<string, number>; discount: number; free_after: string | null; interval: string;
-  video_balance: number; video_enabled: boolean; singles: string[]; subscriptions: Period[];
+  video_balance: number; video_enabled: boolean; singles: string[]; book_counts?: Record<string, number>; subscriptions: Period[];
   failed: { id: string; name: string; date: string }[];
 };
 export type Me = {

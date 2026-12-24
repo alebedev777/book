@@ -1,3 +1,4 @@
+import { packTitle, type BookProduct } from "./BookPacks";
 import { useEffect, useState } from "react";
 import { fetchBooks, fetchMe, type Order } from "./api";
 import type { Period } from "./apiTypes";
@@ -34,6 +35,7 @@ export function useBookWizard() {
   const [order, setOrder] = useState<Order | null>(null);
   const [panel, setPanel] = useState<Panel | null>(() =>
     /[?&](print|video|books)=/.test(location.search) ? "books" : null);
+  const [bookProduct, setBookProduct] = useState<BookProduct>("single");
   const [plan, setPlan] = useState<"single" | "subscription" | null>(null);
   const [shopRequested, setShopRequested] = useState(() => new URLSearchParams(location.search).has("shop"));
   const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Pick<Period, "style" | "clock" | "theme" | "send"> | undefined>>({});
@@ -238,7 +240,7 @@ export function useBookWizard() {
     refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
     updateStore, selectedCharacter, source, editConsent, setEditConsent, setBooks, scheduleDrafts, setScheduleDrafts,
     startBook,
-    plan, setPlan, addingHero,
+    plan, setPlan, addingHero, bookProduct, setBookProduct,
     openPlans: () => { setPlan(null); actions.openPanel("subscription"); },
     openPaidBook: (child: NonNullable<typeof selectedCharacter>) => {
       actions.chooseDraft(child);
@@ -269,7 +271,7 @@ export function useBookWizard() {
     stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
     stepCount: steps.length,
     copy: panel === "subscription" && plan && !addingHero
-      ? { title: plan === "single" ? "Одна книга" : "Подписка на месяц", lede: "" }
+      ? { title: plan === "single" ? packTitle(bookProduct) : "Подписка на месяц", lede: "" }
       : !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." } : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru } : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
     error,
     loading,

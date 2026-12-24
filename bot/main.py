@@ -264,7 +264,9 @@ def balance_card(user: User, store: dict, names: dict) -> tuple[str, InlineKeybo
     if user.books_balance:
         lines.append(f"📖 С баланса можно создать ещё {user.books_balance} {book_word(user.books_balance)}.")
     for hero in store["singles"]:
-        lines.append(f"📖 {names.get(str(hero), 'Герой')} · большая книга оплачена. Осталось выбрать тему.")
+        count = store.get("book_counts", {}).get(str(hero), 1)
+        status = "большая книга оплачена. Осталось выбрать тему." if count == 1 else f"можно создать ещё {count} {book_word(count)}."
+        lines.append(f"📖 {names.get(str(hero), 'Герой')} · {status}")
     for period in store["subscriptions"]:
         name = names.get(str(period["hero"]), "Герой")
         if period["next_at"]:
