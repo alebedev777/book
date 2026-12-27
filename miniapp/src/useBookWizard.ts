@@ -90,10 +90,6 @@ export function useBookWizard() {
 
   useEffect(() => {
     if (!me || characterId) return;
-    if (creating && me.characters.length > 0) {
-      setCreating(false);
-      return;
-    }
     if (creating) return;
     for (const character of me.characters) {
       const look = latestReadyLook(character);

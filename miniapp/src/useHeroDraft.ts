@@ -17,6 +17,7 @@ export function useHeroDraft() {
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const editPhotoUrl = useObjectUrl(editPhoto);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [resumeCharacterId, setResumeCharacterId] = useState<string | null>(null);
 
   return {
     creating,
@@ -45,5 +46,7 @@ export function useHeroDraft() {
     editPhotoUrl,
     pendingDelete,
     setPendingDelete,
+    resumeCharacterId,
+    setResumeCharacterId,
   };
 }

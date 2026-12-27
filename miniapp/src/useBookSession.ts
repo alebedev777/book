@@ -16,8 +16,6 @@ import { DEMO_BOOKS, demoProfile, DEMO_REFERRALS, isDemo } from "./demo";
 import { getInitData, getTelegramUser, ready, bindViewport } from "./telegram";
 import { explain, TELEGRAM_HINT } from "./wizard";
 
-const PROFILE_TIMEOUT_MS = 2500;
-
 export function useBookSession() {
   const [initData, setInitData] = useState(() => getInitData());
   const telegramUser = useMemo(() => getTelegramUser(), []);
@@ -77,11 +75,6 @@ export function useBookSession() {
         if (!cancelled) setReferrals({ count: 0, bonus_books: 3, invited: [] });
       });
 
-    const slow = window.setTimeout(() => {
-      if (!cancelled) {
-        setProfileError("Профиль загружается дольше обычного. Можно подождать или повторить загрузку.");
-      }
-    }, PROFILE_TIMEOUT_MS);
     fetchMe(initData)
       .then(profile => {
         if (cancelled) return;
@@ -94,8 +87,7 @@ export function useBookSession() {
           setProfileError("Не удалось загрузить профиль. Попробуйте ещё раз.");
           setProfileReady(false);
         }
-      })
-      .finally(() => window.clearTimeout(slow));
+      });
 
     Promise.all([fetchDoors(), fetchStyles()])
       .then(([nextDoors, nextStyles]) => {
@@ -111,7 +103,6 @@ export function useBookSession() {
     return () => {
       cancelled = true;
       booksRequest.current++;
-      window.clearTimeout(slow);
     };
   }, [initData, demo, attempt, refreshBooks]);
 

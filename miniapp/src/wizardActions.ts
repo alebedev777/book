@@ -16,7 +16,7 @@ import { validAge, validName } from "./heroValidation";
 import { useHeroDraft } from "./useHeroDraft";
 import { useStoryDraft } from "./useStoryDraft";
 import { releaseKeyboard } from "./telegram";
-import { withCharacter, compressImage, explain, TELEGRAM_HINT, type Step } from "./wizard";
+import { withCharacter, compressImage, explain, latestReadyLook, TELEGRAM_HINT, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
 
 type Hero = ReturnType<typeof useHeroDraft>;
@@ -77,6 +77,7 @@ export function wizardActions(input: {
   function startCreate() {
     hero.setEditor(null);
     hero.setPendingDelete(null);
+    hero.setResumeCharacterId(hero.characterId);
     hero.setCreating(true);
     hero.setCharacterId(null);
     hero.setChildName("");
@@ -167,13 +168,22 @@ export function wizardActions(input: {
     }
     if (step === "hero" && hero.creating && hasSaved) {
       hero.setCreating(false);
-      hero.setCharacterId(null);
+      const resume = hero.resumeCharacterId;
+      hero.setResumeCharacterId(null);
       hero.setChildName("");
       hero.setChildAge("");
       hero.setPhoto(null);
       hero.setPhotoRemoved(false);
       hero.setConsent(false);
       setError(null);
+      if (resume) {
+        const character = me?.characters.find((item) => item.id === resume);
+        if (character) {
+          const look = latestReadyLook(character);
+          if (look) chooseLook(character, look.style_id);
+          else chooseDraft(character);
+        }
+      }
       return;
     }
     const index = flow.indexOf(step);
