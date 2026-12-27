@@ -17,7 +17,7 @@ class MenuUpdateTests(unittest.IsolatedAsyncioTestCase):
             answer=AsyncMock(return_value=SimpleNamespace(message_id=25)),
             bot=SimpleNamespace(edit_message_text=AsyncMock(), delete_message=AsyncMock()),
         )
-        with patch("bot.main.SessionLocal", return_value=context):
+        with patch("bot.menu.SessionLocal", return_value=context):
             await show_menu(message, user, "Баланс")
         message.answer.assert_awaited_once_with("Баланс", reply_markup=None)
         message.bot.edit_message_text.assert_not_awaited()
@@ -36,7 +36,7 @@ class MenuUpdateTests(unittest.IsolatedAsyncioTestCase):
             answer=AsyncMock(),
             bot=SimpleNamespace(edit_message_text=AsyncMock(), delete_message=AsyncMock()),
         )
-        with patch("bot.main.SessionLocal", return_value=context):
+        with patch("bot.menu.SessionLocal", return_value=context):
             await show_menu(message, user, "Идеи")
         message.bot.edit_message_text.assert_awaited_once_with(
             chat_id=123, message_id=10, text="Идеи", reply_markup=None,

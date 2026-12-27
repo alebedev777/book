@@ -122,7 +122,7 @@ services:
     build:
       context: .
       dockerfile: infra/Dockerfile
-    command: python /app/bot/main.py
+    command: python -m bot.main
     env_file:
       - .env
     working_dir: /app

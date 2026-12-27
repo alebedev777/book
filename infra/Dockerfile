@@ -12,7 +12,7 @@ WORKDIR /app
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    PYTHONPATH=/app/backend \
+    PYTHONPATH=/app/backend:/app \
     PATH="/app/backend/.venv/bin:$PATH"
 
 COPY backend/pyproject.toml backend/uv.lock /app/backend/

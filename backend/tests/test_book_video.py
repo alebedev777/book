@@ -234,8 +234,8 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         order = SimpleNamespace(status=OrderStatus.done, story_json={"pages": [{"page": 1}]})
         with (
             patch.multiple(get_settings(), book_video_enabled=True, routerai_api_key="test"),
-            patch("bot.main.SessionLocal", return_value=AsyncMock()),
-            patch("bot.main.get_order_for_user", side_effect=[None, order]) as lookup,
+            patch("bot.handlers_books.SessionLocal", return_value=AsyncMock()),
+            patch("bot.handlers_books.get_order_for_user", side_effect=[None, order]) as lookup,
             patch("app.video_queue.enqueue_video", return_value=True) as enqueue,
         ):
             await on_book_video(callback)

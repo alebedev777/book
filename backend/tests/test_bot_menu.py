@@ -27,11 +27,11 @@ class BotMenuTests(unittest.TestCase):
                  zone="Europe/Moscow", send=False),
         ])
         settings = SimpleNamespace(suggestion_timezone="Europe/Moscow", mini_app_url="https://example.org/?v=1")
-        with patch("bot.main.get_settings", return_value=settings):
+        with patch("bot.texts.get_settings", return_value=settings), patch("bot.keyboards.get_settings", return_value=settings):
             text, markup = balance_card(user, store, {"a": "Миша", "b": "Мира"})
         self.assertIn("23.01.2027 в 19:00", text)
         self.assertIn("Мира · большая книга оплачена", text)
-        with patch("bot.main.get_settings", return_value=settings):
+        with patch("bot.texts.get_settings", return_value=settings), patch("bot.keyboards.get_settings", return_value=settings):
             packs, _ = balance_card(user, dict(store, book_counts={"b": 3}), {"b": "Мира"})
         self.assertIn("Мира · можно создать ещё 3 книги", packs)
         self.assertIn("Миша · осталось выпусков — 12", text)
@@ -64,7 +64,7 @@ class BotMenuTests(unittest.TestCase):
         self.assertTrue(all(button.web_app is None for row in keyboard.keyboard for button in row))
 
     def test_invite_explains_bonus_after_first_payment(self):
-        with patch("bot.main.BOT_USERNAME", "book_bot"):
+        with patch("bot.runtime.BOT_USERNAME", "book_bot"):
             user = SimpleNamespace(referral_code="abc")
             text = invite_text(user)
             markup = invite_markup(user)
@@ -94,14 +94,14 @@ class StartTests(unittest.IsolatedAsyncioTestCase):
     async def test_old_balance_keyboard_opens_updated_card(self):
         for label in (OLD_BALANCE, BALANCE):
             message = SimpleNamespace(text=label, from_user=object(), delete=AsyncMock())
-            with patch("bot.main.on_balance", new_callable=AsyncMock) as show:
+            with patch("bot.handlers_menu.on_balance", new_callable=AsyncMock) as show:
                 await on_navigation(message)
                 show.assert_awaited_once_with(message)
 
     async def test_creation_stays_available_below_greeting(self):
         for gift, label in [(True, "Создать мини-книгу"), (False, "Создать книгу")]:
             message = SimpleNamespace(text="/start", from_user=object(), answer=AsyncMock())
-            with patch("bot.main.remember_user", return_value=SimpleNamespace(gift_available=gift)):
+            with patch("bot.handlers_menu.remember_user", return_value=SimpleNamespace(gift_available=gift)):
                 await on_start(message)
             greeting, invitation = message.answer.await_args_list
             self.assertEqual(greeting.kwargs["reply_markup"], navigation_keyboard())
