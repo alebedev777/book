@@ -10,17 +10,17 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
-const { withCharacter, explain, canEditHero, bookChoices, bookFlow, progressSteps } = await vite.ssrLoadModule("/src/wizard.ts");
-const { WizardDock, WizardHeader } = await vite.ssrLoadModule("/src/WizardChrome.tsx");
-const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
+const { withCharacter, explain, canEditHero, bookChoices, bookFlow, progressSteps } = await vite.ssrLoadModule("/src/wizard/wizard.ts");
+const { WizardDock, WizardHeader } = await vite.ssrLoadModule("/src/ui/WizardChrome.tsx");
+const { WizardStage } = await vite.ssrLoadModule("/src/wizard/WizardStage.tsx");
 const { asWizard } = await import("./wizardFixture.mjs");
-const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
+const { screenCopy } = await vite.ssrLoadModule("/src/wizard/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
 const { DetailStep } = await vite.ssrLoadModule("/src/steps/DetailStep.tsx");
-const { storySelection } = await vite.ssrLoadModule("/src/wizardView.ts");
-const { orderForm } = await vite.ssrLoadModule("/src/orderForm.ts");
+const { storySelection } = await vite.ssrLoadModule("/src/wizard/wizardView.ts");
+const { orderForm } = await vite.ssrLoadModule("/src/api/orderForm.ts");
 const { WaitStep } = await vite.ssrLoadModule("/src/steps/WaitStep.tsx");
-const { bindViewport, releaseKeyboard } = await vite.ssrLoadModule("/src/telegram.ts");
+const { bindViewport, releaseKeyboard } = await vite.ssrLoadModule("/src/lib/telegram.ts");
 
 const props = {
   childName: "Лена", childAge: "4", classTitle: "Новый сад",
@@ -263,8 +263,8 @@ test("Фокус без перекрытия сохраняет навигаци
   assert.equal(root.dataset.keyboard, undefined);
 });
 
-const { contextOf, saveContext, savePerson, removePerson } = await vite.ssrLoadModule("/src/childContext.ts");
-const { demoProfile, saveDemoCharacter } = await vite.ssrLoadModule("/src/demo.ts");
+const { contextOf, saveContext, savePerson, removePerson } = await vite.ssrLoadModule("/src/wizard/childContext.ts");
+const { demoProfile, saveDemoCharacter } = await vite.ssrLoadModule("/src/api/demo.ts");
 const { ChildProfileStep } = await vite.ssrLoadModule("/src/steps/ChildProfileStep.tsx");
 
 test("Анкета показывает поведение и личные детали, прежние запреты не попадают в вопросы и счётчик", () => {
@@ -316,9 +316,9 @@ test("Демо сохраняет пропуск, профиль и близки
 });
 
 
-const { wizardActions } = await vite.ssrLoadModule("/src/wizardActions.ts");
-const { wizardGoBack } = await vite.ssrLoadModule("/src/wizardNav.ts");
-const { useChildContext } = await vite.ssrLoadModule("/src/useChildContext.ts");
+const { wizardActions } = await vite.ssrLoadModule("/src/wizard/wizardActions.ts");
+const { wizardGoBack } = await vite.ssrLoadModule("/src/wizard/wizardNav.ts");
+const { useChildContext } = await vite.ssrLoadModule("/src/wizard/useChildContext.ts");
 
 test("В профиле всегда три действия, повторное нажатие на вкладку не открывает создание", () => {
   for (const step of ["hero", "photo", "shop", "child_profile", "near_people", "door", "class", "own", "detail", "style", "confirm", "wait"]) {

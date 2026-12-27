@@ -1,4 +1,4 @@
-import { PhotoPicker } from "../PhotoPicker";
+import { PhotoPicker } from "../ui/PhotoPicker";
 import { ConsentCheckbox } from "../legal/consent";
 
 export function PhotoStep({

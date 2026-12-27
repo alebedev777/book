@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { NearPerson } from "../apiTypes";
-import type { PersonInput } from "../childContext";
-import { useObjectUrl } from "../useObjectUrl";
-import { PhotoPicker } from "../PhotoPicker";
-import { WideComposeField } from "../WideComposeField";
+import type { NearPerson } from "../api/apiTypes";
+import type { PersonInput } from "../wizard/childContext";
+import { useObjectUrl } from "../lib/useObjectUrl";
+import { PhotoPicker } from "../ui/PhotoPicker";
+import { WideComposeField } from "../ui/WideComposeField";
 
 const ROLES = ["Мама", "Папа", "Брат", "Сестра", "Бабушка", "Дедушка", "Друг", "Подруга", "Собака", "Кошка", "Воспитатель", "Другой"];
 const FREQUENCY = { daily: "Каждый день", sometimes: "Иногда", rarely: "Редко" } as const;

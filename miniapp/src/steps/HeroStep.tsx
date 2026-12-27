@@ -1,7 +1,7 @@
-import type { Character } from "../api";
-import { PhotoPicker } from "../PhotoPicker";
-import { HeroChildForm } from "../AgeField";
-import { latestReadyLook } from "../wizard";
+import type { Character } from "../api/api";
+import { PhotoPicker } from "../ui/PhotoPicker";
+import { HeroChildForm } from "../ui/AgeField";
+import { latestReadyLook } from "../wizard/wizard";
 
 export function HeroStep({
   creating,

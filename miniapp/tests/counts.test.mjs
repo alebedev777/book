@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 
 const vite = await createServer({ root: new URL("..", import.meta.url).pathname, server: { middlewareMode: true } });
-const { countForm, voices } = await vite.ssrLoadModule("/src/counts.ts");
+const { countForm, voices } = await vite.ssrLoadModule("/src/lib/counts.ts");
 
 test("склонение готовых книг и озвучек", () => {
   const books = (n) => countForm(n, "готовая книга", "готовые книги", "готовых книг");

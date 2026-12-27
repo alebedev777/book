@@ -1,5 +1,5 @@
-import { BookCover } from "../BookCover";
-import type { BookSource } from "../orderForm";
+import { BookCover } from "../ui/BookCover";
+import type { BookSource } from "../api/orderForm";
 
 export function ConfirmStep({
   preview,

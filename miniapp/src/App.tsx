@@ -1,10 +1,10 @@
 import { useLayoutEffect } from "react";
-import { Arrival } from "./Arrival";
-import { DeleteSheet } from "./DeleteSheet";
-import { SuggestionThanks } from "./ThanksScreen";
-import { useBookWizard, type BookWizard } from "./useBookWizard";
-import { WizardStage } from "./WizardStage";
-import { WizardDock, WizardHeader } from "./WizardChrome";
+import { Arrival } from "./ui/Arrival";
+import { DeleteSheet } from "./ui/DeleteSheet";
+import { SuggestionThanks } from "./ui/ThanksScreen";
+import { useBookWizard, type BookWizard } from "./wizard/useBookWizard";
+import { WizardStage } from "./wizard/WizardStage";
+import { WizardDock, WizardHeader } from "./ui/WizardChrome";
 
 export function App() {
   const wizard = useBookWizard();

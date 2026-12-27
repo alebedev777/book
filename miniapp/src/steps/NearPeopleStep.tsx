@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { NearPerson } from "../apiTypes";
-import type { PersonInput } from "../childContext";
+import type { NearPerson } from "../api/apiTypes";
+import type { PersonInput } from "../wizard/childContext";
 import { PersonForm } from "./PersonForm";
 
 const FREQUENCY = { daily: "Каждый день", sometimes: "Иногда", rarely: "Редко" } as const;

@@ -1,7 +1,7 @@
-import type { Order } from "../api";
-import { SupportButton } from "../SupportButton";
-import { BookCover } from "../BookCover";
-import { PHASES, phaseState } from "../progress";
+import type { Order } from "../api/api";
+import { SupportButton } from "../panels/SupportButton";
+import { BookCover } from "../ui/BookCover";
+import { PHASES, phaseState } from "../wizard/progress";
 
 export function WaitStep({
   order,

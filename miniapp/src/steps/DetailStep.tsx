@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { WideComposeField } from "../WideComposeField";
-import { REGISTER_LABELS, type Register } from "../wizard";
+import { WideComposeField } from "../ui/WideComposeField";
+import { REGISTER_LABELS, type Register } from "../wizard/wizard";
 
 export function DetailStep({
   compact = false,

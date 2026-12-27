@@ -10,8 +10,8 @@ test("Своя история открывает оба списка, а гот�
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => vite.close());
-  const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
-  const { LOCAL_DOORS } = await vite.ssrLoadModule("/src/catalog.ts");
+  const { WizardStage } = await vite.ssrLoadModule("/src/wizard/WizardStage.tsx");
+  const { LOCAL_DOORS } = await vite.ssrLoadModule("/src/api/catalog.ts");
   const { asWizard } = await import("./wizardFixture.mjs");
   const render = (state) => renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard({
     panel: null, whoCustom: "", sceneCustom: "", problem: "", register: "life", ...state,

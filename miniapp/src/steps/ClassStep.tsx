@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { Door } from "../api";
-import { OWN_DOOR, SCENES, type Scene } from "../wizard";
+import type { Door } from "../api/api";
+import { OWN_DOOR, SCENES, type Scene } from "../wizard/wizard";
 
 export function ClassStep({
   door,

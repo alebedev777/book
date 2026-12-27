@@ -1,7 +1,7 @@
-import type { Door } from "../api";
-import { doorFace } from "../catalog";
-import { ThemeGlyph } from "../ThemeGlyph";
-import { OWN_DOOR } from "../wizard";
+import type { Door } from "../api/api";
+import { doorFace } from "../api/catalog";
+import { ThemeGlyph } from "../ui/ThemeGlyph";
+import { OWN_DOOR } from "../wizard/wizard";
 
 export function DoorStep({
   doors,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, ViewTransition } from "react";
-import { WideComposeField } from "../WideComposeField";
-import { GREETING, type useOwnTalk } from "../ownTalk";
+import { WideComposeField } from "../ui/WideComposeField";
+import { GREETING, type useOwnTalk } from "../wizard/ownTalk";
 
 type Talk = ReturnType<typeof useOwnTalk>;
 

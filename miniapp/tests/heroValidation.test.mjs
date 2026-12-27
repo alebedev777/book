@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 
 const vite = await createServer({ root: new URL("..", import.meta.url).pathname, server: { middlewareMode: true } });
-const { sanitizeAge, validAge, validName } = await vite.ssrLoadModule("/src/heroValidation.ts");
+const { sanitizeAge, validAge, validName } = await vite.ssrLoadModule("/src/wizard/heroValidation.ts");
 
 test("возраст сохраняет 13 и не считается допустимым", () => {
   assert.equal(sanitizeAge("13"), "13");

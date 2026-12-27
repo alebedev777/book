@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ChildProfile } from "../apiTypes";
+import type { ChildProfile } from "../api/apiTypes";
 
 type Group = { key: Exclude<keyof ChildProfile, "avoid" | "personal_detail">; title: string; hint: string; options: string[] };
 const MAIN: Group[] = [
