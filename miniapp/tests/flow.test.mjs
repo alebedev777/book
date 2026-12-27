@@ -456,10 +456,8 @@ test("Прогресс платной книги учитывает тему, и
     title: "Выберите историю", lede: "", stepNumber: 2, stepCount: steps.length,
   }));
   assert.match(header, /Шаг <span class="step-index">2<\/span> из 5/);
-  assert.match(header, /aria-valuenow="2"/);
-  assert.match(header, /meter-seg done/);
-  assert.match(header, /meter-seg current/);
-  assert.equal([...header.matchAll(/meter-seg todo/g)].length, 3);
+  assert.match(header, /style="width:40%"/);
+  assert.match(header, /meter-tip/);
 });
 
 test("Готовая карточка ведёт к иллюстрациям и показывает завязку без пустого примера", () => {

@@ -58,9 +58,8 @@
   .client-text__field,
   .cover.working .cover-art::after,
   .progress > span,
-  .meter-seg,
-  .meter-seg.current::after,
-  .meter-now,
+  .meter > span,
+  .meter-tip,
   .arrival img,
   .mic.live::after {
     animation: none;
@@ -82,9 +81,8 @@ html[data-motion="off"] .client-text,
 html[data-motion="off"] .client-text__field,
 html[data-motion="off"] .cover.working .cover-art::after,
 html[data-motion="off"] .progress > span,
-html[data-motion="off"] .meter-seg,
-html[data-motion="off"] .meter-seg.current::after,
-html[data-motion="off"] .meter-now,
+html[data-motion="off"] .meter > span,
+html[data-motion="off"] .meter-tip,
 html[data-motion="off"] .arrival img,
 html[data-motion="off"] .mic.live::after {
   animation: none;

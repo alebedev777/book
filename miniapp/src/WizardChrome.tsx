@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Step } from "./wizard";
 import { tapHaptic } from "./telegram";
 
@@ -15,7 +15,7 @@ export function WizardHeader({
   stepNumber: number | null;
   stepCount: number;
 }) {
-  const current = stepNumber ?? 0;
+  const fill = stepNumber && stepCount > 0 ? Math.min(100, (stepNumber / stepCount) * 100) : 0;
   return (
     <header className="top">
       <div className={stepNumber ? "step-meta on" : "step-meta"} aria-hidden={stepNumber === null}>
@@ -23,21 +23,10 @@ export function WizardHeader({
           <p className="step-label">
             Шаг <span className="step-index">{stepNumber}</span>{stepNumber && stepCount > 1 ? ` из ${stepCount}` : ""}
           </p>
-          <div
-            className="meter"
-            role="progressbar"
-            aria-valuemin={1}
-            aria-valuemax={Math.max(stepCount, 1)}
-            aria-valuenow={current || undefined}
-            aria-label={stepNumber ? `Шаг ${stepNumber} из ${stepCount}` : undefined}
-            style={{ "--steps": Math.max(stepCount, 1), "--at": Math.max(current - 1, 0) } as CSSProperties}
-          >
-            {Array.from({ length: Math.max(stepCount, 1) }, (_, index) => {
-              const n = index + 1;
-              const state = !stepNumber ? "todo" : n < stepNumber ? "done" : n === stepNumber ? "current" : "todo";
-              return <span key={n} className={`meter-seg ${state}`} />;
-            })}
-            <i className="meter-now" />
+          <div className="meter" aria-hidden="true">
+            <span style={{ width: `${fill}%` }}>
+              {fill > 0 && <i className="meter-tip" />}
+            </span>
           </div>
         </div>
       </div>
