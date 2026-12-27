@@ -1,13 +1,12 @@
 import { BookPacks, bookLabel, packTitle } from "./BookPacks";
 import { useLayoutEffect, useState } from "react";
-import type { BookWizard } from "./useBookWizard";
-import type { Character, Period, Store } from "./apiTypes";
+import type { ShopWizard } from "./useBookWizard";
+import type { Character, Store } from "./apiTypes";
 import { Buy } from "./Buy";
-import { PortraitEditor } from "./PortraitEditor";
-import { explain } from "./wizard";
-import { post, rub } from "./shop";
+import { Retry, Schedule } from "./familyFrame";
+import { rub } from "./shop";
 
-export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
+export function SubscriptionPanel({ wizard: w }: { wizard: ShopWizard }) {
   const store = w.me?.store;
   // Browsing another child's subscription must not change the book in progress.
   const [picked, setPicked] = useState<string>();
@@ -62,7 +61,7 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
   </section>;
 }
 
-export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
+export function FamilyShop({ wizard: w }: { wizard: ShopWizard }) {
   const child = w.selectedCharacter!;
   const store = w.me!.store!;
   const period = store.subscriptions.find(s => s.hero === child.id);
@@ -109,7 +108,7 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
 }
 
 function PlanOffers({ wizard: w, product, single, subscription, canSubscribe, first, discount, subscriptionTitle, subscriptionLede }: {
-  wizard: BookWizard; product: BookWizard["bookProduct"]; single: number; subscription?: number;
+  wizard: ShopWizard; product: ShopWizard["bookProduct"]; single: number; subscription?: number;
   canSubscribe: boolean; first: boolean; discount?: number; subscriptionTitle: string; subscriptionLede: string;
 }) {
   const [focus, setFocus] = useState<"pack" | "subscription">("pack");
@@ -140,7 +139,7 @@ function PlanOffers({ wizard: w, product, single, subscription, canSubscribe, fi
 }
 
 function Checkout({ wizard: w, child, done }: {
-  wizard: BookWizard; child: Character; done: (data: Store) => void;
+  wizard: ShopWizard; child: Character; done: (data: Store) => void;
 }) {
   const { plan, bookProduct: product } = w;
   const store = w.me!.store!;
@@ -162,7 +161,7 @@ function Checkout({ wizard: w, child, done }: {
 }
 
 function MonthlyCheckout({ wizard: w, child, done }: {
-  wizard: BookWizard; child: Character; done: (data: Store) => void;
+  wizard: ShopWizard; child: Character; done: (data: Store) => void;
 }) {
   const [second, setSecond] = useState("");
   const [clock, setClock] = useState("19:00");
@@ -181,60 +180,4 @@ function MonthlyCheckout({ wizard: w, child, done }: {
       heroes={partner && first ? [child.id, partner.id] : [child.id]}
       title={partner && first ? `${child.name} и ${partner.name}` : child.name} done={done} />
   </div>;
-}
-
-function Schedule({ wizard: w, period, child }: { wizard: BookWizard; period: Period; child: Character }) {
-  const draft = w.scheduleDrafts[period.id];
-  const [open, setOpen] = useState(!period.next_at || !!draft);
-  const { theme, clock, style, send } = draft ?? period;
-  function change(patch: Partial<Pick<Period, "theme" | "clock" | "style" | "send">>) {
-    w.setScheduleDrafts(all => ({ ...all, [period.id]: { theme, clock, style, send, ...patch } }));
-  }
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    setBusy(true);
-    try {
-      w.updateStore(await post<Store>(`subscriptions/${period.id}`, w.initData,
-        { style, clock, theme: theme ?? "", send: String(send), zone: period.zone }));
-      w.setScheduleDrafts(all => ({ ...all, [period.id]: undefined }));
-      setError("");
-      setOpen(false);
-    } catch (e) { setError(explain(e)); }
-    finally { setBusy(false); }
-  }
-  return <div className="shop-card">
-    <strong>Подписка · {child.name}</strong>
-    {w.panel !== "subscription" && <div className="print-links">
-      <button className="text-link" onClick={() => w.onBeginEdit(child)}>Имя и фото</button>
-      <button className="text-link" onClick={() => w.onEditContext(child, "near_people")}>Близкие</button>
-      <button className="text-link" onClick={() => w.onEditContext(child, "child_profile")}>Интересы</button>
-    </div>}
-    <small>Осталось выпусков — {period.remaining}. {period.next_at
-      ? `Следующий — ${new Date(period.next_at).toLocaleString("ru-RU",{timeZone: period.zone, dateStyle:"short", timeStyle:"short"})}`
-      : "Выберите образы или оставьте автоматические. До старта книги сохраняются."}</small>
-    {period.remaining <= 3 && <small>Подписка скоро закончится. После последнего выпуска можно купить новый месяц.</small>}
-    {period.next_at && <button className="ghost" onClick={() => setOpen(!open)}>{open ? "Свернуть" : "Изменить образы и расписание"}</button>}
-    {open && <>
-      <label>Стиль<select value={style} onChange={e => change({ style: e.target.value })}>
-        {w.styles.map(s => <option key={s.id} value={s.id}>{s.title_ru}</option>)}
-      </select></label>
-      <PortraitEditor child={child} style={style} initData={w.initData} saved={w.refreshMe} />
-      <label>Время · {period.zone}<input type="time" value={clock} onChange={e => change({ clock: e.target.value })} /></label>
-      {!clock && <small role="alert">Укажите часы и минуты</small>}
-      <label>Идея для следующего выпуска<textarea maxLength={500} value={theme ?? ""} onChange={e => change({ theme: e.target.value })} placeholder="Если оставить пустым, мы придумаем сами" /></label>
-      <label className="check-line"><input type="checkbox" checked={send} onChange={e => change({ send: e.target.checked })} />Отправлять в чат</label>
-      {!send && <small>Книги продолжат появляться в библиотеке.</small>}
-      {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={!clock || busy} onClick={save}>{busy ? "Сохраняем…" : period.next_at ? "Сохранить расписание" : "Начать подписку"}</button>
-    </>}
-  </div>;
-}
-
-function Retry({ issue, wizard }: { issue: Store["failed"][number]; wizard: BookWizard }) {
-  const [error, setError] = useState("");
-  return <><button className="ghost" onClick={() => post<Store>(`subscriptions/retry/${issue.id}`, wizard.initData)
-    .then(wizard.updateStore).catch(e => setError(explain(e)))}>
-    Повторить выпуск · {issue.name} · {new Date(issue.date).toLocaleDateString("ru-RU")}
-  </button>{error && <small>{error}</small>}</>;
 }

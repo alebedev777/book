@@ -2,13 +2,13 @@ import { voiceOutcome, voices } from "./counts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Buy } from "./Buy";
 import { sendBook, type BookCard } from "./api";
-import type { BookWizard } from "./useBookWizard";
+import type { LibraryWizard } from "./useBookWizard";
 import { post, rub } from "./shop";
 import { explain } from "./wizard";
 
 const params = new URLSearchParams(globalThis.location?.search);
 
-export function Library({ wizard: w }: { wizard: BookWizard }) {
+export function Library({ wizard: w }: { wizard: LibraryWizard }) {
   const store = w.me!.store!;
   const books = [...(w.books ?? [])];
   const focused = params.get("video");

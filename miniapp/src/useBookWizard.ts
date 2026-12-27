@@ -1,7 +1,6 @@
-import { packTitle, type BookProduct } from "./BookPacks";
+import { packTitle } from "./BookPacks";
 import { useEffect, useState } from "react";
 import { fetchMe, getOrder, type Order } from "./api";
-import type { Period } from "./apiTypes";
 import { useOwnTalk } from "./ownTalk";
 import type { BookSource } from "./orderForm";
 import { screenCopy } from "./screenCopy";
@@ -13,20 +12,11 @@ import { useChildContext } from "./useChildContext";
 import { validAge, validName } from "./heroValidation";
 import { useHeroDraft } from "./useHeroDraft";
 import { useOrderWatch } from "./useOrderWatch";
+import { useShopPanels } from "./useShopPanels";
 import { useStoryDraft } from "./useStoryDraft";
-import { useSuggestionThanks } from "./useSuggestionThanks";
 import { canMove, storySelection } from "./wizardView";
 import { bookChoices, bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, progressSteps, type Scene, type Step } from "./wizard";
-import type { Panel } from "./WizardChrome";
-
-function sessionJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
+import { wizardGoBack, wizardGoNext } from "./wizardNav";
 
 export function useBookWizard() {
   const hero = useHeroDraft();
@@ -43,44 +33,23 @@ export function useBookWizard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [panel, setPanel] = useState<Panel | null>(() =>
-    /[?&](print|video|books)=/.test(location.search) ? "books" : null);
-  const [bookProduct, setBookProduct] = useState<BookProduct>("single");
-  const [plan, setPlan] = useState<"single" | "subscription" | null>(null);
-  const [shopRequested, setShopRequested] = useState(() => new URLSearchParams(location.search).has("shop"));
-  const [scheduleDrafts, setScheduleDrafts] = useState<Record<string, Pick<Period, "style" | "clock" | "theme" | "send"> | undefined>>({});
-  const { refreshBooks } = session;
   const loaded = me !== null;
-  useEffect(() => {
-    if (!initData || !panel || !loaded) return;
-    let cancelled = false;
-    const refresh = () => {
-      void refreshBooks();
-      void fetchMe(initData).then(v => { if (!cancelled) setMe(v); }).catch(() => undefined);
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 15000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [panel, initData, loaded, refreshBooks, setMe]);
-  const [panelWait, setPanelWait] = useState<Panel | null>(null);
-  const suggestionThanks = useSuggestionThanks(setPanel);
-  const [suggestion, setSuggestion] = useState(() => sessionJson("miniapp-suggestion", ""));
-  const [pickedBooks, setPickedBooks] = useState(() => {
-    const fromUrl = new URLSearchParams(location.search).getAll("video");
-    return fromUrl.length ? fromUrl : sessionJson<string[]>("miniapp-picked-books", []);
+  const shop = useShopPanels({
+    initData,
+    loaded,
+    refreshBooks: session.refreshBooks,
+    setMe,
+    books: session.books,
+    booksError: session.booksError,
+    referrals: session.referrals,
   });
-  const [voicePack, setVoicePack] = useState(() => sessionJson("miniapp-voice-pack", 0));
-  useEffect(() => {
-    if (suggestion.trim()) sessionStorage.setItem("miniapp-suggestion", JSON.stringify(suggestion));
-    else sessionStorage.removeItem("miniapp-suggestion");
-  }, [suggestion]);
-  useEffect(() => {
-    sessionStorage.setItem("miniapp-picked-books", JSON.stringify(pickedBooks));
-  }, [pickedBooks]);
-  useEffect(() => {
-    sessionStorage.setItem("miniapp-voice-pack", JSON.stringify(voicePack));
-  }, [voicePack]);
-  const [printing, setPrinting] = useState(() => new URLSearchParams(location.search).get("print"));
+  const {
+    panel, setPanel, bookProduct, setBookProduct, plan, setPlan,
+    shopRequested, setShopRequested, scheduleDrafts, setScheduleDrafts,
+    panelWait, setPanelWait, suggestion, setSuggestion, pickedBooks, setPickedBooks,
+    voicePack, setVoicePack, printing, setPrinting, suggestionThanks,
+  } = shop;
+  const { refreshBooks } = session;
   const printBook = session.books?.find(book => book.id === printing);
 
   const looksPending = me?.characters.some((character) => character.looks.some((look) => look.status === "pending"));
@@ -238,45 +207,29 @@ export function useBookWizard() {
     referralsReady: session.referrals !== null,
   });
   function goNext() {
-    if ((panel && !addingHero) || loading || !canAdvance) return;
-    if (step === "hero" && me?.store && selectedCharacter && !showCreateForm) {
-      const choices = bookChoices(me, selectedCharacter.id);
-      if (choices.length === 1) startBook(choices[0]);
-      else setStep("shop");
-      return;
-    }
-    if (step === "hero") setJourney(flow);
-    if (step === "child_profile") childContext.finishProfile();
-    else if (step === "near_people") childContext.finishPeople(context.people.length === 0);
-    else actions.goNext();
+    wizardGoNext({
+      panel, addingHero, loading, canAdvance, step,
+      hasStore: Boolean(me?.store),
+      selectedCharacter, showCreateForm,
+      choices: me && selectedCharacter ? bookChoices(me, selectedCharacter.id) : [],
+      flow,
+      finishProfile: () => childContext.finishProfile(),
+      finishPeople: (empty) => childContext.finishPeople(empty),
+      peopleCount: context.people.length,
+      startBook, setStep, setJourney,
+      actionsGoNext: actions.goNext,
+    });
   }
   function goBack() {
-    if (loading) return;
-    if (panel === "subscription") {
-      if (addingHero && step === "photo") setStep("hero");
-      else if (plan) setPlan(null);
-      else setPanel("profile");
-      setError(null);
-      return;
-    }
-    if (step === "shop" && plan) {
-      const was = plan;
-      setPlan(null);
-      if (was === "subscription") setBookProduct("single");
-    }
-    else if (step === "shop" || (step === "door" && me?.store)) setStep("hero");
-    else if (step === "child_profile" || step === "near_people") childContext.back(step);
-    else actions.goBack();
+    wizardGoBack({
+      loading, panel, addingHero, step, plan,
+      hasStore: Boolean(me?.store),
+      setStep, setPlan, setBookProduct: () => setBookProduct("single"), setPanel, setError,
+      contextBack: (current) => childContext.back(current),
+      actionsGoBack: actions.goBack,
+    });
   }
   useEnterAdvance(goNext, hero.editor !== null);
-
-  useEffect(() => {
-    if (!panelWait) return;
-    const ready = panelWait === "referrals" ? session.referrals !== null : session.books !== null || !!session.booksError;
-    if (!ready) return;
-    setPanel(panelWait);
-    setPanelWait(null);
-  }, [panelWait, session.books, session.booksError, session.referrals]);
 
   const picking = step === "hero" && !hero.creating && hasSaved;
   const copy = screenCopy({
@@ -286,6 +239,17 @@ export function useBookWizard() {
     orderStatus: order?.status,
     factStands: Boolean(facts.storyClass?.fact_stands),
     referralBonus: session.referrals?.bonus_books,
+    printBook: Boolean(printBook),
+    hasStore: Boolean(me?.store),
+    plan,
+    bookProduct,
+    packTitle: packTitle(bookProduct),
+    addingHero,
+    editor: Boolean(hero.editor),
+    classFactHint: facts.storyClass?.hint,
+    classFactLine: facts.storyClass?.line,
+    doorTitle: facts.door?.title_ru,
+    childName: hero.childName,
   });
   const steps = progressSteps(flow, journey, {
     store: Boolean(me?.store),
@@ -334,14 +298,7 @@ export function useBookWizard() {
     flow,
     stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
     stepCount: steps.length,
-    copy: panel === "books" && printBook && me?.store
-      ? { title: "Печать книги", lede: "Заполните заявку для расчёта стоимости." }
-      : (panel === "subscription" || (!panel && step === "shop")) && plan && !addingHero
-      ? { title: plan === "single" ? packTitle(bookProduct) : "Подписка на месяц", lede: "" }
-      : !panel && hero.editor ? { title: "Изменить героя", lede: "Изменения попадут в следующие книги." }
-      : !panel && step === "class" && facts.storyClass?.fact_stands ? { ...copy, title: facts.storyClass.hint, lede: facts.storyClass.line }
-      : !panel && step === "class" && facts.door ? { ...copy, title: facts.door.title_ru }
-      : !panel && step === "child_profile" ? { ...copy, title: `Ваш герой — ${hero.childName}` } : !panel && step === "near_people" ? { ...copy, title: "Рядом с ребёнком" } : copy,
+    copy,
     error,
     loading,
     order,
@@ -458,3 +415,15 @@ export function useBookWizard() {
 
 export type BookWizard = ReturnType<typeof useBookWizard>;
 
+export type ShopWizard = Pick<BookWizard,
+  | "me" | "savedCharacters" | "selectedCharacter" | "bookProduct" | "plan" | "setPlan"
+  | "updateStore" | "startBook" | "openPaidBook" | "editor" | "childContext" | "creating"
+  | "step" | "characterId" | "onChooseDraft" | "onBeginEdit" | "onEditContext" | "openPanel"
+  | "initData" | "styles" | "panel" | "scheduleDrafts" | "setScheduleDrafts" | "refreshMe"
+  | "stageRef" | "setBookProduct"
+>;
+
+export type LibraryWizard = Pick<BookWizard,
+  | "me" | "books" | "booksError" | "pickedBooks" | "setPickedBooks" | "printBook" | "setPrinting"
+  | "setVoicePack" | "stageRef" | "voicePack" | "initData" | "updateStore" | "refreshBooks"
+>;

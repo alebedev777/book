@@ -1,5 +1,5 @@
 import type { Order } from "../api";
-import { SupportButton } from "../panels";
+import { SupportButton } from "../SupportButton";
 import { BookCover } from "../BookCover";
 import { PHASES, phaseState } from "../progress";
 

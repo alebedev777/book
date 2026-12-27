@@ -55,23 +55,22 @@ export function wizardActions(input: {
     step, flow, hasSaved, own, canAdvance, facts, panel, setPanel, setPanelWait, booksReady, referralsReady,
   } = input;
 
-  function chooseLook(character: Character, style: string) {
+  function chooseHero(character: Character, style?: string) {
     hero.setCreating(false);
     hero.setCharacterId(character.id);
-    story.setStyleId(style);
+    if (style) story.setStyleId(style);
     hero.setChildName(character.name);
     hero.setChildAge(character.age ? String(character.age) : "");
     hero.setPhoto(null);
     hero.setPhotoRemoved(false);
   }
 
+  function chooseLook(character: Character, style: string) {
+    chooseHero(character, style);
+  }
+
   function chooseDraft(character: Character) {
-    hero.setCreating(false);
-    hero.setCharacterId(character.id);
-    hero.setChildName(character.name);
-    hero.setChildAge(character.age ? String(character.age) : "");
-    hero.setPhoto(null);
-    hero.setPhotoRemoved(false);
+    chooseHero(character);
   }
 
   function startCreate() {
