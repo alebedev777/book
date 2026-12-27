@@ -143,7 +143,8 @@ class FamilyJourney(unittest.TestCase):
             )
         )
         for module in (
-            "orders_service",
+            "order_context",
+            "order_submit",
             "worker.pictures",
             "worker.pipeline",
             "portraits",
@@ -155,13 +156,13 @@ class FamilyJourney(unittest.TestCase):
                     side_effect=lambda data, key, mime: self.assets.update({key: data}),
                 )
             )
-        for module in ("orders_service", "portraits"):
+        for module in ("order_context", "portraits"):
             self.enterContext(patch(f"app.{module}.download_bytes", side_effect=self.assets.__getitem__))
         for name in (
             "app.main.ensure_bucket",
             "app.worker.pipeline.celery_app.send_task",
-            "app.routers.orders.generate_book_task.apply_async",
-            "app.insights.record_insight",
+            "app.order_submit.generate_book_task.apply_async",
+            "app.worker.pipeline.record_insight",
         ):
             self.enterContext(patch(name))
         self.client = self.enterContext(TestClient(app))

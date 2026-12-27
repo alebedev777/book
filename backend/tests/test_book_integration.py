@@ -93,7 +93,7 @@ class WorkerTests(unittest.TestCase):
                 ),
             ),
             patch.object(pipeline.celery_app, "send_task"),
-            patch("app.insights.record_insight"),
+            patch.object(pipeline, "record_insight"),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

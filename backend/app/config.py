@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     suggestion_timezone: str = "Europe/Moscow"
     photo_ttl_days: int = 30
     max_pages: int = 10
+    gift_pages: int = 4
     story_max_attempts: int = Field(default=2, ge=1)
     mvp_pages: int = 10
     rate_limit_active_orders: int = 1

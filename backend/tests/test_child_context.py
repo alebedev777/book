@@ -230,9 +230,9 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("app.orders_service.reserve_order_book", AsyncMock()),
             patch(
-                "app.orders_service.download_bytes", return_value=b"photo"
+                "app.order_context.download_bytes", return_value=b"photo"
             ) as download,
-            patch("app.orders_service.upload_bytes") as upload,
+            patch("app.order_context.upload_bytes") as upload,
         ):
             await _commit_order(db, order, 42)
         self.assertEqual(len(order.child_context["people"]), 1)
