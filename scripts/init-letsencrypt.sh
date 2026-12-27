@@ -40,6 +40,8 @@ echo "→ Временный сертификат (чтобы nginx поднял
 "
 
 echo "→ Сборка и запуск приложения + nginx (временный сертификат)…"
+"${COMPOSE[@]}" up -d --build postgres
+"${COMPOSE[@]}" run --rm --build migrate
 "${COMPOSE[@]}" up -d --build postgres redis minio api worker beat bot miniapp nginx
 
 echo "→ Запрос боевого сертификата Let's Encrypt…"

@@ -100,8 +100,12 @@ curl -s https://book.ваш-домен.ru/health
 Дозапуск / обновление образов:
 
 ```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile miniapp up -d postgres
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile miniapp run --rm migrate
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile miniapp up -d --build
 ```
+
+Схему меняет только Alembic: сервис `migrate` делает `python -m app.migrate` до старта API.
 
 Логи:
 
@@ -130,7 +134,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile miniap
 ```bash
 cd /opt/book
 git pull
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile miniapp up -d --build
+./scripts/deploy-prod.sh
 ```
 
 ---

@@ -5,21 +5,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.db import engine
 from app.errors import AppError
-from app.models import Base
 from app.observability import configure_langfuse
 from app.routers import account, assets, catalog, characters, child_context, orders, payments, extras, portraits, theme_dialog
-from app.schema_patches import apply_schema_patches
 from app.storage import ensure_bucket
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_langfuse()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await conn.run_sync(apply_schema_patches)
     ensure_bucket()
     yield
 

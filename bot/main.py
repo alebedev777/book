@@ -7,7 +7,7 @@ from aiogram.types import BotCommand
 
 from app.client_threads import sync_topic_icons
 from app.config import get_settings
-from app.db import SessionLocal, ensure_schema
+from app.db import SessionLocal
 from bot import runtime
 from bot.handlers_books import on_book_navigation, on_book_video
 from bot.handlers_ideas import on_ideas
@@ -44,7 +44,6 @@ async def main() -> None:
     if not settings.bot_token:
         raise RuntimeError("BOT_TOKEN is required")
 
-    ensure_schema()
     async with SessionLocal() as session:
         await sync_topic_icons(session)
     bot = Bot(token=settings.bot_token)

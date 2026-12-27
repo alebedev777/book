@@ -23,9 +23,9 @@ def _tables() -> set[str]:
 
 
 def upgrade() -> None:
-    from app.schema_patches import apply_schema_patches
+    from app.schema_upgrade import apply_legacy_columns
 
-    apply_schema_patches(op.get_bind())
+    apply_legacy_columns(op.get_bind())
 
     if "payments" not in _tables():
         op.create_table(

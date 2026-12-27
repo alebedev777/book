@@ -22,14 +22,15 @@ echo "→ git pull origin $BRANCH"
 git pull origin "$BRANCH"
 echo "   $(git log -1 --oneline)"
 
+echo "→ alembic upgrade head"
+"${COMPOSE[@]}" up -d --build postgres
+"${COMPOSE[@]}" run --rm --build migrate
+
 echo "→ docker compose build & up (api, worker, bot, beat, miniapp)"
 "${COMPOSE[@]}" up -d --build api worker bot beat miniapp
 
 echo "→ nginx (пересоздать, чтобы не ловить 502 после смены IP miniapp)"
 "${COMPOSE[@]}" up -d --force-recreate nginx
-
-echo "→ alembic upgrade head"
-"${COMPOSE[@]}" exec -T api sh -c 'cd /app/backend && uv run alembic upgrade head'
 
 if [[ -n "${DEPLOY_DOMAIN:-}" ]]; then
   echo "→ проверка https://${DEPLOY_DOMAIN}/"

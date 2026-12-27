@@ -4,7 +4,7 @@ from alembic import op
 from sqlalchemy import text
 
 from app.models.pilot import PrintRequest, Subscription, VideoEntry
-from app.schema_patches import PILOT_COLUMNS, apply_pilot_schema
+from app.schema_upgrade import PILOT_COLUMNS, apply_pilot_schema
 
 revision = "011"
 down_revision = "010"

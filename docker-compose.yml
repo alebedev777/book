@@ -40,6 +40,24 @@ services:
     volumes:
       - miniodata:/data
 
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: python -m app.migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://book:book@postgres:5432/book
+      DATABASE_URL_SYNC: postgresql://book:book@postgres:5432/book
+    volumes:
+      - ./backend:/app/backend
+      - /app/backend/.venv
+      - ./shared:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -68,6 +86,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
 
   worker:
     build:
@@ -93,6 +113,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       api:
         condition: service_started
 
@@ -117,6 +139,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   bot:
     build:

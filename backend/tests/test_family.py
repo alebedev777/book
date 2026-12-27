@@ -122,7 +122,10 @@ class FamilyRules(unittest.TestCase):
 @unittest.skipUnless(os.getenv("PILOT_TEST_DB") == "isolated", "requires disposable PostgreSQL")
 class FamilyJourney(unittest.TestCase):
     def setUp(self):
+        from app.migrate import upgrade_schema
         from app.main import app
+
+        upgrade_schema()
 
         self.uid = uuid.uuid4().int % 10**12
         self.auth = urlencode({"user": '{"id":%s}' % self.uid, "hash": "dev-local-preview"})

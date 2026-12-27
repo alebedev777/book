@@ -1,6 +1,5 @@
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import worker_ready
 
 from app.config import get_settings
 from app.observability import configure_langfuse
@@ -40,10 +39,3 @@ celery_app.conf.update(
         },
     },
 )
-
-
-@worker_ready.connect
-def _prepare_schema(**_kwargs) -> None:
-    from app.db import ensure_schema
-
-    ensure_schema()
