@@ -149,9 +149,14 @@ function applyLayout(): void {
   const slice = viewportSlice();
   const released = Date.now() < releasedUntil;
   if (!slice && !fieldFocused()) releasedUntil = 0;
-  // Telegram may still report full height when a field first receives focus.
-  const open = !released && (fieldFocused() || (slice?.covered ?? 0) > 80);
-  if (!open && !slice) {
+  if (fieldFocused() && !editingHeight) {
+    editingWidth = window.innerWidth;
+    editingHeight = stableHeight();
+  }
+  const cover = slice?.covered ?? 0;
+  const shrunk = slice != null && editingHeight > 0 && editingHeight - slice.height > 48;
+  const open = !released && cover > 80 && shrunk;
+  if (!slice && !fieldFocused()) {
     editingHeight = 0;
     if (window.scrollY) pinPage();
   }
@@ -201,7 +206,6 @@ export function bindViewport(): () => void {
       editingWidth = window.innerWidth;
       editingHeight = stableHeight();
     }
-    setKeyboard(true);
     onViewport();
   };
   const onFocusOut = () => {

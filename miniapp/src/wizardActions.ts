@@ -12,6 +12,7 @@ import {
 import { contextOf } from "./childContext";
 import { orderForm, type BookSource } from "./orderForm";
 import type { useOwnTalk } from "./ownTalk";
+import { validAge, validName } from "./heroValidation";
 import { useHeroDraft } from "./useHeroDraft";
 import { useStoryDraft } from "./useStoryDraft";
 import { releaseKeyboard } from "./telegram";
@@ -100,7 +101,7 @@ export function wizardActions(input: {
   }
 
   async function saveEdit() {
-    if (!hero.editor || hero.editName.trim().length < 2 || !validAge(hero.editAge)) return;
+    if (!hero.editor || !validName(hero.editName) || !validAge(hero.editAge)) return;
     if (!initData) {
       setError(TELEGRAM_HINT);
       return;
@@ -221,7 +222,7 @@ export function wizardActions(input: {
     }
     const existing = !hero.creating && hero.characterId
       ? me?.characters.find((item) => item.id === hero.characterId) : null;
-    if ((!hero.photo && (hero.photoRemoved || !existing?.photo_url)) || !hero.consent || hero.childName.trim().length < 2 || !validAge(hero.childAge)) return;
+    if ((!hero.photo && (hero.photoRemoved || !existing?.photo_url)) || !hero.consent || !validName(hero.childName) || !validAge(hero.childAge)) return;
     const next = me?.store ? "hero" : flow[flow.indexOf("photo") + 1] ?? "door";
     if (existing && !hero.photo) {
       setStep(next);
@@ -311,4 +312,3 @@ export function wizardActions(input: {
   };
 }
 
-function validAge(value: string) { return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 12; }

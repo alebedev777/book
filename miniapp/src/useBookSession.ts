@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchBooks,
   fetchDoors,
@@ -14,12 +14,11 @@ import {
 import { FALLBACK_STYLES, LOCAL_DOORS } from "./catalog";
 import { DEMO_BOOKS, demoProfile, DEMO_REFERRALS, isDemo } from "./demo";
 import { getInitData, getTelegramUser, ready, bindViewport } from "./telegram";
-import { explain } from "./wizard";
+import { explain, TELEGRAM_HINT } from "./wizard";
 
-const PROFILE_WAIT_MS = 2200;
 const PROFILE_TIMEOUT_MS = 2500;
 
-export function useBookSession(onNeedCreate: () => void) {
+export function useBookSession() {
   const [initData, setInitData] = useState(() => getInitData());
   const telegramUser = useMemo(() => getTelegramUser(), []);
   const demo = useMemo(() => isDemo(), []);
@@ -30,33 +29,46 @@ export function useBookSession(onNeedCreate: () => void) {
   const [booksError, setBooksError] = useState<string | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [profileReady, setProfileReady] = useState(false);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [offlineCatalog, setOfflineCatalog] = useState(false);
+
+  const booksRequest = useRef(0);
+  const refreshBooks = useCallback(async () => {
+    const request = ++booksRequest.current;
+    try {
+      const next = await fetchBooks(initData);
+      if (request !== booksRequest.current) return;
+      setBooks(next);
+      setBooksError(null);
+    } catch (reason) {
+      if (request === booksRequest.current) setBooksError(explain(reason));
+    }
+  }, [initData]);
 
   useEffect(() => {
     ready();
-    const fresh = getInitData();
-    if (fresh) setInitData(fresh);
-    const unbindViewport = bindViewport();
+    return bindViewport();
+  }, []);
+
+  useEffect(() => {
     if (demo) {
       setMe(demoProfile());
       setBooks(DEMO_BOOKS);
       setReferrals(DEMO_REFERRALS);
-      setProfileLoaded(true);
       setProfileReady(true);
-      return () => unbindViewport();
+      return;
+    }
+    if (!initData) {
+      setProfileError(TELEGRAM_HINT);
+      setProfileReady(false);
+      return;
     }
 
     let cancelled = false;
-    fetchBooks(initData)
-      .then((next) => {
-        if (!cancelled) setBooks(next);
-      })
-      .catch((reason) => {
-        if (cancelled) return;
-        setBooks([]);
-        setBooksError(explain(reason));
-      });
+    setMe(null);
+    setProfileReady(false);
+    void refreshBooks();
     fetchReferrals(initData)
       .then((next) => {
         if (!cancelled) setReferrals(next);
@@ -65,14 +77,25 @@ export function useBookSession(onNeedCreate: () => void) {
         if (!cancelled) setReferrals({ count: 0, bonus_books: 3, invited: [] });
       });
 
-    const started = performance.now();
-    let timer = 0;
-    const reveal = () => {
-      const wait = Math.max(0, PROFILE_WAIT_MS - (performance.now() - started));
-      timer = window.setTimeout(() => {
-        if (!cancelled) setProfileReady(true);
-      }, wait);
-    };
+    const slow = window.setTimeout(() => {
+      if (!cancelled) {
+        setProfileError("Профиль загружается дольше обычного. Можно подождать или повторить загрузку.");
+      }
+    }, PROFILE_TIMEOUT_MS);
+    fetchMe(initData)
+      .then(profile => {
+        if (cancelled) return;
+        setMe(profile);
+        setProfileError("");
+        setProfileReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProfileError("Не удалось загрузить профиль. Попробуйте ещё раз.");
+          setProfileReady(false);
+        }
+      })
+      .finally(() => window.clearTimeout(slow));
 
     Promise.all([fetchDoors(), fetchStyles()])
       .then(([nextDoors, nextStyles]) => {
@@ -85,48 +108,20 @@ export function useBookSession(onNeedCreate: () => void) {
         if (!cancelled) setOfflineCatalog(true);
       });
 
-    if (!initData) {
-      onNeedCreate();
-      timer = window.setTimeout(() => {
-        if (cancelled) return;
-        setProfileLoaded(true);
-        setProfileReady(true);
-      }, PROFILE_WAIT_MS);
-      return () => {
-        cancelled = true;
-        window.clearTimeout(timer);
-        unbindViewport();
-      };
-    }
-
-    const profileTask = Promise.race([
-      fetchMe(initData),
-      new Promise<never>((_, reject) => {
-        window.setTimeout(() => reject(new Error("timeout")), PROFILE_TIMEOUT_MS);
-      }),
-    ]);
-    profileTask
-      .then((profile) => {
-        if (cancelled) return;
-        setMe(profile);
-        setProfileLoaded(true);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setOfflineCatalog(true);
-        setProfileLoaded(true);
-        onNeedCreate();
-      })
-      .finally(() => {
-        if (!cancelled) reveal();
-      });
-
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      unbindViewport();
+      booksRequest.current++;
+      window.clearTimeout(slow);
     };
-  }, [initData, demo, onNeedCreate]);
+  }, [initData, demo, attempt, refreshBooks]);
+
+  function retryProfile() {
+    setInitData(getInitData());
+    setProfileError("");
+    setProfileReady(false);
+    setMe(null);
+    setAttempt(n => n + 1);
+  }
 
   return {
     initData,
@@ -137,11 +132,12 @@ export function useBookSession(onNeedCreate: () => void) {
     doors,
     styles,
     books,
-    setBooks,
+    refreshBooks,
     booksError,
     referrals,
     profileReady,
-    profileLoaded,
+    profileError,
+    retryProfile,
     offlineCatalog,
   };
 }

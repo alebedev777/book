@@ -10,16 +10,21 @@ export function useOrderWatch(
 ) {
   useEffect(() => {
     if (!order?.id || order.status === "done" || order.status === "failed") return;
-    const timer = setInterval(async () => {
+    let cancelled = false;
+    async function poll() {
       try {
-        const next = await getOrder(order.id, initData);
+        const next = await getOrder(id, initData);
+        if (cancelled) return;
         setOrder(next);
-        if (next.status === "done" || next.status === "failed") clearInterval(timer);
+        if (next.status === "done" || next.status === "failed") return;
       } catch {
         /* retry */
       }
-    }, 2500);
-    return () => clearInterval(timer);
+      if (!cancelled) timer = window.setTimeout(poll, 2500);
+    }
+    const id = order.id;
+    let timer = window.setTimeout(poll, 2500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [order?.id, order?.status, initData, setOrder]);
 
   useEffect(() => {
@@ -34,8 +39,10 @@ export function useOrderWatch(
 
   useEffect(() => {
     if (!initData || (order?.status !== "done" && order?.status !== "failed")) return;
+    let cancelled = false;
     fetchMe(initData)
-      .then(setMe)
+      .then(profile => { if (!cancelled) setMe(profile); })
       .catch(() => undefined);
+    return () => { cancelled = true; };
   }, [order?.status, initData, setMe]);
 }

@@ -37,6 +37,7 @@ export function WizardHeader({
 export function WizardDock({
   addingHero,
   editing: editingHero,
+  editingProfile,
   loading,
   step,
   showBack,
@@ -58,6 +59,7 @@ export function WizardDock({
 }: {
   addingHero: boolean;
   editing: boolean;
+  editingProfile: boolean;
   loading: boolean;
   step: Step;
   showBack: boolean;
@@ -77,7 +79,7 @@ export function WizardDock({
   onOpenFlow: () => void;
   showMenu: boolean;
 }) {
-  const editing = !panel && editingHero;
+  const editing = !panel && (editingHero || editingProfile);
   const confirmLabel = freeBook
     ? (creditsLeft ? "Создать бесплатно" : "Пока недоступно")
     : (creditsLeft ? "Создать книгу" : "Нужна оплата");
@@ -122,7 +124,7 @@ export function WizardDock({
                 className="back"
                 tabIndex={view.editing || view.back ? 0 : -1}
                 disabled={loading}
-                onClick={view.editing ? onCancel : onBack}
+                onClick={view.editing && editingHero ? onCancel : onBack}
               >
                 {view.editing ? "Отмена" : "Назад"}
               </button>
@@ -131,8 +133,8 @@ export function WizardDock({
               <button
                 type="button"
                 className="primary"
-                disabled={editing ? !canSave || loading : !canAdvance || loading}
-                onClick={editing ? onSave : onNext}
+                disabled={loading || (editing && editingHero ? !canSave : !canAdvance)}
+                onClick={editing && editingHero ? onSave : onNext}
               >
                 {view.label}
               </button>

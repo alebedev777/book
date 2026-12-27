@@ -10,7 +10,8 @@ export function App() {
   const wizard = useBookWizard();
   const screenKey = wizard.panel === "subscription"
     ? `subscription:${wizard.addingHero ? wizard.step : wizard.plan ?? "plans"}`
-    : wizard.panel ?? (wizard.step === "near_people"
+    : wizard.panel ?? (wizard.step === "shop" ? `shop:${wizard.plan ?? "plans"}`
+    : wizard.step === "near_people"
     ? `near_people:${wizard.childContext.personEditor === "new" ? "new" : wizard.childContext.personEditor?.id ?? "list"}`
     : wizard.step === "hero" ? `hero:${wizard.editor?.id ?? (wizard.creating ? "new" : "list")}` : wizard.step);
 
@@ -18,7 +19,13 @@ export function App() {
     if (wizard.stageRef.current) wizard.stageRef.current.scrollTop = 0;
   }, [screenKey, wizard.stageRef]);
 
-  if (!wizard.profileReady) {
+  if ((!wizard.profileReady || !wizard.me) && wizard.profileError) {
+    return <div className="app profile-retry">
+      <p role="alert">{wizard.profileError}</p>
+      <button className="primary" onClick={wizard.retryProfile}>Повторить загрузку</button>
+    </div>;
+  }
+  if (!wizard.profileReady || !wizard.me) {
     return (
       <div className="app arrival-app">
         <Arrival />
@@ -27,7 +34,7 @@ export function App() {
   }
 
   return (
-    <div className={wizard.profileLoaded ? "app" : "app menu-pending"}>
+    <div className="app">
       <div
         className="app-column"
         inert={wizard.suggestionThanks ? true : undefined}
@@ -50,6 +57,7 @@ export function App() {
         <WizardDock
           addingHero={wizard.addingHero}
           editing={wizard.editor !== null}
+          editingProfile={wizard.step === "child_profile" && wizard.childContext.editingProfile}
           loading={wizard.loading}
           step={wizard.step}
           showBack={wizard.showBack}
@@ -67,7 +75,7 @@ export function App() {
           editingPerson={Boolean(wizard.childContext.personEditor)}
           onOpenPanel={wizard.openPanel}
           onOpenFlow={wizard.showFlow}
-          showMenu={wizard.profileLoaded}
+          showMenu
         />
         <DeleteSheet
           character={wizard.deleting}

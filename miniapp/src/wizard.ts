@@ -65,7 +65,7 @@ export function explain(error: unknown): string {
   }
   if (/init data|unauthorized/i.test(message)) return TELEGRAM_HINT;
   const messages: Record<string, string> = {
-    books: "Не удалось загрузить книги. Откройте раздел ещё раз.",
+    books: "Не удалось загрузить книги.",
     send_failed: "Не удалось отправить PDF. Попробуйте ещё раз.",
     invalid_image_type: "Выберите фото в формате JPG или PNG.",
     file_too_large: "Фото слишком большое. Выберите файл поменьше.",

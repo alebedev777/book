@@ -23,9 +23,14 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
   const preview = props.styleId ? stylePreview(props.styleId) : undefined;
   return (
     <>
-      {props.panel === "books" && props.books && (
-        props.me?.store ? <Library wizard={props} /> : <BooksPanel initData={props.initData} books={props.books} loadError={props.booksError} />
-      )}
+      {props.panel === "books" && <>
+        {props.booksError && !props.books?.length && <p className="error" role="alert">{props.booksError}{" "}
+          <button className="text-link" onClick={props.refreshBooks}>Обновить</button>
+        </p>}
+        {props.books && (props.books.length > 0 || !props.booksError) && (
+          props.me?.store ? <Library wizard={props} /> : <BooksPanel initData={props.initData} books={props.books} />
+        )}
+      </>}
       {props.panel === "referrals" && props.referrals && (
         <ReferralsPanel data={props.referrals} link={props.me?.referral_link || ""} />
       )}
@@ -40,11 +45,11 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       )}
       {props.panel === "subscription" && !props.addingHero && <SubscriptionPanel wizard={props} />}
       {props.panel === "suggest" && (
-        <SuggestPanel initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
+        <SuggestPanel text={props.suggestion} setText={props.setSuggestion} initData={props.initData} onBack={props.onSuggestBack} onSent={props.onSuggestionSent} />
       )}
 
       {props.panel === null && props.step === "child_profile" && (
-        <ChildProfileStep profile={props.childContext.profile} onChange={props.childContext.setProfile}
+        <ChildProfileStep editing={props.childContext.editingProfile} profile={props.childContext.profile} onChange={props.childContext.setProfile}
           loading={props.loading} onSkip={() => props.childContext.finishProfile(true)} />
       )}
       {props.panel === null && props.step === "near_people" && (
@@ -91,7 +96,8 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
       {props.panel === null && props.step === "detail" && (
         <DetailStep
           problem={props.problem}
-          hint={props.door?.classes.find((item) => item.id === props.classId)?.hint || "Что происходит у вас"}
+          literalOnly={props.storyClass?.fact_stands}
+          hint={props.storyClass?.hint || "Что происходит у вас"}
           register={props.register}
           onProblem={props.onProblem}
           onRegister={props.onRegister}
@@ -151,6 +157,7 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           styleTitle={props.styleTitle}
           registerLabel={props.registerLabel}
           source={props.source}
+          detailQuestion={props.storyClass?.fact_stands ? props.storyClass.hint : undefined}
           premise={props.storyClass?.detail_optional ? props.storyClass.promise : undefined}
           problem={props.own ? props.ownTheme : props.problem}
           ownTheme={props.own}
@@ -166,6 +173,9 @@ export function WizardStage({ wizard }: { wizard: BookWizard }) {
           classTitle={props.classTitle}
           portraitUrl={props.portraitUrl}
           onAnother={props.onAnother}
+          onReview={props.reviewFailedOrder}
+          loading={props.loading}
+          initData={props.initData}
         />
       )}
     </>

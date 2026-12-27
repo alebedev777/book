@@ -4,6 +4,14 @@
   box-shadow: none;
 }
 
+.profile-retry {
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.profile-retry .primary { flex: none; }
+
 .arrival {
   position: relative;
   flex: 1;

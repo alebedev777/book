@@ -1,3 +1,4 @@
+import { countForm, voices } from "./counts";
 import { useState } from "react";
 import { openSupport, sendBook, sendSuggestion, type BookCard, type Me, type Referrals } from "./api";
 import { WideComposeField } from "./WideComposeField";
@@ -22,13 +23,11 @@ function formatDate(value: string): string {
 export function BooksPanel({
   initData,
   books,
-  loadError,
 }: {
   initData: string;
   books: BookCard[];
-  loadError: string | null;
 }) {
-  const [error, setError] = useState<string | null>(loadError);
+  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
 
@@ -122,25 +121,9 @@ export function ReferralsPanel({ data, link }: { data: Referrals; link: string }
   );
 }
 
-export function ProfilePanel({
-  me,
-  generated,
-  initData,
-  onSuggest,
-  onSubscription,
-}: {
-  me: Me | null;
-  generated: number | undefined;
-  initData: string;
-  onSuggest: () => void;
-  onSubscription: () => void;
-}) {
+export function SupportButton({ initData, disabled }: { initData: string; disabled?: boolean }) {
   const [opening, setOpening] = useState(false);
   const [supportError, setSupportError] = useState<string | null>(null);
-  const name = me?.user.first_name || "Вы";
-  const photo = me?.user.photo_url;
-  const prepaid = Object.values(me?.store?.book_counts ?? {}).reduce((sum, n) => sum + n, 0);
-
   async function openSupportChat() {
     if (opening) return;
     const sessionInit = initData || getInitData();
@@ -160,6 +143,31 @@ export function ProfilePanel({
     }
   }
 
+  return <>
+      <button type="button" className="ghost" disabled={disabled || opening} onClick={() => void openSupportChat()}>
+        {opening ? "Открываем…" : "Поддержка"}
+      </button>
+      {supportError ? <p className="error">{supportError}</p> : null}
+  </>;
+}
+
+export function ProfilePanel({
+  me,
+  generated,
+  initData,
+  onSuggest,
+  onSubscription,
+}: {
+  me: Me | null;
+  generated: number | undefined;
+  initData: string;
+  onSuggest: () => void;
+  onSubscription: () => void;
+}) {
+  const name = me?.user.first_name || "Вы";
+  const photo = me?.user.photo_url;
+  const prepaid = Object.values(me?.store?.book_counts ?? {}).reduce((sum, n) => sum + n, 0);
+
   return (
     <div className="panel">
       <div className="profile-card">
@@ -170,32 +178,32 @@ export function ProfilePanel({
         </div>
       </div>
       <div className="stat-row">
-        <div className="stat"><strong>{generated ?? "…"}</strong><span>готовых книг</span></div>
+        <div className="stat"><strong>{generated ?? "…"}</strong><span>{countForm(generated ?? 0, "готовая книга", "готовые книги", "готовых книг")}</span></div>
         {(me?.payments_enabled || prepaid > 0) && <div className="stat"><strong>{(me?.books_balance ?? 0) + prepaid}</strong><span>на балансе</span></div>}
-        {me?.store && <div className="stat"><strong>{me.store.video_balance}</strong><span>озвучек</span></div>}
+        {me?.store && <div className="stat"><strong>{me.store.video_balance}</strong><span>{voices(me.store.video_balance)}</span></div>}
       </div>
       <button type="button" className="primary" onClick={onSubscription}>Подписка</button>
-      <button type="button" className="ghost" disabled={opening} onClick={() => void openSupportChat()}>
-        {opening ? "Открываем…" : "Поддержка"}
-      </button>
+      <SupportButton initData={initData} />
       <button type="button" className="ghost" onClick={onSuggest}>
         Предложить улучшение
       </button>
-      {supportError ? <p className="error">{supportError}</p> : null}
     </div>
   );
 }
 
 export function SuggestPanel({
+  text,
+  setText,
   initData,
   onBack,
   onSent,
 }: {
   initData: string;
+  text: string;
+  setText: (value: string) => void;
   onBack: () => void;
   onSent: () => void;
 }) {
-  const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canSend = text.trim().length >= 2;
@@ -206,6 +214,7 @@ export function SuggestPanel({
     setError(null);
     try {
       await sendSuggestion(initData, text.trim());
+      setText("");
       onSent();
     } catch (reason) {
       setError(explain(reason));

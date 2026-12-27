@@ -45,7 +45,7 @@ export function DetailStep({
       id="story-problem"
       value={problem}
       onChange={onProblem}
-      placeholder={hint}
+      placeholder={compact && literalOnly ? "Ваш ответ" : hint}
       maxLength={2000}
       label={compact ? undefined : "Какая деталь у вас своя?"}
       onSend={onSend}
@@ -75,7 +75,7 @@ export function DetailStep({
             if (!expanded) setMounted(true);
             setExpanded(!expanded);
           }}>
-          {problem.trim() ? "Изменить свою деталь" : literalOnly ? "Какие слова уже слышал ребёнок?" : "Добавить свою деталь"}
+          {literalOnly ? (problem.trim() ? "Изменить ответ" : "Добавить ответ") : problem.trim() ? "Изменить свою деталь" : "Добавить свою деталь"}
         </button>
         <div ref={reveal} id={contentId} className="card-detail-reveal" inert={!expanded}>
           <div className="card-detail-clip">

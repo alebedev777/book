@@ -1,5 +1,5 @@
 import { BookPacks, bookLabel, packTitle } from "./BookPacks";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { BookWizard } from "./useBookWizard";
 import type { Character, Period, Store } from "./apiTypes";
 import { Buy } from "./Buy";
@@ -27,18 +27,7 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
     setPicked(child?.id);
     w.setPlan(null);
   };
-  if (w.plan === "single" && !store.prices[w.bookProduct]) {
-    return <p className="quiet">Этот вариант больше недоступен. Вернитесь к выбору количества книг.</p>;
-  }
-  if (child && w.plan === "single" && !owned && single) {
-    return <section className="family">
-      <p>{product === "single" ? "Выберите тему и стиль после покупки." : "Все книги для одного героя. Для каждой можно выбрать свою тему и стиль."}</p>
-      <Buy initData={w.initData} product={product} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
-    </section>;
-  }
-  if (child && w.plan === "subscription" && canSubscribe) {
-    return <section className="family"><MonthlyCheckout wizard={w} child={child} done={done} /></section>;
-  }
+  if (child && w.plan) return <Checkout wizard={w} child={child} done={done} />;
   return <section className="family plans">
     {w.savedCharacters.length > 1 ? <label>Герой
       <select value={child.id} onChange={e => setPicked(e.target.value)}>
@@ -57,14 +46,10 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
         (w.step === "hero" || w.step === "shop" || w.characterId === child.id)
         ? <button className="primary" onClick={() => w.openPaidBook(child)}>Выбрать тему</button>
         : <small>Герой · {child.name}. Завершите текущий шаг, чтобы выбрать тему.</small>}
-    </div> : !!single && <BookPacks prices={store.prices} product={product}
-      select={w.setBookProduct} proceed={() => w.setPlan("single")} />}
-    {!!canSubscribe && <button className="product" onClick={() => w.setPlan("subscription")}>
-      <strong>{first ? "Подписка на месяц" : "Второй герой"}</strong>
-      {first && <b>{rub(subscription)}</b>}
-      <small>{first ? "По книге каждый день, всего 30 книг. Настройте портреты и время доставки. Без автопродления." : "Ещё одна книга каждый день до конца действующей подписки."}</small>
-      {!!store.discount && <em>Скидка на второго героя — {store.discount}%</em>}
-    </button>}
+    </div> : !!single && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
+      canSubscribe={Boolean(canSubscribe)} first={first} discount={store.discount}
+      subscriptionTitle={first ? "Подписка на месяц" : "Второй герой"}
+      subscriptionLede={first ? "По книге каждый день, всего 30 книг. Настройте портреты и время доставки. Без автопродления." : "Ещё одна книга каждый день до конца действующей подписки."} />}
     {!period && !owned && !single && !canSubscribe
       ? <p className="quiet">Сейчас оформить покупку нельзя.</p>
       : !period && <small>В каждой книге 10 страниц истории и 2 панорамных разворота без текста.</small>}
@@ -75,7 +60,6 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
 export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
   const child = w.selectedCharacter!;
   const store = w.me!.store!;
-  const [mode, setMode] = useState("");
   const period = store.subscriptions.find(s => s.hero === child.id);
   const owned = store.singles.includes(child.id);
   const { single, subscription } = store.prices;
@@ -84,14 +68,12 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
   const first = !store.subscriptions.length;
   const discount = store.discount ? ` · второй герой −${store.discount}%` : "";
   const done = (data: Store) => {
+    const startedSingle = w.plan === "single";
     w.updateStore(data);
-    setMode("");
-    if (mode === "single") {
-      w.startBook("single");
-      return;
-    }
-    requestAnimationFrame(() => document.querySelector(".family")?.scrollIntoView({ block: "start" }));
+    w.setPlan(null);
+    if (startedSingle) w.startBook("single");
   };
+  if (w.plan) return <Checkout wizard={w} child={child} done={done} />;
   return <section className="family">
     {w.savedCharacters.length > 1 ? <label>Герой
       <select value={child.id} onChange={event => {
@@ -110,23 +92,69 @@ export function FamilyShop({ wizard: w }: { wizard: BookWizard }) {
       <button className="primary" onClick={() => w.openPanel("books")}>Открыть библиотеку</button>}
     {owned && <button className="primary" onClick={() => w.startBook("single")}>Выбрать тему · осталось {remaining}</button>}
     {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
-    {!!single && !owned && (mode === "single" ? <>
-      <Buy initData={w.initData} product={product} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
-      <button className="text-link" onClick={() => setMode("")}>Изменить количество</button>
-    </> : <BookPacks prices={store.prices} product={product} select={w.setBookProduct} proceed={() => setMode("single")} />)}
-    {subscription && !period && store.subscriptions.length < 2 && <>
-      <button className="product" aria-expanded={mode === "sub"} onClick={() => setMode(mode === "sub" ? "" : "sub")}>
-        <strong>{first ? "Книга каждый день" : "Подключить второго героя"}</strong>
-        <b>{first ? rub(subscription) : "Расчёт"}</b>
-        <small>{first ? "30 больших книг, выбор и правки портретов семьи" : "На оставшиеся дни подписки"}{discount}</small>
-      </button>
-      {mode === "sub" && <MonthlyCheckout wizard={w} child={child} done={done} />}
-    </>}
+    {!!single && !owned && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
+      canSubscribe={Boolean(subscription && !period && store.subscriptions.length < 2)} first={first} discount={store.discount}
+      subscriptionTitle={first ? "Книга каждый день" : "Подключить второго героя"}
+      subscriptionLede={`${first ? "30 больших книг, выбор и правки портретов семьи" : "На оставшиеся дни подписки"}${discount}`} />}
     {store.subscriptions.filter(s => !s.next_at && s.hero !== child.id).map(s => {
       const other = w.savedCharacters.find(c => c.id === s.hero);
       return other && <button key={s.id} className="ghost" onClick={() => w.onChooseDraft(other)}>Закончить настройку · {other.name}</button>;
     })}
   </section>;
+}
+
+function PlanOffers({ wizard: w, product, single, subscription, canSubscribe, first, discount, subscriptionTitle, subscriptionLede }: {
+  wizard: BookWizard; product: BookWizard["bookProduct"]; single: number; subscription?: number;
+  canSubscribe: boolean; first: boolean; discount?: number; subscriptionTitle: string; subscriptionLede: string;
+}) {
+  const [focus, setFocus] = useState<"pack" | "subscription">("pack");
+  useLayoutEffect(() => {
+    if (!w.plan) setFocus("pack");
+  }, [w.plan]);
+  const choosePack = (key: typeof product) => {
+    setFocus("pack");
+    w.setPlan(null);
+    w.setBookProduct(key);
+  };
+  const chooseSubscription = () => {
+    setFocus("subscription");
+    w.setPlan("subscription");
+    queueMicrotask(() => w.stageRef.current?.scrollTo({ top: 0, behavior: "smooth" }));
+  };
+  return <>
+    <BookPacks prices={w.me!.store!.prices} product={product} showProceed={focus === "pack"}
+      select={choosePack} proceed={() => { setFocus("pack"); w.setPlan("single"); }} />
+    {canSubscribe && subscription && <button type="button" className={`product${focus === "subscription" ? " on" : ""}`}
+      aria-pressed={focus === "subscription"} onClick={chooseSubscription}>
+      <strong>{subscriptionTitle}</strong>
+      {first && <b>{rub(subscription)}</b>}
+      <small>{subscriptionLede}</small>
+      {!!discount && <em>Скидка на второго героя — {discount}%</em>}
+    </button>}
+  </>;
+}
+
+function Checkout({ wizard: w, child, done }: {
+  wizard: BookWizard; child: Character; done: (data: Store) => void;
+}) {
+  const { plan, bookProduct: product } = w;
+  const store = w.me!.store!;
+  const { single, subscription } = store.prices;
+  const owned = store.singles.includes(child.id);
+  const canSubscribe = subscription && !store.subscriptions.some(s => s.hero === child.id) && store.subscriptions.length < 2;
+  if (plan === "single" && !store.prices[w.bookProduct]) {
+    return <p className="quiet">Этот вариант больше недоступен. Вернитесь к выбору количества книг.</p>;
+  }
+  if (plan === "single" && !owned && single) {
+    return <section className="family">
+      <p>{product === "single" ? "Выберите тему и стиль после покупки." : "Все книги для одного героя. Для каждой можно выбрать свою тему и стиль."}</p>
+      <Buy initData={w.initData} product={product} label={`Купить · ${packTitle(product)}`} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
+    </section>;
+  }
+  if (plan === "subscription" && canSubscribe) {
+    return <section className="family"><MonthlyCheckout wizard={w} child={child} done={done} /></section>;
+  }
+  return <p className="quiet">Тарифы изменились. Вернитесь к выбору.</p>;
 }
 
 function MonthlyCheckout({ wizard: w, child, done }: {
@@ -144,9 +172,10 @@ function MonthlyCheckout({ wizard: w, child, done }: {
           {w.savedCharacters.filter(c => c.id !== child.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></label>}</>}
     {first && w.savedCharacters.length > 1 && <small>У каждого героя будет своя книга каждый день.</small>}
-    {!!clock && <Buy key={second + clock} initData={w.initData} product="subscription" clock={clock}
+    {!clock && <small role="alert">Укажите часы и минуты</small>}
+    <Buy key={second} initData={w.initData} product="subscription" label="Оформить подписку" clock={clock}
       heroes={partner && first ? [child.id, partner.id] : [child.id]}
-      title={partner && first ? `${child.name} и ${partner.name}` : child.name} done={done} />}
+      title={partner && first ? `${child.name} и ${partner.name}` : child.name} done={done} />
   </div>;
 }
 
@@ -188,6 +217,7 @@ function Schedule({ wizard: w, period, child }: { wizard: BookWizard; period: Pe
       </select></label>
       <PortraitEditor child={child} style={style} initData={w.initData} saved={w.refreshMe} />
       <label>Время · {period.zone}<input type="time" value={clock} onChange={e => change({ clock: e.target.value })} /></label>
+      {!clock && <small role="alert">Укажите часы и минуты</small>}
       <label>Идея для следующего выпуска<textarea maxLength={500} value={theme ?? ""} onChange={e => change({ theme: e.target.value })} placeholder="Если оставить пустым, мы придумаем сами" /></label>
       <label className="check-line"><input type="checkbox" checked={send} onChange={e => change({ send: e.target.checked })} />Отправлять в чат</label>
       {!send && <small>Книги продолжат появляться в библиотеке.</small>}

@@ -1,9 +1,4 @@
-function cleanAge(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 2);
-  if (!digits) return "";
-  if (Number(digits) > 12) return digits.slice(0, 1);
-  return digits;
-}
+import { sanitizeAge, validAge, validName } from "./heroValidation";
 
 export function HeroChildForm({
   nameId,
@@ -20,6 +15,8 @@ export function HeroChildForm({
   onName: (next: string) => void;
   onAge: (next: string) => void;
 }) {
+  const invalidName = Boolean(name) && !validName(name);
+  const invalidAge = Boolean(age) && !validAge(age);
   return (
     <div className="hero-form">
       <label className="hero-form__label" htmlFor={nameId}>
@@ -28,6 +25,8 @@ export function HeroChildForm({
       <input
         id={nameId}
         className="hero-form__name"
+        aria-invalid={invalidName}
+        aria-describedby={invalidName ? nameId + "-error" : undefined}
         value={name}
         placeholder="Имя"
         enterKeyHint="next"
@@ -39,6 +38,7 @@ export function HeroChildForm({
         }}
         onChange={(event) => onName(event.target.value)}
       />
+      {invalidName && <small id={nameId + "-error"} className="error">Введите хотя бы два символа, включая букву.</small>}
       <div className="hero-form__age">
         <label className="hero-form__age-label" htmlFor={ageId}>
           Возраст
@@ -52,14 +52,16 @@ export function HeroChildForm({
           autoComplete="off"
           placeholder="6"
           value={age}
-          maxLength={2}
+          aria-invalid={invalidAge}
+          aria-describedby={invalidAge ? ageId + "-error" : undefined}
           onPointerDown={(event) => {
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
           }}
-          onChange={(event) => onAge(cleanAge(event.target.value))}
+          onChange={(event) => onAge(sanitizeAge(event.target.value))}
         />
       </div>
+      {invalidAge && <small id={ageId + "-error"} className="error">Укажите возраст от 1 до 12 лет.</small>}
     </div>
   );
 }

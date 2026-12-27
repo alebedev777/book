@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { Character } from "./api";
 import { useObjectUrl } from "./useObjectUrl";
 
@@ -17,7 +17,6 @@ export function useHeroDraft() {
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const editPhotoUrl = useObjectUrl(editPhoto);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const askCreate = useCallback(() => setCreating(true), []);
 
   return {
     creating,
@@ -46,6 +45,5 @@ export function useHeroDraft() {
     editPhotoUrl,
     pendingDelete,
     setPendingDelete,
-    askCreate,
   };
 }

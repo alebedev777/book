@@ -13,6 +13,7 @@ export function ConfirmStep({
   registerLabel,
   source,
   premise,
+  detailQuestion,
   problem,
   ownTheme,
   creditsLeft,
@@ -30,6 +31,7 @@ export function ConfirmStep({
   registerLabel: string;
   source: BookSource;
   premise?: string;
+  detailQuestion?: string;
   problem: string;
   ownTheme?: boolean;
   creditsLeft: boolean;
@@ -51,7 +53,7 @@ export function ConfirmStep({
         {!ownTheme && <li><span>Тема</span><strong>{classTitle}</strong></li>}
         {premise && <li className="story"><span>Завязка</span><strong>{premise}</strong></li>}
         {problem.trim() && <li className="story">
-          <span>{ownTheme ? "Ваша тема" : "Ваш пример"}</span>
+          <span>{ownTheme ? "Ваша тема" : detailQuestion || "Ваш пример"}</span>
           <strong>{problem.trim()}</strong>
         </li>}
         {whoTitle && <li><span>О ком</span><strong>{whoTitle}</strong></li>}
@@ -62,9 +64,10 @@ export function ConfirmStep({
       {offlineCatalog && (
         <p className="note">Нет связи. Проверьте интернет и откройте приложение снова.</p>
       )}
-      {paymentsEnabled && source !== "free" && (
+      {!creditsLeft && <p className="note">Сейчас эта книга недоступна. Проверьте остаток в профиле.</p>}
+      {creditsLeft && paymentsEnabled && source !== "free" && (
         <p className="note">
-          {creditsLeft ? (source === "single" ? "Разовая книга уже оплачена." : "Спишем одну книгу с баланса.") : "Проверьте доступные покупки."}
+          {source === "single" ? "Разовая книга уже оплачена." : "Спишем одну книгу с баланса."}
         </p>
       )}
       <BookCover image={preview} title={ownTheme ? childName.trim() : classTitle} photo={portraitUrl} />

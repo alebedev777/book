@@ -87,14 +87,6 @@ html[data-keyboard="open"] .suggest-actions {
 
 .suggest-actions { transition: opacity var(--focus-move); }
 
-.app.menu-pending {
-  --dock-space: 88px;
-}
-
-.app.menu-pending .dock {
-  bottom: calc(12px + env(safe-area-inset-bottom));
-}
-
 .menu-bar button {
   display: grid;
   place-items: center;

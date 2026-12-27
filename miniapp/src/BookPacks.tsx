@@ -1,12 +1,11 @@
+import { countForm } from "./counts";
 import { rub } from "./shop";
 
 const sizes = { single: 1, book_3: 3, book_5: 5, book_10: 10 };
 export type BookProduct = keyof typeof sizes;
 
 export function bookLabel(n: number) {
-  const end = n % 10;
-  const word = n % 100 >= 11 && n % 100 <= 14 ? "книг" : end === 1 ? "книга" : end >= 2 && end <= 4 ? "книги" : "книг";
-  return `${n} ${word}`;
+  return `${n} ${countForm(n, "книга", "книги", "книг")}`;
 }
 
 export function packTitle(product: BookProduct) {
@@ -27,8 +26,8 @@ function Spines({ count }: { count: number }) {
   </svg>;
 }
 
-export function BookPacks({ prices, product, select, proceed }: {
-  prices: Record<string, number>; product: BookProduct; select: (key: BookProduct) => void; proceed: () => void;
+export function BookPacks({ prices, product, select, proceed, showProceed = true }: {
+  prices: Record<string, number>; product: BookProduct; select: (key: BookProduct) => void; proceed: () => void; showProceed?: boolean;
 }) {
   const count = sizes[product];
   const total = prices[product];
@@ -43,6 +42,6 @@ export function BookPacks({ prices, product, select, proceed }: {
     </div>
     <small aria-live="polite">{count === 1 ? "Выберите тему и стиль иллюстраций" :
       `${total % count ? "≈ " : ""}${rub(total / count)} за книгу · ${saving > 0 ? "экономия " + rub(saving) : "один герой"}`}</small>
-    <button className="primary" type="button" onClick={proceed}>Продолжить · {bookLabel(count)}</button>
+    {showProceed && <button className="primary" type="button" onClick={proceed}>Продолжить · {bookLabel(count)} · {rub(total)}</button>}
   </section>;
 }

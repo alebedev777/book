@@ -272,14 +272,12 @@ textarea:focus {
   border-color: var(--accent);
 }
 
-.stage:has(.gallery),
 .stage:has(.invite-panel:not(.empty)) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.stage:has(.gallery) > .step-pane,
 .stage:has(.invite-panel:not(.empty)) > .step-pane {
   flex: 1;
   min-height: 0;

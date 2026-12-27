@@ -1,14 +1,23 @@
+.stage:has(.gallery),
+.stage:has(.gallery) > .step-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage:has(.gallery) > .step-pane,
 .gallery {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+}
+
+.gallery {
   margin-inline: -18px;
   display: flex;
   flex-direction: column;
 }
 
 .snap {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 min(45vh, 320px);
+  min-height: min(45vh, 320px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -87,6 +96,7 @@
 }
 
 .style-caption h2 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: Fraunces, Georgia, serif;
   font-size: 1.7rem;

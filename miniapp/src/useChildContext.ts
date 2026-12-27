@@ -40,8 +40,9 @@ export function useChildContext(input: {
     setStep(step);
     setError(null);
   }
+  const editingProfile = returnTo !== null || contextOf(character).profile_status !== "unseen";
   function finishProfile(skip = false) {
-    if (!character) return;
+    if (!character || (skip && editingProfile)) return;
     void mutate(() => saveContext(character.id, initData, skip
       ? { profile_status: "skipped" }
       : { profile, profile_status: "completed" }), () => {
@@ -66,7 +67,7 @@ export function useChildContext(input: {
     setError(null);
   }
   return {
-    profile, setProfile, editing: returnTo !== null, open, back, finishProfile, finishPeople, personEditor, setPersonEditor,
+    profile, setProfile, editingProfile, editing: returnTo !== null, open, back, finishProfile, finishPeople, personEditor, setPersonEditor,
     savePerson: (personId: string, values: PersonInput, photo: File | null) => {
       if (!character) return;
       return mutate(() => savePerson(character.id, personId, initData, values, photo), () => setPersonEditor(null));

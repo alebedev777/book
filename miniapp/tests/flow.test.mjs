@@ -109,7 +109,7 @@ test("Своя тема показывает слова родителя без 
   assert.ok(html.includes(props.problem));
   assert.doesNotMatch(html, /Своя тема|Без волшебства|Дверь/);
   assert.match(html, /Спишем одну книгу/);
-  assert.match(confirm({ creditsLeft: false }), /доступные покупки/);
+  assert.match(confirm({ creditsLeft: false }), /Проверьте остаток/);
 });
 
 test("При сбое нет обещания PDF, технических деталей и индикатора прогресса", () => {
@@ -118,7 +118,7 @@ test("При сбое нет обещания PDF, технических дет
     order: { status: "failed", error_message: "INTERNAL_ERROR" },
   }));
   assert.match(copy.title, /Не удалось/);
-  assert.match(html, /Начать заново/);
+  assert.match(html, /Вернуться к подтверждению.*Поддержка.*Очистить и начать заново/);
   assert.doesNotMatch(copy.lede + html + explain(new Error("INTERNAL_ERROR")), /PDF|INTERNAL_ERROR|progress/);
 });
 
@@ -137,7 +137,7 @@ function animationFrames() {
   };
 }
 
-test("Поле прячет навигацию, а смена шага возвращает её до закрытия клавиатуры", (t) => {
+test("Экранная клавиатура прячет навигацию, а смена шага возвращает её до закрытия клавиатуры", (t) => {
   const frames = animationFrames();
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
   const styles = new Map();
@@ -153,7 +153,7 @@ test("Поле прячет навигацию, а смена шага возв�
     delete globalThis.HTMLTextAreaElement;
   });
   const unbind = bindViewport();
-  assert.equal(root.dataset.keyboard, "open");
+  assert.equal(root.dataset.keyboard, undefined);
   const stage = { scrollTop: 0, getBoundingClientRect: () => ({ top: 100, bottom: viewport.height }) };
   document.activeElement.closest = () => stage;
   document.activeElement.getBoundingClientRect = () => ({
@@ -186,7 +186,7 @@ test("Поле прячет навигацию, а смена шага возв�
   unbind();
 });
 
-test("Имя, возраст и сообщения скрывают кнопки, включая ввод сразу после смены шага", (t) => {
+test("Фокус без перекрытия сохраняет навигацию, закрытие клавиатуры не требует потери фокуса", (t) => {
   const frames = animationFrames();
   const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
   const root = { style: { setProperty() {} }, dataset: {}, removeAttribute() { delete this.dataset.keyboard; } };
@@ -235,7 +235,8 @@ test("Имя, возраст и сообщения скрывают кнопки
     field.getBoundingClientRect = () => ({ top: 120, bottom: 160, height: 40 });
     focus(field);
     assert.equal(stage.scrollTop, 0);
-    assert.equal(root.dataset.keyboard, "open", "Focus and name → age must keep the buttons hidden");
+    frames.flush();
+    assert.equal(root.dataset.keyboard, undefined);
     viewport.height = window.innerHeight = 460;
     viewport.dispatchEvent(new Event("resize"));
     frames.flush();
@@ -243,12 +244,13 @@ test("Имя, возраст и сообщения скрывают кнопки
     viewport.height = window.innerHeight = 800;
     viewport.dispatchEvent(new Event("resize"));
     frames.flush();
-    assert.equal(root.dataset.keyboard, "open", "Unstable viewport must not reveal buttons during input");
+    assert.equal(root.dataset.keyboard, undefined);
   }
   viewport.height = 460;
   releaseKeyboard();
   assert.equal(root.dataset.keyboard, undefined);
   focus(new HTMLInputElement("text"));
+  frames.flush();
   assert.equal(root.dataset.keyboard, "open", "New input must cancel the previous step's keyboard closing delay");
   document.activeElement.blur();
   viewport.dispatchEvent(new Event("resize"));

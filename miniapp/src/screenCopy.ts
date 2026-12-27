@@ -1,3 +1,4 @@
+import { countForm } from "./counts";
 import type { OrderStatus } from "./api";
 import type { Panel } from "./WizardChrome";
 import { STEP_COPY, type Step } from "./wizard";
@@ -9,16 +10,8 @@ const PANEL_COPY = {
   suggest: { title: "Предложение", lede: "Напишите, что улучшить в приложении." },
 } as const;
 
-function booksAccusative(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return "книгу";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "книги";
-  return "книг";
-}
-
 export function referralLede(bonusBooks = 3): string {
-  return `Отправьте ссылку другу, который ещё не открывал бота. Тестовые покупки не учитываются. После первой реальной оплаты на ваш баланс придёт ${bonusBooks} ${booksAccusative(bonusBooks)}.`;
+  return `Отправьте ссылку другу, который ещё не открывал бота. Тестовые покупки не учитываются. После первой реальной оплаты на ваш баланс придёт ${bonusBooks} ${countForm(bonusBooks, "книгу", "книги", "книг")}.`;
 }
 
 export function screenCopy(input: {
@@ -35,7 +28,7 @@ export function screenCopy(input: {
   if (input.panel) return PANEL_COPY[input.panel];
   if (input.step === "wait") {
     if (input.orderStatus === "failed") {
-      return { title: "Не удалось создать книгу", lede: "Попробуйте ещё раз или напишите в поддержку." };
+      return { title: "Не удалось создать книгу", lede: "Текст и стиль сохранены до закрытия приложения. Перед повтором проверим заказ и баланс." };
     }
     return input.orderStatus === "done"
       ? {

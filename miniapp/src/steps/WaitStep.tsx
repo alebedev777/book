@@ -1,4 +1,5 @@
 import type { Order } from "../api";
+import { SupportButton } from "../panels";
 import { BookCover } from "../BookCover";
 import { PHASES, phaseState } from "../progress";
 
@@ -8,15 +9,28 @@ export function WaitStep({
   classTitle,
   portraitUrl,
   onAnother,
+  onReview,
+  loading,
+  initData,
 }: {
   order: Order;
   preview?: string;
   classTitle: string;
   portraitUrl: string | null;
   onAnother: () => void;
+  onReview: () => void;
+  loading: boolean;
+  initData: string;
 }) {
   if (order.status === "failed") {
-    return <button type="button" className="ghost" onClick={onAnother}>Начать заново</button>;
+    return <div className="wait">
+      <p className="quiet">Текст и стиль сохранены до закрытия приложения. Перед повтором проверим заказ и баланс.</p>
+      <button className="primary" disabled={loading} onClick={onReview}>
+        {loading ? "Проверяем заказ…" : "Вернуться к подтверждению"}
+      </button>
+      <SupportButton initData={initData} disabled={loading} />
+      <button className="ghost" disabled={loading} onClick={onAnother}>Очистить и начать заново</button>
+    </div>;
   }
   return (
     <div className="wait">

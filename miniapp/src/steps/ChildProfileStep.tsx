@@ -42,8 +42,8 @@ const EXTRA: Group[] = [
   },
 ];
 
-export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
-  profile: ChildProfile; onChange: (profile: ChildProfile) => void; onSkip: () => void; loading: boolean;
+export function ChildProfileStep({ profile, onChange, onSkip, loading, editing }: {
+  profile: ChildProfile; onChange: (profile: ChildProfile) => void; onSkip: () => void; loading: boolean; editing?: boolean;
 }) {
   const group = (item: Group) => <ProfileGroup key={item.key} group={item} values={profile[item.key]}
     onChange={(values) => onChange({ ...profile, [item.key]: values })} />;
@@ -65,7 +65,7 @@ export function ChildProfileStep({ profile, onChange, onSkip, loading }: {
       </section>
       {EXTRA.map(group)}
     </details>
-    <button type="button" className="ghost" onClick={onSkip}>Пропустить</button>
+    {!editing && <button type="button" className="ghost" onClick={onSkip}>Пропустить</button>}
   </fieldset>;
 }
 
