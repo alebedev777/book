@@ -16,7 +16,7 @@ import { useOrderWatch } from "./useOrderWatch";
 import { useStoryDraft } from "./useStoryDraft";
 import { useSuggestionThanks } from "./useSuggestionThanks";
 import { canMove, storySelection } from "./wizardView";
-import { bookChoices, bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, type Scene, type Step } from "./wizard";
+import { bookChoices, bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, progressSteps, type Scene, type Step } from "./wizard";
 import type { Panel } from "./WizardChrome";
 
 function sessionJson<T>(key: string, fallback: T): T {
@@ -287,15 +287,13 @@ export function useBookWizard() {
     factStands: Boolean(facts.storyClass?.fact_stands),
     referralBonus: session.referrals?.bonus_books,
   });
-  // The topic, situation and parent's details are one stage, regardless of the path chosen.
-  const steps: Step[] = [];
-  if (!me?.store) steps.push(...flow);
-  else {
-    if (flow.includes("photo")) steps.push("hero", "photo");
-    if (!showCreateForm || (!hasSaved && me.gift_available)) steps.push("door", "style", "confirm");
-  }
-  const inTopic = step === "class" || step === "own" || step === "detail";
-  const stepIndex = steps.indexOf(me?.store && inTopic ? "door" : step);
+  const steps = progressSteps(flow, journey, {
+    store: Boolean(me?.store),
+    showCreateForm,
+    hasSaved,
+    giftAvailable: Boolean(me?.gift_available),
+  });
+  const stepIndex = steps.indexOf(step);
   const stepNumber = !panel && stepIndex >= 0 ? stepIndex + 1 : null;
 
   return {

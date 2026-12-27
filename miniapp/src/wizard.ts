@@ -39,6 +39,21 @@ export function bookFlow(needsPhoto: boolean, ownTheme: boolean, needsProfile = 
   return needsPhoto ? ["hero", "photo", ...themes] : ["hero", ...themes];
 }
 
+export function progressSteps(
+  flow: Step[],
+  journey: Step[] | null,
+  opts: { store?: boolean; showCreateForm: boolean; hasSaved: boolean; giftAvailable: boolean },
+): Step[] {
+  if (!opts.store) return [...flow];
+  const route = journey ?? flow;
+  const book = route.filter((s) => s !== "shop" && s !== "wait");
+  if (opts.showCreateForm && book.includes("hero")) return [...book];
+  const topic = book.filter((s) => s !== "hero" && s !== "photo");
+  if (topic.length) return topic;
+  if (!opts.showCreateForm || (!opts.hasSaved && opts.giftAvailable)) return ["door", "style", "confirm"];
+  return [];
+}
+
 export const SCENES: { id: Scene; title: string }[] = [
   { id: "literal", title: "Как в жизни ребёнка" },
   { id: "image", title: "Через зверя или предмет" },

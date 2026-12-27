@@ -10,8 +10,8 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
-const { withCharacter, explain, canEditHero, bookChoices } = await vite.ssrLoadModule("/src/wizard.ts");
-const { WizardDock } = await vite.ssrLoadModule("/src/WizardChrome.tsx");
+const { withCharacter, explain, canEditHero, bookChoices, bookFlow, progressSteps } = await vite.ssrLoadModule("/src/wizard.ts");
+const { WizardDock, WizardHeader } = await vite.ssrLoadModule("/src/WizardChrome.tsx");
 const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
@@ -262,7 +262,6 @@ test("Фокус без перекрытия сохраняет навигаци
   assert.equal(root.dataset.keyboard, undefined);
 });
 
-const { bookFlow } = await vite.ssrLoadModule("/src/wizard.ts");
 const { contextOf, saveContext, savePerson, removePerson } = await vite.ssrLoadModule("/src/childContext.ts");
 const { demoProfile, saveDemoCharacter } = await vite.ssrLoadModule("/src/demo.ts");
 const { ChildProfileStep } = await vite.ssrLoadModule("/src/steps/ChildProfileStep.tsx");
@@ -446,6 +445,18 @@ test("Возврат к сохранённому фото не создаёт в
   destination = null;
   await wizardActions({ ...input, hero: { ...hero, photoRemoved: true } }).saveHero();
   assert.equal(destination, null, "Removing the photo still blocks advancing");
+});
+
+test("Прогресс платной книги учитывает тему, историю и детали до стиля", () => {
+  const journey = bookFlow(false, false, false, false, false);
+  const steps = progressSteps(journey, journey, { store: true, showCreateForm: false, hasSaved: true, giftAvailable: false });
+  assert.deepEqual(steps, ["door", "class", "detail", "style", "confirm"]);
+  assert.equal(steps.indexOf("class") + 1, 2);
+  const header = renderToStaticMarkup(createElement(WizardHeader, {
+    title: "Выберите историю", lede: "", stepNumber: 2, stepCount: steps.length,
+  }));
+  assert.match(header, /Шаг <span class="step-index">2<\/span> из 5/);
+  assert.match(header, /style="width:40%"/);
 });
 
 test("Готовая карточка ведёт к иллюстрациям и показывает завязку без пустого примера", () => {
