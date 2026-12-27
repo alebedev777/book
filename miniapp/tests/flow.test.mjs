@@ -13,6 +13,7 @@ after(() => vite.close());
 const { withCharacter, explain, canEditHero, bookChoices, bookFlow, progressSteps } = await vite.ssrLoadModule("/src/wizard.ts");
 const { WizardDock, WizardHeader } = await vite.ssrLoadModule("/src/WizardChrome.tsx");
 const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
+const { asWizard } = await import("./wizardFixture.mjs");
 const { screenCopy } = await vite.ssrLoadModule("/src/screenCopy.ts");
 const { ConfirmStep } = await vite.ssrLoadModule("/src/steps/ConfirmStep.tsx");
 const { DetailStep } = await vite.ssrLoadModule("/src/steps/DetailStep.tsx");
@@ -36,7 +37,7 @@ test("У сохранённого героя есть Дальше, на экр�
     const me = { books_balance: 0, gift_available: true, store: { prices, singles: [], subscriptions: [] } };
     const wizard = { step: "hero", panel: null, hasSaved: true, selectedCharacter: child,
       savedCharacters: [child], characterId: child.id, me, canAdvance: true };
-    const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+    const html = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard(wizard) }));
     assert.match(html, /Миша.*Акварель.*О ребёнке.*Близкие.*Добавить ребёнка/);
     assert.doesNotMatch(html, /мини-книгу|печать|озвучк|Большая книга|Книга каждый день|class="family"/i);
     const dock = renderToStaticMarkup(createElement(WizardDock, wizard));
@@ -316,6 +317,7 @@ test("Демо сохраняет пропуск, профиль и близки
 
 
 const { wizardActions } = await vite.ssrLoadModule("/src/wizardActions.ts");
+const { wizardGoBack } = await vite.ssrLoadModule("/src/wizardNav.ts");
 const { useChildContext } = await vite.ssrLoadModule("/src/useChildContext.ts");
 
 test("В профиле всегда три действия, повторное нажатие на вкладку не открывает создание", () => {
@@ -323,7 +325,7 @@ test("В профиле всегда три действия, повторное
     for (const store of [undefined, { video_balance: 0 }]) {
       const wizard = { panel: "profile", step, editor: step === "hero" ? {} : null, books: store ? [] : null,
         me: { user: {}, store }, openPanel() {} };
-      const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+      const html = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard(wizard) }));
       assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => m[1]),
         ["Подписка", "Поддержка", "Предложить улучшение"], step);
     }
@@ -347,11 +349,11 @@ test("Подписка остаётся в профиле с кнопкой На
     assert.match(dock, />Назад<\/button>/);
     assert.doesNotMatch(dock, /Отмена|Дальше|Создать книгу|class="on" aria-label="К книге"/);
     assert.equal(screenCopy(wizard).title, "Книга или подписка");
-    const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+    const html = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard(wizard) }));
     assert.match(html, /Без подписки.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
-    const fresh = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, savedCharacters: [] } }));
+    const fresh = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard({ ...wizard, savedCharacters: [] }) }));
     assert.match(fresh, /1 книга.*3 книги.*5 книг.*10 книг.*Подписка на месяц.*30 книг/);
-    const pack = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, bookProduct: "book_3" } }));
+    const pack = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard({ ...wizard, bookProduct: "book_3" }) }));
     assert.match(pack, /799 ₽.*экономия 98 ₽.*Продолжить · 3 книги/);
     assert.doesNotMatch(fresh, /карандашом|Купить ·/);
     assert.doesNotMatch(html, /Мини-книга|Большая книга|Использовать 1 книгу|библиотеку/);
@@ -365,12 +367,12 @@ test("После покупки одной книги на экране подп
   const wizard = { panel: "subscription", step: "hero", showMenu: true, clientName: "Анна",
     savedCharacters: [child], selectedCharacter: child, characterId: child.id, creating: false,
     editor: null, childContext: { editing: false }, me: { gift_available: false, books_balance: 0, store } };
-  const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+  const html = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard(wizard) }));
   assert.match(html, /Доступно · 1 книга/);
   assert.match(html, /Выбрать тему/);
   assert.match(html, /Без подписки.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
   assert.match(html, /Купленные книги остаются/);
-  const checkout = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, plan: "single", bookProduct: "single" } }));
+  const checkout = renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard({ ...wizard, plan: "single", bookProduct: "single" }) }));
   assert.match(checkout, /Одна книга · Мира/);
   assert.match(checkout, /Выберите тему и стиль после покупки/);
   assert.doesNotMatch(checkout, /Тарифы изменились/);
@@ -423,11 +425,11 @@ test("Назад проходит сохранённый маршрут, вкл�
   assert.equal(contextBack(bookFlow(false, false, false, true), "near_people"), "hero");
   for (const [step, expected] of [["photo", "hero"], ["door", "near_people"], ["class", "door"], ["detail", "class"], ["style", "detail"], ["confirm", "style"]]) {
     let destination;
-    wizardActions({ hero: {}, flow, step, setStep: (next) => { destination = next; }, setError() {} }).goBack();
+    wizardGoBack({ flow, step, setStep: (next) => { destination = next; }, setError() {}, closeEditor() {}, cancelCreate() {} });
     assert.equal(destination, expected, step);
   }
   let destination;
-  wizardActions({ hero: {}, flow: bookFlow(false, true), step: "style", setStep: (next) => { destination = next; }, setError() {} }).goBack();
+  wizardGoBack({ flow: bookFlow(false, true), step: "style", setStep: (next) => { destination = next; }, setError() {}, closeEditor() {}, cancelCreate() {} });
   assert.equal(destination, "own");
 });
 
@@ -464,7 +466,7 @@ test("Готовая карточка ведёт к иллюстрациям и 
   const flow = bookFlow(false, false, false, false, true);
   assert.deepEqual(flow, ["hero", "door", "class", "style", "confirm"]);
   let destination;
-  wizardActions({ hero: {}, flow, step: "style", setStep: (next) => { destination = next; }, setError() {} }).goBack();
+  wizardGoBack({ flow, step: "style", setStep: (next) => { destination = next; }, setError() {}, closeEditor() {}, cancelCreate() {} });
   assert.equal(destination, "class");
   const html = confirm({ problem: "", premise: "У последнего вагона крошечная дверь." });
   assert.match(html, /У последнего вагона/);

@@ -17,8 +17,9 @@ import { useStoryDraft } from "./useStoryDraft";
 import { canMove, storySelection } from "./wizardView";
 import { bookChoices, bookFlow, coverPortraitUrl, latestReadyLook, OWN_DOOR, progressSteps, type Scene, type Step } from "./wizard";
 import { wizardGoBack, wizardGoNext } from "./wizardNav";
+import type { BookWizard } from "./wizardTypes";
 
-export function useBookWizard() {
+export function useBookWizard(): BookWizard {
   const hero = useHeroDraft();
   const session = useBookSession();
   const [source, setSource] = useState<BookSource>("single");
@@ -197,7 +198,6 @@ export function useBookWizard() {
     flow,
     hasSaved,
     own,
-    canAdvance,
     ownTheme,
     facts,
     panel,
@@ -217,16 +217,21 @@ export function useBookWizard() {
       finishPeople: (empty) => childContext.finishPeople(empty),
       peopleCount: context.people.length,
       startBook, setStep, setJourney,
-      actionsGoNext: actions.goNext,
+      advanceStory: actions.advanceStory,
     });
   }
   function goBack() {
     wizardGoBack({
       loading, panel, addingHero, step, plan,
       hasStore: Boolean(me?.store),
+      editor: hero.editor,
+      creating: hero.creating,
+      hasSaved,
+      closeEditor: actions.closeEditor,
+      cancelCreate: actions.cancelCreate,
       setStep, setPlan, setBookProduct: () => setBookProduct("single"), setPanel, setError,
       contextBack: (current) => childContext.back(current),
-      actionsGoBack: actions.goBack,
+      flow,
     });
   }
   useEnterAdvance(goNext, hero.editor !== null);
@@ -261,169 +266,190 @@ export function useBookWizard() {
   const stepNumber = !panel && stepIndex >= 0 ? stepIndex + 1 : null;
 
   return {
-    refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
-    updateStore, selectedCharacter, source, editConsent, setEditConsent, refreshBooks, scheduleDrafts, setScheduleDrafts,
-    startBook,
-    plan, setPlan, addingHero, bookProduct, setBookProduct,
-    openPlans: () => { setPlan(null); actions.openPanel("subscription"); },
-    openPaidBook: (child: NonNullable<typeof selectedCharacter>) => {
-      actions.chooseDraft(child);
-      setPanel(null);
-      setPlan(null);
-      setShopRequested(false);
-      setRequestId(crypto.randomUUID());
-      startBook("single");
+    chrome: {
+      profileReady: session.profileReady,
+      profileError: session.profileError,
+      retryProfile: session.retryProfile,
+      panel,
+      panelWait,
+      addingHero,
+      step,
+      flow,
+      stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
+      stepCount: steps.length,
+      copy,
+      error,
+      loading,
+      order,
+      suggestionThanks: suggestionThanks.open,
+      stageRef: suggestionThanks.stageRef,
+      clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
+      clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
+      showBack: step !== "wait" && (step !== "hero" || (hero.creating && hasSaved)),
+      canAdvance,
+      canSave: (!hero.editPhoto || editConsent) && validName(hero.editName) && validAge(hero.editAge),
+      creditsLeft,
+      source,
+      paymentsOn,
+      offlineCatalog: session.offlineCatalog,
+      goNext,
+      goBack,
+      openPanel: actions.openPanel,
+      showFlow: () => {
+        setPanelWait(null);
+        setPlan(null);
+        if (step === "shop") setStep("hero");
+        if (panel !== null) setPanel(null);
+      },
+      closeEditor: actions.closeEditor,
+      saveEdit: actions.saveEdit,
     },
-    childContext,
-    nearPeople: context.people,
-    onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
-      if (!character) return;
-      if (character.id !== hero.characterId) {
-        const look = latestReadyLook(character);
-        if (look) actions.chooseLook(character, look.style_id);
-        else actions.chooseDraft(character);
-      }
-      childContext.open(next, step === "door" || step === "shop" ? step : "hero");
+    session: {
+      initData,
+      me,
+      doors: session.doors,
+      styles: session.styles,
+      books: session.books,
+      booksError: session.booksError,
+      referrals: session.referrals,
+      refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
+      refreshBooks,
+      updateStore,
     },
-    profileReady: session.profileReady,
-    profileError: session.profileError,
-    retryProfile: session.retryProfile,
-    panel,
-    panelWait,
-    suggestion, setSuggestion,
-    pickedBooks, setPickedBooks, voicePack, setVoicePack, printBook, setPrinting,
-    suggestionThanks: suggestionThanks.open,
-    stageRef: suggestionThanks.stageRef,
-    step,
-    flow,
-    stepNumber: picking || hero.editor || childContext.editing ? null : stepNumber,
-    stepCount: steps.length,
-    copy,
-    error,
-    loading,
-    order,
-    initData,
-    books: session.books,
-    booksError: session.booksError,
-    referrals: session.referrals,
-    me,
-    doors: session.doors,
-    styles: session.styles,
-    doorId: story.doorId,
-    door: facts.door,
-    classId: story.classId,
-    conflict,
-    storyClass: facts.storyClass,
-    whoId: story.whoId,
-    whoCustom: story.whoCustom,
-    sceneId: story.sceneId,
-    sceneCustom: story.sceneCustom,
-    talk: ownTalk,
-    problem: story.problem,
-    register: story.register,
-    creating: hero.creating,
-    hasSaved,
-    editor: hero.editor,
-    savedCharacters,
-    characterId: hero.characterId,
-    childName: hero.childName,
-    childAge: hero.childAge,
-    editName: hero.editName,
-    editAge: hero.editAge,
-    editPhotoUrl: hero.editPhotoUrl,
-    photoUrl: hero.photoUrl || (!hero.creating && !hero.photoRemoved ? selectedCharacter?.photo_url ?? null : null),
-    consent: hero.consent,
-    styleId: story.styleId,
-    classTitle: facts.classTitle,
-    portraitUrl,
-    whoTitle: facts.whoTitle,
-    sceneTitle: facts.sceneTitle,
-    styleTitle: facts.styleTitle,
-    registerLabel: facts.registerLabel,
-    ownTheme,
-    own,
-    creditsLeft,
-    paymentsOn,
-    offlineCatalog: session.offlineCatalog,
-    deleting,
-    canAdvance,
-    canSave: (!hero.editPhoto || editConsent) && validName(hero.editName) && validAge(hero.editAge),
-    showBack: step !== "wait" && (step !== "hero" || (hero.creating && hasSaved)),
-    clientName: me?.user.first_name || telegramUser?.first_name || "Вы",
-    clientPhoto: me?.user.photo_url || telegramUser?.photo_url || null,
-    onChooseDoor: story.chooseDoor,
-    onChooseClass: story.chooseClass,
-    onWho: (id: string) => {
-      story.setWhoId(id);
-      story.setWhoCustom("");
+    hero: {
+      creating: hero.creating,
+      hasSaved,
+      editor: hero.editor,
+      savedCharacters,
+      selectedCharacter,
+      characterId: hero.characterId,
+      childName: hero.childName,
+      childAge: hero.childAge,
+      editName: hero.editName,
+      editAge: hero.editAge,
+      editPhotoUrl: hero.editPhotoUrl,
+      photoUrl: hero.photoUrl || (!hero.creating && !hero.photoRemoved ? selectedCharacter?.photo_url ?? null : null),
+      consent: hero.consent,
+      editConsent,
+      setEditConsent,
+      deleting,
+      onAskDelete: hero.setPendingDelete,
+      removeHero: actions.removeHero,
+      onChildName: hero.setChildName,
+      onChildAge: hero.setChildAge,
+      onEditName: hero.setEditName,
+      onEditAge: hero.setEditAge,
+      onEditPhoto: (file: File | null) => { setEditConsent(false); hero.setEditPhoto(file); },
+      onChooseLook: actions.chooseLook,
+      onChooseDraft: actions.chooseDraft,
+      onBeginEdit: (character: NonNullable<typeof selectedCharacter>) => {
+        if (step === "shop") {
+          setShopRequested(true);
+          setStep("hero");
+        }
+        actions.beginEdit(character);
+      },
+      onStartCreate: actions.startCreate,
+      onPhoto: (file: File | null) => {
+        hero.setPhoto(file);
+        hero.setPhotoRemoved(file === null);
+      },
+      onConsent: hero.setConsent,
     },
-    onWhoCustom: (value: string) => {
-      story.setWhoCustom(value);
-      if (value.trim()) story.setWhoId(null);
+    story: {
+      doorId: story.doorId,
+      door: facts.door,
+      classId: story.classId,
+      conflict,
+      storyClass: facts.storyClass,
+      whoId: story.whoId,
+      whoCustom: story.whoCustom,
+      sceneId: story.sceneId,
+      sceneCustom: story.sceneCustom,
+      talk: ownTalk,
+      problem: story.problem,
+      register: story.register,
+      styleId: story.styleId,
+      classTitle: facts.classTitle,
+      portraitUrl,
+      whoTitle: facts.whoTitle,
+      sceneTitle: facts.sceneTitle,
+      styleTitle: facts.styleTitle,
+      registerLabel: facts.registerLabel,
+      ownTheme,
+      own,
+      onChooseDoor: story.chooseDoor,
+      onChooseClass: story.chooseClass,
+      onWho: (id: string) => {
+        story.setWhoId(id);
+        story.setWhoCustom("");
+      },
+      onWhoCustom: (value: string) => {
+        story.setWhoCustom(value);
+        if (value.trim()) story.setWhoId(null);
+      },
+      onScene: (id: Scene) => {
+        story.setSceneId(id);
+        story.setSceneCustom("");
+      },
+      onSceneCustom: (value: string) => {
+        story.setSceneCustom(value);
+        if (value.trim()) story.setSceneId(null);
+      },
+      onProblem: story.setProblem,
+      onRegister: story.setRegister,
+      onStyle: story.setStyleId,
+      onAnother: () => { setRequestId(crypto.randomUUID()); actions.startAnother(); },
+      reviewFailedOrder,
     },
-    onScene: (id: Scene) => {
-      story.setSceneId(id);
-      story.setSceneCustom("");
+    shop: {
+      plan,
+      setPlan,
+      bookProduct,
+      setBookProduct,
+      scheduleDrafts,
+      setScheduleDrafts,
+      startBook,
+      openPaidBook: (child: NonNullable<typeof selectedCharacter>) => {
+        actions.chooseDraft(child);
+        setPanel(null);
+        setPlan(null);
+        setShopRequested(false);
+        setRequestId(crypto.randomUUID());
+        startBook("single");
+      },
+      openPlans: () => { setPlan(null); actions.openPanel("subscription"); },
     },
-    onSceneCustom: (value: string) => {
-      story.setSceneCustom(value);
-      if (value.trim()) story.setSceneId(null);
+    library: {
+      pickedBooks,
+      setPickedBooks,
+      voicePack,
+      setVoicePack,
+      printBook,
+      setPrinting,
     },
-    onProblem: story.setProblem,
-    onRegister: story.setRegister,
-    onChildName: hero.setChildName,
-    onChildAge: hero.setChildAge,
-    onEditName: hero.setEditName,
-    onEditAge: hero.setEditAge,
-    onEditPhoto: (file: File | null) => { setEditConsent(false); hero.setEditPhoto(file); },
-    onChooseLook: actions.chooseLook,
-    onChooseDraft: actions.chooseDraft,
-    onBeginEdit: (character: NonNullable<typeof selectedCharacter>) => {
-      if (step === "shop") {
-        setShopRequested(true);
-        setStep("hero");
-      }
-      actions.beginEdit(character);
+    context: {
+      childContext,
+      nearPeople: context.people,
+      onEditContext: (character: typeof selectedCharacter, next: "child_profile" | "near_people") => {
+        if (!character) return;
+        if (character.id !== hero.characterId) {
+          const look = latestReadyLook(character);
+          if (look) actions.chooseLook(character, look.style_id);
+          else actions.chooseDraft(character);
+        }
+        childContext.open(next, step === "door" || step === "shop" ? step : "hero");
+      },
     },
-    onAskDelete: hero.setPendingDelete,
-    removeHero: actions.removeHero,
-    onStartCreate: actions.startCreate,
-    onPhoto: (file: File | null) => {
-      hero.setPhoto(file);
-      hero.setPhotoRemoved(file === null);
-    },
-    onConsent: hero.setConsent,
-    onStyle: story.setStyleId,
-    onSuggest: () => setPanel("suggest"),
-    onSuggestBack: () => setPanel("profile"),
-    onSuggestionSent: suggestionThanks.show,
-    reviewFailedOrder,
-    onAnother: () => { setRequestId(crypto.randomUUID()); actions.startAnother(); },
-    closeEditor: actions.closeEditor,
-    saveEdit: actions.saveEdit,
-    goBack,
-    goNext,
-    openPanel: actions.openPanel,
-    showFlow: () => {
-      setPanelWait(null);
-      setPlan(null);
-      if (step === "shop") setStep("hero");
-      if (panel !== null) setPanel(null);
+    panels: {
+      suggestion,
+      setSuggestion,
+      onSuggest: () => setPanel("suggest"),
+      onSuggestBack: () => setPanel("profile"),
+      onSuggestionSent: suggestionThanks.show,
     },
   };
 }
 
-export type BookWizard = ReturnType<typeof useBookWizard>;
+export type { BookWizard, LibraryWizard, ShopWizard } from "./wizardTypes";
 
-export type ShopWizard = Pick<BookWizard,
-  | "me" | "savedCharacters" | "selectedCharacter" | "bookProduct" | "plan" | "setPlan"
-  | "updateStore" | "startBook" | "openPaidBook" | "editor" | "childContext" | "creating"
-  | "step" | "characterId" | "onChooseDraft" | "onBeginEdit" | "onEditContext" | "openPanel"
-  | "initData" | "styles" | "panel" | "scheduleDrafts" | "setScheduleDrafts" | "refreshMe"
-  | "stageRef" | "setBookProduct"
->;
-
-export type LibraryWizard = Pick<BookWizard,
-  | "me" | "books" | "booksError" | "pickedBooks" | "setPickedBooks" | "printBook" | "setPrinting"
-  | "setVoicePack" | "stageRef" | "voicePack" | "initData" | "updateStore" | "refreshBooks"
->;

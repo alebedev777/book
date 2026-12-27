@@ -12,9 +12,10 @@ test("Своя история открывает оба списка, а гот�
   t.after(() => vite.close());
   const { WizardStage } = await vite.ssrLoadModule("/src/WizardStage.tsx");
   const { LOCAL_DOORS } = await vite.ssrLoadModule("/src/catalog.ts");
-  const render = (state) => renderToStaticMarkup(createElement(WizardStage, { wizard: {
+  const { asWizard } = await import("./wizardFixture.mjs");
+  const render = (state) => renderToStaticMarkup(createElement(WizardStage, { wizard: asWizard({
     panel: null, whoCustom: "", sceneCustom: "", problem: "", register: "life", ...state,
-  } }));
+  }) }));
   const catalog = render({ step: "door", doors: LOCAL_DOORS });
   assert.ok(catalog.includes("<strong>Своя история</strong>"));
   assert.ok(catalog.indexOf("Своя история") < catalog.indexOf(LOCAL_DOORS[0].title_ru));

@@ -42,7 +42,6 @@ export function wizardActions(input: {
   hasSaved: boolean;
   own: boolean;
   ownTheme: string;
-  canAdvance: boolean;
   facts: { whoOwn?: string; sceneOwn?: string };
   panel: Panel | null;
   setPanel: Dispatch<SetStateAction<Panel | null>>;
@@ -52,7 +51,7 @@ export function wizardActions(input: {
 }) {
   const {
     hero, story, talk: ownTalk, initData, me, setError, setLoading, setMe, setStep, setOrder,
-    step, flow, hasSaved, own, canAdvance, facts, panel, setPanel, setPanelWait, booksReady, referralsReady,
+    step, flow, hasSaved, own, facts, panel, setPanel, setPanelWait, booksReady, referralsReady,
   } = input;
 
   function chooseHero(character: Character, style?: string) {
@@ -159,35 +158,24 @@ export function wizardActions(input: {
     }
   }
 
-  function goBack() {
-    releaseKeyboard();
-    if (hero.editor) {
-      closeEditor();
-      return;
-    }
-    if (step === "hero" && hero.creating && hasSaved) {
-      hero.setCreating(false);
-      const resume = hero.resumeCharacterId;
-      hero.setResumeCharacterId(null);
-      hero.setChildName("");
-      hero.setChildAge("");
-      hero.setPhoto(null);
-      hero.setPhotoRemoved(false);
-      hero.setConsent(false);
-      setError(null);
-      if (resume) {
-        const character = me?.characters.find((item) => item.id === resume);
-        if (character) {
-          const look = latestReadyLook(character);
-          if (look) chooseLook(character, look.style_id);
-          else chooseDraft(character);
-        }
-      }
-      return;
-    }
-    const index = flow.indexOf(step);
-    if (index > 0) setStep(flow[index - 1]);
+  function cancelCreate() {
+    hero.setCreating(false);
+    const resume = hero.resumeCharacterId;
+    hero.setResumeCharacterId(null);
+    hero.setChildName("");
+    hero.setChildAge("");
+    hero.setPhoto(null);
+    hero.setPhotoRemoved(false);
+    hero.setConsent(false);
     setError(null);
+    if (resume) {
+      const character = me?.characters.find((item) => item.id === resume);
+      if (character) {
+        const look = latestReadyLook(character);
+        if (look) chooseLook(character, look.style_id);
+        else chooseDraft(character);
+      }
+    }
   }
 
   async function submitOrder() {
@@ -260,9 +248,8 @@ export function wizardActions(input: {
     }
   }
 
-  function goNext() {
+  function advanceStory() {
     releaseKeyboard();
-    if (!canAdvance) return;
     if (step === "hero" && !hero.creating && hero.characterId) {
       const character = me?.characters.find((item) => item.id === hero.characterId) ?? null;
       const context = contextOf(character);
@@ -286,7 +273,7 @@ export function wizardActions(input: {
       return;
     }
     const index = flow.indexOf(step);
-    if (index >= 0 && canAdvance) setStep(flow[index + 1]);
+    if (index >= 0) setStep(flow[index + 1]);
   }
 
   function startAnother() {
@@ -317,7 +304,7 @@ export function wizardActions(input: {
 
   return {
     chooseLook, chooseDraft, startCreate, beginEdit, closeEditor, saveEdit, removeHero,
-    goBack, saveHero, goNext, startAnother, openPanel,
+    cancelCreate, saveHero, advanceStory, startAnother, openPanel,
   };
 }
 

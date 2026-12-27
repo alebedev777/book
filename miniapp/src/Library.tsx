@@ -8,21 +8,22 @@ import { explain } from "./wizard";
 
 const params = new URLSearchParams(globalThis.location?.search);
 
-export function Library({ wizard: w }: { wizard: LibraryWizard }) {
-  const store = w.me!.store!;
-  const books = [...(w.books ?? [])];
+export function Library({ wizard }: { wizard: LibraryWizard }) {
+  const { session, library, chrome } = wizard;
+  const store = session.me!.store!;
+  const books = [...(session.books ?? [])];
   const focused = params.get("video");
   if (focused) books.sort((a, b) => Number(b.id === focused) - Number(a.id === focused));
-  const { pickedBooks: picked, setPickedBooks: setPicked, printBook, setPrinting, setVoicePack: setPack } = w;
+  const { pickedBooks: picked, setPickedBooks: setPicked, printBook, setPrinting, setVoicePack: setPack } = library;
   const listTop = useRef(0);
   useLayoutEffect(() => {
-    if (!w.stageRef.current) return;
+    if (!chrome.stageRef.current) return;
     if (printBook) {
-      requestAnimationFrame(() => { w.stageRef.current!.scrollTop = 0; });
+      requestAnimationFrame(() => { chrome.stageRef.current!.scrollTop = 0; });
     } else {
-      w.stageRef.current.scrollTop = listTop.current;
+      chrome.stageRef.current.scrollTop = listTop.current;
     }
-  }, [printBook?.id, w.stageRef]);
+  }, [printBook?.id, chrome.stageRef]);
   const [messageBook, setMessageBook] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -30,8 +31,8 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
   const remaining = store.video_balance;
   const packs = [1, 5, 10].filter(n => store.prices[`video_${n}`]);
   const canSelect = store.video_enabled && (remaining > 0 || packs.length > 0);
-  const selected = books.filter(b => picked.includes(b.id) && !b.video_state).map(b => b.id);
-  const pack = packs.includes(w.voicePack) ? w.voicePack : 0;
+  const selected = books.filter(book => picked.includes(book.id) && !book.video_state).map(book => book.id);
+  const pack = packs.includes(library.voicePack) ? library.voicePack : 0;
   async function run(task: () => Promise<string>, bookId?: string) {
     if (busy) return;
     setMessageBook(bookId);
@@ -40,7 +41,7 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
     setBusy(true);
     let failed = false;
     try { setMessage(await task()); }
-    catch (e) { failed = true; setError(explain(e)); }
+    catch (reason) { failed = true; setError(explain(reason)); }
     finally {
       setBusy(false);
       if (bookId) {
@@ -52,15 +53,15 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
   }
   function video(ids: string[]) {
     void run(async () => {
-      const result = await post<{ balance: number }>("videos", w.initData, { books: ids });
-      w.updateStore({ ...store, video_balance: result.balance });
+      const result = await post<{ balance: number }>("videos", session.initData, { books: ids });
+      session.updateStore({ ...store, video_balance: result.balance });
       setPicked([]);
-      w.stageRef.current?.scrollTo(0, 0);
-      void w.refreshBooks();
+      chrome.stageRef.current?.scrollTo(0, 0);
+      void session.refreshBooks();
       return "Готовим видео. Пришлём в чат Telegram.";
     });
   }
-  if (printBook) return <PrintForm book={printBook} initData={w.initData} close={() => setPrinting(null)} />;
+  if (printBook) return <PrintForm book={printBook} initData={session.initData} close={() => setPrinting(null)} />;
   return <section className="family">
     {canSelect && books.length > 0 && <div className="shop-card">
       <strong>Видео с озвучкой · осталось {remaining}</strong>
@@ -76,15 +77,15 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
           ? <>Выбрано книг — {selected.length}. {voiceOutcome(remaining, selected.length, pack)}.</>
           : <>Пакет +{pack}. {voiceOutcome(remaining, 0, pack)}. Отметьте книги ниже или купите заранее.</>}
       </small>}
-      {pack > 0 && <Buy key={pack} label={`Купить · ${pack} ${voices(pack)}`} product={`video_${pack}`} initData={w.initData}
+      {pack > 0 && <Buy key={pack} label={`Купить · ${pack} ${voices(pack)}`} product={`video_${pack}`} initData={session.initData}
         title={`За одну озвучку · ${rub(store.prices[`video_${pack}`] / pack)}`}
-        done={data => { w.updateStore(data); setPack(0); setMessageBook(undefined); setError(""); setMessage("Пакет добавлен."); }} />}
+        done={data => { session.updateStore(data); setPack(0); setMessageBook(undefined); setError(""); setMessage("Пакет добавлен."); }} />}
     </div>}
     {!messageBook && (error || message) && <p role="status" className={error ? "error" : "notice"}>{error || message}</p>}
-    {!w.booksError && !books.length && <p>Здесь появится ваша первая книга.</p>}
+    {!session.booksError && !books.length && <p>Здесь появится ваша первая книга.</p>}
     {books.map(book => <article key={book.id} className="shop-card">
       <button className="book-row" disabled={busy} onClick={() => run(async () => {
-        await sendBook(book.id, w.initData); return "PDF отправлен в Telegram.";
+        await sendBook(book.id, session.initData); return "PDF отправлен в Telegram.";
       }, book.id)}>
         {book.cover_url && <img src={book.cover_url} alt="" />}
         <span className="theme-text"><strong>{book.title}</strong>
@@ -97,14 +98,14 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
         <button className="text-link" disabled={busy} onClick={() => video([book.id])}>Прислать видео ещё раз · бесплатно</button>
         : book.video_state === "reserved" ? <small>Готовим видео…</small>
         : canSelect && <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}
-          onChange={e => setPicked(e.target.checked ? [...selected, book.id] : selected.filter(id => id !== book.id))} />Выбрать для озвучки</label>)}
+          onChange={event => setPicked(event.target.checked ? [...selected, book.id] : selected.filter(id => id !== book.id))} />Выбрать для озвучки</label>)}
       <div className="print-links">
         <button className="text-link" onClick={() => {
-          listTop.current = w.stageRef.current?.scrollTop ?? 0;
+          listTop.current = chrome.stageRef.current?.scrollTop ?? 0;
           setPrinting(book.id);
         }}>Обсудить печать</button>
         <button className="text-link" disabled={busy} onClick={() => run(async () => {
-          await post(`orders/${book.id}/print-pdf`, w.initData);
+          await post(`orders/${book.id}/print-pdf`, session.initData);
           return "PDF для печати отправлен в Telegram.";
         }, book.id)}>PDF для печати</button>
       </div>
@@ -112,7 +113,7 @@ export function Library({ wizard: w }: { wizard: LibraryWizard }) {
     {canSelect && selected.length > 0 && <div className="video-actions">
       <small>Выбрано — {selected.length}. {pack ? `Пакет +${pack}. ` : ""}{voiceOutcome(remaining, selected.length, pack)}</small>
       {selected.length > remaining
-        ? !pack && packs.length > 0 && <button className="primary" onClick={() => w.stageRef.current?.scrollTo(0, 0)}>Выбрать пакет озвучек</button>
+        ? !pack && packs.length > 0 && <button className="primary" onClick={() => chrome.stageRef.current?.scrollTo(0, 0)}>Выбрать пакет озвучек</button>
         : <button className="primary" disabled={busy} onClick={() => video(selected)}>Озвучить выбранные</button>}
     </div>}
   </section>;
@@ -133,7 +134,7 @@ function PrintForm({ book, initData, close }: { book: BookCard; initData: string
       const data = await post<{number: string}>(`orders/${book.id}/print`, initData, {copies, city, binding, wishes});
       setNumber(data.number);
       setError("");
-    } catch (e) { setError(explain(e)); }
+    } catch (reason) { setError(explain(reason)); }
     finally { setBusy(false); }
   }
   return <section className="family"><div className="shop-card">
@@ -145,12 +146,12 @@ function PrintForm({ book, initData, close }: { book: BookCard; initData: string
         <button className="primary" disabled={busy} onClick={submit}>{busy ? "Отправляем…" : "Отправить менеджеру"}</button>
         <button className="ghost" disabled={busy} onClick={() => setReview(false)}>Изменить</button>
       </> : <>
-        <label>Экземпляров<input type="number" min={1} value={copies} onChange={e => setCopies(e.target.value)} /></label>
-        <label>Город доставки<input maxLength={120} value={city} onChange={e => setCity(e.target.value)} /></label>
-        <label>Переплёт<select value={binding} onChange={e => setBinding(e.target.value)}>
+        <label>Экземпляров<input type="number" min={1} value={copies} onChange={event => setCopies(event.target.value)} /></label>
+        <label>Город доставки<input maxLength={120} value={city} onChange={event => setCity(event.target.value)} /></label>
+        <label>Переплёт<select value={binding} onChange={event => setBinding(event.target.value)}>
           <option value="Подобрать">Помогите выбрать</option><option>Твёрдый</option><option>Мягкий</option>
         </select></label>
-        <label>Срок и пожелания<textarea maxLength={600} value={wishes} onChange={e => setWishes(e.target.value)} /></label>
+        <label>Срок и пожелания<textarea maxLength={600} value={wishes} onChange={event => setWishes(event.target.value)} /></label>
         <button className="primary" disabled={!city.trim() || !Number.isInteger(+copies) || +copies < 1} onClick={() => setReview(true)}>Проверить заявку</button>
       </>}
     </>}

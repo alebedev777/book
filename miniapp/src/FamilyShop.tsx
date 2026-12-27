@@ -6,47 +6,50 @@ import { Buy } from "./Buy";
 import { Retry, Schedule } from "./familyFrame";
 import { rub } from "./shop";
 
-export function SubscriptionPanel({ wizard: w }: { wizard: ShopWizard }) {
-  const store = w.me?.store;
+export function SubscriptionPanel({ wizard }: { wizard: ShopWizard }) {
+  const { session, hero, shop, chrome, context } = wizard;
+  const store = session.me?.store;
   // Browsing another child's subscription must not change the book in progress.
   const [picked, setPicked] = useState<string>();
-  const child = w.savedCharacters.find(c => c.id === picked)
-    ?? w.savedCharacters.find(c => store?.subscriptions.some(s => s.hero === c.id))
-    ?? w.selectedCharacter ?? w.savedCharacters[0];
+  const child = hero.savedCharacters.find(item => item.id === picked)
+    ?? hero.savedCharacters.find(item => store?.subscriptions.some(period => period.hero === item.id))
+    ?? hero.selectedCharacter ?? hero.savedCharacters[0];
   if (!store) return <p className="quiet">Не удалось загрузить тарифы. Откройте профиль ещё раз.</p>;
   const { single, subscription } = store.prices;
-  const product = store.prices[w.bookProduct] ? w.bookProduct : "single";
+  const product = store.prices[shop.bookProduct] ? shop.bookProduct : "single";
   const remaining = child ? store.book_counts?.[child.id] ?? 1 : 0;
-  const period = store.subscriptions.find(s => s.hero === child?.id);
+  const period = store.subscriptions.find(item => item.hero === child?.id);
   const owned = child && store.singles.includes(child.id);
   const first = !store.subscriptions.length;
   const canSubscribe = subscription && !period && store.subscriptions.length < 2;
   const done = (data: Store) => {
-    w.updateStore(data);
+    session.updateStore(data);
     setPicked(child?.id);
-    w.setPlan(null);
+    shop.setPlan(null);
   };
-  if (child && w.plan) return <Checkout wizard={w} child={child} done={done} />;
+  if (child && shop.plan) return <Checkout wizard={wizard} child={child} done={done} />;
   return <section className="family plans">
-    {w.savedCharacters.length > 1 ? <label>Герой
-      <select value={child.id} onChange={e => setPicked(e.target.value)}>
-        {w.savedCharacters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-    </label> : child && !period && <strong>Герой · {child.name}</strong>}
-    {period && <Schedule key={period.id} wizard={w} period={period} child={child} />}
-    {store.failed.map(issue => <Retry key={issue.id} issue={issue} wizard={w} />)}
-    {store.subscriptions.filter(s => !s.next_at && s.hero !== child?.id).map(s => {
-      const other = w.savedCharacters.find(c => c.id === s.hero);
-      return other && <button key={s.id} className="ghost" onClick={() => setPicked(other.id)}>Закончить настройку · {other.name}</button>;
+    <HeroPicker
+      characters={hero.savedCharacters}
+      child={child}
+      period={Boolean(period)}
+      onPick={setPicked}
+      idleLabel={child ? `Герой · ${child.name}` : undefined}
+    />
+    {period && child && <Schedule key={period.id} wizard={wizard} period={period} child={child} />}
+    {store.failed.map(issue => <Retry key={issue.id} issue={issue} wizard={wizard} />)}
+    {store.subscriptions.filter(item => !item.next_at && item.hero !== child?.id).map(item => {
+      const other = hero.savedCharacters.find(saved => saved.id === item.hero);
+      return other && <button key={item.id} className="ghost" onClick={() => setPicked(other.id)}>Закончить настройку · {other.name}</button>;
     })}
-    {owned && <div className="shop-card">
+    {owned && child && <div className="shop-card">
       <strong>Доступно · {bookLabel(remaining)}</strong>
-      {!w.editor && !w.childContext.editing && !w.creating && w.step !== "wait" &&
-        (w.step === "hero" || w.step === "shop" || w.characterId === child.id)
-        ? <button className="primary" onClick={() => w.openPaidBook(child)}>Выбрать тему</button>
+      {!hero.editor && !context.childContext.editing && !hero.creating && chrome.step !== "wait" &&
+        (chrome.step === "hero" || chrome.step === "shop" || hero.characterId === child.id)
+        ? <button className="primary" onClick={() => shop.openPaidBook(child)}>Выбрать тему</button>
         : <small>Герой · {child.name}. Завершите текущий шаг, чтобы выбрать тему.</small>}
     </div>}
-    {!!single && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
+    {!!single && <PlanOffers wizard={wizard} product={product} single={single} subscription={subscription}
       canSubscribe={Boolean(canSubscribe)} first={first} discount={store.discount}
       subscriptionTitle={first ? "Подписка на месяц" : "Второй герой"}
       subscriptionLede={first
@@ -61,73 +64,95 @@ export function SubscriptionPanel({ wizard: w }: { wizard: ShopWizard }) {
   </section>;
 }
 
-export function FamilyShop({ wizard: w }: { wizard: ShopWizard }) {
-  const child = w.selectedCharacter!;
-  const store = w.me!.store!;
-  const period = store.subscriptions.find(s => s.hero === child.id);
+export function FamilyShop({ wizard }: { wizard: ShopWizard }) {
+  const { session, hero, shop } = wizard;
+  const child = hero.selectedCharacter!;
+  const store = session.me!.store!;
+  const period = store.subscriptions.find(item => item.hero === child.id);
   const owned = store.singles.includes(child.id);
   const { single, subscription } = store.prices;
-  const product = store.prices[w.bookProduct] ? w.bookProduct : "single";
+  const product = store.prices[shop.bookProduct] ? shop.bookProduct : "single";
   const remaining = child ? store.book_counts?.[child.id] ?? 1 : 0;
   const first = !store.subscriptions.length;
   const discount = store.discount ? ` · второй герой −${store.discount}%` : "";
   const done = (data: Store) => {
-    const startedSingle = w.plan === "single";
-    w.updateStore(data);
-    w.setPlan(null);
-    if (startedSingle) w.startBook("single");
+    const startedSingle = shop.plan === "single";
+    session.updateStore(data);
+    shop.setPlan(null);
+    if (startedSingle) shop.startBook("single");
   };
-  if (w.plan) return <Checkout wizard={w} child={child} done={done} />;
+  if (shop.plan) return <Checkout wizard={wizard} child={child} done={done} />;
   return <section className="family">
-    {w.savedCharacters.length > 1 ? <label>Герой
-      <select value={child.id} onChange={event => {
-        const next = w.savedCharacters.find(c => c.id === event.target.value);
-        if (next) w.onChooseDraft(next);
-      }}>
-        {w.savedCharacters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-    </label> : !period && <strong>{child.name}</strong>}
-    {period && <Schedule wizard={w} period={period} child={child} />}
-    {store.failed?.map(issue => <Retry key={issue.id} issue={issue} wizard={w} />)}
-    {w.me?.gift_available
-      ? <button className="ghost" onClick={() => w.startBook("free")}>Мини-книга · бесплатно</button>
+    <HeroPicker
+      characters={hero.savedCharacters}
+      child={child}
+      period={Boolean(period)}
+      onPick={id => {
+        const next = hero.savedCharacters.find(item => item.id === id);
+        if (next) hero.onChooseDraft(next);
+      }}
+      idleLabel={child.name}
+    />
+    {period && <Schedule wizard={wizard} period={period} child={child} />}
+    {store.failed?.map(issue => <Retry key={issue.id} issue={issue} wizard={wizard} />)}
+    {session.me?.gift_available
+      ? <button className="ghost" onClick={() => shop.startBook("free")}>Мини-книга · бесплатно</button>
       : <small>{store.free_after ? `Следующая мини-книга бесплатно с ${new Date(store.free_after).toLocaleString("ru-RU", {dateStyle:"medium", timeStyle:"short"})}` : "Мини-книга уже создаётся"}</small>}
-    {!w.me?.gift_available && !owned && !w.me?.books_balance && !single && !subscription && !period &&
-      <button className="primary" onClick={() => w.openPanel("books")}>Открыть библиотеку</button>}
-    {owned && <button className="primary" onClick={() => w.startBook("single")}>Выбрать тему · осталось {remaining}</button>}
-    {w.me!.books_balance > 0 && <button className="ghost" onClick={() => w.startBook("balance")}>Использовать 1 книгу из {w.me!.books_balance}</button>}
-    {!!single && !owned && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
+    {!session.me?.gift_available && !owned && !session.me?.books_balance && !single && !subscription && !period &&
+      <button className="primary" onClick={() => wizard.chrome.openPanel("books")}>Открыть библиотеку</button>}
+    {owned && <button className="primary" onClick={() => shop.startBook("single")}>Выбрать тему · осталось {remaining}</button>}
+    {session.me!.books_balance > 0 && <button className="ghost" onClick={() => shop.startBook("balance")}>Использовать 1 книгу из {session.me!.books_balance}</button>}
+    {!!single && !owned && <PlanOffers wizard={wizard} product={product} single={single} subscription={subscription}
       canSubscribe={Boolean(subscription && !period && store.subscriptions.length < 2)} first={first} discount={store.discount}
       subscriptionTitle={first ? "Книга каждый день" : "Подключить второго героя"}
       subscriptionLede={`${first ? "30 больших книг, выбор и правки портретов семьи" : "На оставшиеся дни подписки"}${discount}`} />}
-    {store.subscriptions.filter(s => !s.next_at && s.hero !== child.id).map(s => {
-      const other = w.savedCharacters.find(c => c.id === s.hero);
-      return other && <button key={s.id} className="ghost" onClick={() => w.onChooseDraft(other)}>Закончить настройку · {other.name}</button>;
+    {store.subscriptions.filter(item => !item.next_at && item.hero !== child.id).map(item => {
+      const other = hero.savedCharacters.find(saved => saved.id === item.hero);
+      return other && <button key={item.id} className="ghost" onClick={() => hero.onChooseDraft(other)}>Закончить настройку · {other.name}</button>;
     })}
   </section>;
 }
 
-function PlanOffers({ wizard: w, product, single, subscription, canSubscribe, first, discount, subscriptionTitle, subscriptionLede }: {
-  wizard: ShopWizard; product: ShopWizard["bookProduct"]; single: number; subscription?: number;
+function HeroPicker({ characters, child, period, onPick, idleLabel }: {
+  characters: Character[];
+  child: Character | undefined;
+  period: boolean;
+  onPick: (id: string) => void;
+  idleLabel?: string;
+}) {
+  if (characters.length > 1 && child) {
+    return <label>Герой
+      <select value={child.id} onChange={event => onPick(event.target.value)}>
+        {characters.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>;
+  }
+  if (child && !period && idleLabel) return <strong>{idleLabel}</strong>;
+  return null;
+}
+
+function PlanOffers({ wizard, product, single, subscription, canSubscribe, first, discount, subscriptionTitle, subscriptionLede }: {
+  wizard: ShopWizard; product: ShopWizard["shop"]["bookProduct"]; single: number; subscription?: number;
   canSubscribe: boolean; first: boolean; discount?: number; subscriptionTitle: string; subscriptionLede: string;
 }) {
+  const { session, shop, chrome } = wizard;
   const [focus, setFocus] = useState<"pack" | "subscription">("pack");
   useLayoutEffect(() => {
-    if (!w.plan) setFocus("pack");
-  }, [w.plan]);
+    if (!shop.plan) setFocus("pack");
+  }, [shop.plan]);
   const choosePack = (key: typeof product) => {
     setFocus("pack");
-    w.setPlan(null);
-    w.setBookProduct(key);
+    shop.setPlan(null);
+    shop.setBookProduct(key);
   };
   const chooseSubscription = () => {
     setFocus("subscription");
-    w.setPlan("subscription");
-    queueMicrotask(() => w.stageRef.current?.scrollTo({ top: 0, behavior: "smooth" }));
+    shop.setPlan("subscription");
+    queueMicrotask(() => chrome.stageRef.current?.scrollTo({ top: 0, behavior: "smooth" }));
   };
   return <>
-    <BookPacks prices={w.me!.store!.prices} product={product} showProceed={focus === "pack"}
-      select={choosePack} proceed={() => { setFocus("pack"); w.setPlan("single"); }} />
+    <BookPacks prices={session.me!.store!.prices} product={product} showProceed={focus === "pack"}
+      select={choosePack} proceed={() => { setFocus("pack"); shop.setPlan("single"); }} />
     {canSubscribe && subscription && <button type="button" className={`product${focus === "subscription" ? " on" : ""}`}
       aria-pressed={focus === "subscription"} onClick={chooseSubscription}>
       <strong>{subscriptionTitle}</strong>
@@ -138,45 +163,47 @@ function PlanOffers({ wizard: w, product, single, subscription, canSubscribe, fi
   </>;
 }
 
-function Checkout({ wizard: w, child, done }: {
+function Checkout({ wizard, child, done }: {
   wizard: ShopWizard; child: Character; done: (data: Store) => void;
 }) {
-  const { plan, bookProduct: product } = w;
-  const store = w.me!.store!;
+  const { session, shop } = wizard;
+  const { plan, bookProduct: product } = shop;
+  const store = session.me!.store!;
   const { single, subscription } = store.prices;
-  const canSubscribe = subscription && !store.subscriptions.some(s => s.hero === child.id) && store.subscriptions.length < 2;
-  if (plan === "single" && !store.prices[w.bookProduct]) {
+  const canSubscribe = subscription && !store.subscriptions.some(item => item.hero === child.id) && store.subscriptions.length < 2;
+  if (plan === "single" && !store.prices[shop.bookProduct]) {
     return <p className="quiet">Этот вариант больше недоступен. Вернитесь к выбору количества книг.</p>;
   }
   if (plan === "single" && single) {
     return <section className="family">
       <p>{product === "single" ? "Выберите тему и стиль после покупки." : "Все книги для одного героя. Для каждой можно выбрать свою тему и стиль."}</p>
-      <Buy initData={w.initData} product={product} label={`Купить · ${packTitle(product)}`} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
+      <Buy initData={session.initData} product={product} label={`Купить · ${packTitle(product)}`} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
     </section>;
   }
   if (plan === "subscription" && canSubscribe) {
-    return <section className="family"><MonthlyCheckout wizard={w} child={child} done={done} /></section>;
+    return <section className="family"><MonthlyCheckout wizard={wizard} child={child} done={done} /></section>;
   }
   return <p className="quiet">Тарифы изменились. Вернитесь к выбору.</p>;
 }
 
-function MonthlyCheckout({ wizard: w, child, done }: {
+function MonthlyCheckout({ wizard, child, done }: {
   wizard: ShopWizard; child: Character; done: (data: Store) => void;
 }) {
+  const { session, hero } = wizard;
   const [second, setSecond] = useState("");
   const [clock, setClock] = useState("19:00");
-  const first = !w.me!.store!.subscriptions.length;
-  const partner = w.savedCharacters.find(c => c.id === second);
+  const first = !session.me!.store!.subscriptions.length;
+  const partner = hero.savedCharacters.find(item => item.id === second);
   return <div className="shop-card">
-    {first && <><label>Когда присылать книгу?<input type="time" value={clock} onChange={e => setClock(e.target.value)} /></label>
-      {w.savedCharacters.length > 1 && <label>Ещё одна ежедневная книга
-        <select value={second} onChange={e => setSecond(e.target.value)}>
+    {first && <><label>Когда присылать книгу?<input type="time" value={clock} onChange={event => setClock(event.target.value)} /></label>
+      {hero.savedCharacters.length > 1 && <label>Ещё одна ежедневная книга
+        <select value={second} onChange={event => setSecond(event.target.value)}>
           <option value="">Только один герой</option>
-          {w.savedCharacters.filter(c => c.id !== child.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {hero.savedCharacters.filter(item => item.id !== child.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>}</>}
-    {first && w.savedCharacters.length > 1 && <small>У каждого героя будет своя книга каждый день.</small>}
+    {first && hero.savedCharacters.length > 1 && <small>У каждого героя будет своя книга каждый день.</small>}
     {!clock && <small role="alert">Укажите часы и минуты</small>}
-    <Buy key={second} initData={w.initData} product="subscription" label="Оформить подписку" clock={clock}
+    <Buy key={second} initData={session.initData} product="subscription" label="Оформить подписку" clock={clock}
       heroes={partner && first ? [child.id, partner.id] : [child.id]}
       title={partner && first ? `${child.name} и ${partner.name}` : child.name} done={done} />
   </div>;
