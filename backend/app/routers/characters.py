@@ -37,6 +37,13 @@ async def get_me(init_data: str = Query(...), db: AsyncSession = Depends(get_db)
     return profile
 
 
+def _child_name(raw: str) -> str:
+    name = raw.strip()[:100]
+    if len(name) < 2 or not any(char.isalpha() for char in name):
+        raise HTTPException(400, "Введите хотя бы два символа, включая букву.")
+    return name
+
+
 @router.post("/characters", response_model=CharacterOut)
 async def post_character(
     init_data: str = Form(...),
@@ -49,9 +56,7 @@ async def post_character(
     if consent.lower() not in ("true", "1", "yes", "on"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="consent_required")
 
-    name = child_name.strip()
-    if len(name) < 2:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите имя ребёнка.")
+    name = _child_name(child_name)
     if child_age is not None and not 1 <= child_age <= 12:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Возраст от 1 до 12.")
 
@@ -70,7 +75,7 @@ async def post_character(
     character = Character(
         id=character_id,
         telegram_user_id=user.telegram_user_id,
-        name=name[:100],
+        name=name,
         age=child_age,
         photo_key=photo_key,
     )
@@ -105,9 +110,7 @@ async def patch_character(
     consent: bool = Form(False),
     db: AsyncSession = Depends(get_db),
 ) -> CharacterOut:
-    name = child_name.strip()
-    if len(name) < 2:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите имя ребёнка.")
+    name = _child_name(child_name)
     age = _age(child_age)
 
     photo_bytes: bytes | None = None
