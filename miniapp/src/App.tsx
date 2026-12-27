@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { Arrival } from "./ui/Arrival";
 import { DeleteSheet } from "./ui/DeleteSheet";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { SuggestionThanks } from "./ui/ThanksScreen";
 import { useBookWizard, type BookWizard } from "./wizard/useBookWizard";
 import { WizardStage } from "./wizard/WizardStage";
@@ -51,7 +52,12 @@ export function App() {
         )}
         <main ref={chrome.stageRef} className={stageClass(wizard)}>
           <div className="step-pane" key={chrome.panel ?? screenKey}>
-            <WizardStage wizard={wizard} />
+            <ErrorBoundary
+              key={chrome.panel ?? screenKey}
+              fallback={<p className="error" role="alert">Не удалось показать этот экран. <button className="text-link" type="button" onClick={() => location.reload()}>Обновить</button></p>}
+            >
+              <WizardStage wizard={wizard} />
+            </ErrorBoundary>
           </div>
         </main>
         {chrome.error && <p className="error banner">{chrome.error}</p>}

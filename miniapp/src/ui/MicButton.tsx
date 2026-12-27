@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-type SpeechErrorEvent = Event & { error?: string };
-
 function recognitionCtor(): SpeechRecognitionConstructor | null {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
@@ -52,7 +50,7 @@ export function useSpeechField(value: string, onChange: (next: string) => void, 
       onChange((prefixRef.current + spoken).slice(0, limit));
     };
     rec.onerror = (event) => {
-      const code = (event as SpeechErrorEvent).error;
+      const code = event.error;
       if (code === "not-allowed" || code === "service-not-allowed") {
         setHint("Нужен доступ к микрофону — разрешите его в браузере.");
       } else if (code !== "no-speech" && code !== "aborted") {

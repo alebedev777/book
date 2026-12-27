@@ -1,7 +1,16 @@
+function sameShape<T>(value: unknown, fallback: T): value is T {
+  if (typeof fallback === "string") return typeof value === "string";
+  if (typeof fallback === "number") return typeof value === "number";
+  if (Array.isArray(fallback)) return Array.isArray(value) && value.every((item) => typeof item === "string");
+  return false;
+}
+
 export function sessionJson<T>(key: string, fallback: T): T {
   try {
     const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    return sameShape(parsed, fallback) ? parsed : fallback;
   } catch {
     return fallback;
   }

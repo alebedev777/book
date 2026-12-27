@@ -8,6 +8,10 @@ import { WideComposeField } from "../ui/WideComposeField";
 const ROLES = ["Мама", "Папа", "Брат", "Сестра", "Бабушка", "Дедушка", "Друг", "Подруга", "Собака", "Кошка", "Воспитатель", "Другой"];
 const FREQUENCY = { daily: "Каждый день", sometimes: "Иногда", rarely: "Редко" } as const;
 
+function isFrequency(value: string): value is NearPerson["frequency"] {
+  return value in FREQUENCY;
+}
+
 export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмена", loading }: {
   person: NearPerson | null;
   onSave: (id: string, values: PersonInput, photo: File | null) => void;
@@ -56,7 +60,7 @@ export function PersonForm({ person, onSave, onCancel, cancelLabel = "Отмен
       onChange={setDescription} maxLength={600} rows={3}
       placeholder="Например, с бабушкой считают красные машины по дороге в сад. Можно надиктовать." />
     <section className="context-group"><h2>Как часто рядом?</h2><div className="context-chips">{Object.entries(FREQUENCY).map(([key, title]) =>
-      <button type="button" key={key} aria-pressed={frequency === key} onClick={() => setFrequency(key as NearPerson["frequency"])}>{title}</button>)}</div></section>
+      <button type="button" key={key} aria-pressed={frequency === key} onClick={() => { if (isFrequency(key)) setFrequency(key); }}>{title}</button>)}</div></section>
     <div className="person-form-actions">
       <button type="button" className="ghost" onClick={onCancel}>{cancelLabel}</button>
       <button type="button" className="primary" disabled={loading || (!!photo && !approved) || !finalRole || !name.trim()} onClick={() => onSave(id, {

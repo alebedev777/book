@@ -1,7 +1,7 @@
-const modules = import.meta.glob("../../data/*.jpeg", {
+const modules = import.meta.glob<string>("../../data/*.jpeg", {
   eager: true,
   import: "default",
-}) as Record<string, string>;
+});
 
 const byId = new Map<string, string>();
 for (const [path, url] of Object.entries(modules)) {

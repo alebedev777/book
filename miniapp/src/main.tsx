@@ -2,6 +2,7 @@ import { mockTelegramEnv } from "@telegram-apps/sdk-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import "./styles.css";
 
 if (import.meta.env.DEV && !window.Telegram?.WebApp?.initData) {
@@ -32,8 +33,18 @@ if (import.meta.env.DEV && !window.Telegram?.WebApp?.initData) {
 });
 }
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("Не найден корневой элемент приложения.");
+
+createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary fallback={
+      <div className="app profile-retry">
+        <p role="alert">Что-то пошло не так. Обновите приложение.</p>
+        <button className="primary" type="button" onClick={() => location.reload()}>Обновить</button>
+      </div>
+    }>
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 );

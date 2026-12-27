@@ -1,5 +1,6 @@
 import type { Character, ChildContext, ChildProfile, NearPerson } from "../api/apiTypes";
 import { demoPhoto, demoProfile, isDemo, saveDemoCharacter } from "../api/demo";
+import { errorDetail, readJson } from "../api/http";
 import { compressImage } from "./wizard";
 
 export function emptyProfile(): ChildProfile {
@@ -18,9 +19,11 @@ export type PersonInput = Omit<NearPerson, "id" | "photo_url"> & { photo_consent
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 async function responseCharacter(response: Response): Promise<Character> {
-  const body = await response.json();
-  if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Не удалось сохранить. Проверьте поля и попробуйте ещё раз.");
-  return body;
+  const body = await readJson(response);
+  if (!response.ok) {
+    throw new Error(errorDetail(body, "Не удалось сохранить. Проверьте поля и попробуйте ещё раз."));
+  }
+  return body as Character;
 }
 function demoCharacter(id: string): Character {
   const character = demoProfile().characters.find((item) => item.id === id);

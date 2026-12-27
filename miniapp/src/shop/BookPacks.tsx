@@ -3,6 +3,7 @@ import { rub } from "./shop";
 
 const sizes = { single: 1, book_3: 3, book_5: 5, book_10: 10 };
 export type BookProduct = keyof typeof sizes;
+const PRODUCTS: BookProduct[] = ["single", "book_3", "book_5", "book_10"];
 
 export function bookLabel(n: number) {
   return `${n} ${countForm(n, "книга", "книги", "книг")}`;
@@ -35,7 +36,7 @@ export function BookPacks({ prices, product, select, proceed, showProceed = true
   return <section className="shop-card book-packs">
     <div aria-live="polite"><strong>Без подписки</strong><b>{rub(total)}</b></div>
     <div role="group" aria-label="Количество книг">
-      {(Object.keys(sizes) as BookProduct[]).filter(key => prices[key]).map(key =>
+      {PRODUCTS.filter(key => prices[key]).map(key =>
         <button key={key} type="button" aria-pressed={key === product} onClick={() => select(key)}>
           <Spines count={sizes[key]} />{bookLabel(sizes[key])}
         </button>)}

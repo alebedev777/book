@@ -1,4 +1,5 @@
 import { DEMO_BOOKS, DEMO_REFERRALS, isDemo, demoProfile, saveDemoCharacter, deleteDemoCharacter, demoPhoto } from "./demo";
+import { isRecord, readJson, throwHttpError } from "./http";
 import type { BookSource } from "./orderForm";
 import type {
   BookCard,
@@ -55,10 +56,7 @@ export async function createCharacter(form: FormData): Promise<Character> {
     });
   }
   const r = await fetch(`${API}/api/characters`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "character_failed");
-  }
+  if (!r.ok) await throwHttpError(r, "character_failed");
   return r.json();
 }
 
@@ -72,10 +70,7 @@ export async function updateCharacter(id: string, form: FormData): Promise<Chara
       looks: photo instanceof Blob ? [] : character.looks });
   }
   const r = await fetch(`${API}/api/characters/${id}`, { method: "PATCH", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "character_failed");
-  }
+  if (!r.ok) await throwHttpError(r, "character_failed");
   return r.json();
 }
 
@@ -83,10 +78,7 @@ export async function deleteCharacter(id: string, initData: string): Promise<voi
   if (isDemo()) return deleteDemoCharacter(id);
   const q = new URLSearchParams({ init_data: initData });
   const r = await fetch(`${API}/api/characters/${id}?${q}`, { method: "DELETE" });
-  if (!r.ok && r.status !== 204) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "character_failed");
-  }
+  if (!r.ok && r.status !== 204) await throwHttpError(r, "character_failed");
 }
 
 export async function fetchDoors(): Promise<Door[]> {
@@ -104,10 +96,7 @@ export async function fetchStyles(): Promise<Style[]> {
 export async function createOrder(form: FormData): Promise<{ id: string; status: OrderStatus }> {
   if (isDemo()) return { id: "demo-order", status: "done" };
   const r = await fetch(`${API}/api/orders`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "order_failed");
-  }
+  if (!r.ok) await throwHttpError(r, "order_failed");
   return r.json();
 }
 
@@ -132,10 +121,7 @@ export async function sendBook(id: string, initData: string): Promise<void> {
   const form = new FormData();
   form.append("init_data", initData);
   const r = await fetch(`${API}/api/orders/${id}/send`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "send_failed");
-  }
+  if (!r.ok) await throwHttpError(r, "send_failed");
 }
 
 export async function fetchReferrals(initData: string): Promise<Referrals> {
@@ -160,12 +146,9 @@ export async function replyTheme(initData: string, messages: ThemeChatMessage[],
   form.append("messages", JSON.stringify(messages));
   form.append("source", source);
   const r = await fetch(`${API}/api/theme-dialog`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "theme_dialog_failed");
-  }
-  const data = (await r.json()) as { reply?: string };
-  return (data.reply || "").trim();
+  if (!r.ok) await throwHttpError(r, "theme_dialog_failed");
+  const data = await readJson(r);
+  return isRecord(data) && typeof data.reply === "string" ? data.reply.trim() : "";
 }
 
 export async function openSupport(initData: string): Promise<void> {
@@ -173,11 +156,7 @@ export async function openSupport(initData: string): Promise<void> {
   const form = new FormData();
   form.append("init_data", initData);
   const r = await fetch(`${API}/api/support`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    const detail = typeof body.detail === "string" ? body.detail : "";
-    throw new Error(detail || "Поддержка сейчас недоступна. Попробуйте ещё раз.");
-  }
+  if (!r.ok) await throwHttpError(r, "Поддержка сейчас недоступна. Попробуйте ещё раз.");
 }
 
 export async function sendSuggestion(initData: string, text: string, voice?: Blob | null): Promise<void> {
@@ -190,8 +169,5 @@ export async function sendSuggestion(initData: string, text: string, voice?: Blo
     form.append("voice", voice, `suggestion.${ext}`);
   }
   const r = await fetch(`${API}/api/feedback`, { method: "POST", body: form });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail || "feedback_failed");
-  }
+  if (!r.ok) await throwHttpError(r, "feedback_failed");
 }

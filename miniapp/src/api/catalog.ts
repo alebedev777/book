@@ -1,5 +1,6 @@
 import doors from "../../../shared/doors.json";
 import type { Door, Style } from "./api";
+import { isRecord } from "./http";
 
 export const FALLBACK_STYLES: Style[] = [
   { id: "disney", title_ru: "Дисней" },
@@ -17,7 +18,12 @@ export const STYLE_LINES: Record<string, string> = {
   storybook_ink: "Тонкие штрихи и множество деталей",
 };
 
-export const LOCAL_DOORS = doors as Door[];
+function isDoor(value: unknown): value is Door {
+  return isRecord(value) && typeof value.id === "string" && typeof value.title_ru === "string" && Array.isArray(value.classes);
+}
+
+const catalog: unknown = doors;
+export const LOCAL_DOORS: Door[] = Array.isArray(catalog) ? catalog.filter(isDoor) : [];
 
 export const DOOR_FACE: Record<string, { tint: string }> = {
   adventure: { tint: "#dfebf7" },

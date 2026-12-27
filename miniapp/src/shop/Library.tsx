@@ -2,6 +2,7 @@ import { voiceOutcome, voices } from "../lib/counts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Buy } from "./Buy";
 import { sendBook, type BookCard } from "../api/api";
+import type { Store } from "../api/apiTypes";
 import type { LibraryWizard } from "../wizard/useBookWizard";
 import { post, rub } from "./shop";
 import { explain } from "../wizard/wizard";
@@ -10,7 +11,7 @@ const params = new URLSearchParams(globalThis.location?.search);
 
 export function Library({ wizard }: { wizard: LibraryWizard }) {
   const { session, library, chrome } = wizard;
-  const store = session.me!.store!;
+  const store = session.me?.store;
   const books = [...(session.books ?? [])];
   const focused = params.get("video");
   if (focused) books.sort((a, b) => Number(b.id === focused) - Number(a.id === focused));
@@ -19,7 +20,9 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
   useLayoutEffect(() => {
     if (!chrome.stageRef.current) return;
     if (printBook) {
-      requestAnimationFrame(() => { chrome.stageRef.current!.scrollTop = 0; });
+      requestAnimationFrame(() => {
+        if (chrome.stageRef.current) chrome.stageRef.current.scrollTop = 0;
+      });
     } else {
       chrome.stageRef.current.scrollTop = listTop.current;
     }
@@ -28,9 +31,11 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const remaining = store.video_balance;
-  const packs = [1, 5, 10].filter(n => store.prices[`video_${n}`]);
-  const canSelect = store.video_enabled && (remaining > 0 || packs.length > 0);
+  if (!store) return <p className="quiet">Не удалось загрузить библиотеку. Откройте её ещё раз.</p>;
+  const currentStore: Store = store;
+  const remaining = currentStore.video_balance;
+  const packs = [1, 5, 10].filter(n => currentStore.prices[`video_${n}`]);
+  const canSelect = currentStore.video_enabled && (remaining > 0 || packs.length > 0);
   const selected = books.filter(book => picked.includes(book.id) && !book.video_state).map(book => book.id);
   const pack = packs.includes(library.voicePack) ? library.voicePack : 0;
   async function run(task: () => Promise<string>, bookId?: string) {
@@ -39,9 +44,8 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
     setError("");
     setMessage("");
     setBusy(true);
-    let failed = false;
     try { setMessage(await task()); }
-    catch (reason) { failed = true; setError(explain(reason)); }
+    catch (reason) { setError(explain(reason)); }
     finally {
       setBusy(false);
       if (bookId) {
@@ -54,7 +58,7 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
   function video(ids: string[]) {
     void run(async () => {
       const result = await post<{ balance: number }>("videos", session.initData, { books: ids });
-      session.updateStore({ ...store, video_balance: result.balance });
+      session.updateStore({ ...currentStore, video_balance: result.balance });
       setPicked([]);
       chrome.stageRef.current?.scrollTo(0, 0);
       void session.refreshBooks();
@@ -67,7 +71,7 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
       <strong>Видео с озвучкой · осталось {remaining}</strong>
       <small>Покупается отдельно. Отметьте любимые книги, когда захотите их озвучить.</small>
       <div className="packs">{packs.map(n => {
-        const price = store.prices[`video_${n}`];
+        const price = currentStore.prices[`video_${n}`];
         return price && <button key={n} aria-pressed={pack === n} onClick={() => setPack(n === pack ? 0 : n)}>
           {n} {n === 1 ? "книга" : "книг"}<b>{rub(price)}</b>
         </button>;
@@ -78,7 +82,7 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
           : <>Пакет +{pack}. {voiceOutcome(remaining, 0, pack)}. Отметьте книги ниже или купите заранее.</>}
       </small>}
       {pack > 0 && <Buy key={pack} label={`Купить · ${pack} ${voices(pack)}`} product={`video_${pack}`} initData={session.initData}
-        title={`За одну озвучку · ${rub(store.prices[`video_${pack}`] / pack)}`}
+        title={`За одну озвучку · ${rub(currentStore.prices[`video_${pack}`] / pack)}`}
         done={data => { session.updateStore(data); setPack(0); setMessageBook(undefined); setError(""); setMessage("Пакет добавлен."); }} />}
     </div>}
     {!messageBook && (error || message) && <p role="status" className={error ? "error" : "notice"}>{error || message}</p>}
@@ -94,7 +98,7 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
       {messageBook === book.id && <p id={`book-status-${book.id}`} role="status" className={error ? "error" : "notice"}>
         {busy ? "Отправляем PDF…" : error || message}
       </p>}
-      {store.video_enabled && (book.video_state === "ready" ?
+      {currentStore.video_enabled && (book.video_state === "ready" ?
         <button className="text-link" disabled={busy} onClick={() => video([book.id])}>Прислать видео ещё раз · бесплатно</button>
         : book.video_state === "reserved" ? <small>Готовим видео…</small>
         : canSelect && <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}

@@ -29,22 +29,41 @@ function isLocalPreview(): boolean {
 export function getInitData(): string {
   const tg = window.Telegram?.WebApp;
   if (tg?.initData) return tg.initData;
-  if (import.meta.env.DEV || import.meta.env.VITE_DEV_INIT_DATA || isLocalPreview()) {
+  if (import.meta.env.DEV || isLocalPreview()) {
     return import.meta.env.VITE_DEV_INIT_DATA || devInitData();
   }
   return "";
 }
 
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function parseTelegramUser(value: unknown): TelegramUser | null {
+  if (!isObject(value) || typeof value.id !== "number") return null;
+  return {
+    id: value.id,
+    first_name: optionalString(value.first_name),
+    last_name: optionalString(value.last_name),
+    username: optionalString(value.username),
+    photo_url: optionalString(value.photo_url),
+    language_code: optionalString(value.language_code),
+  };
+}
+
 export function getTelegramUser(): TelegramUser | null {
-  const unsafe = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  if (unsafe?.id && unsafe.first_name) return unsafe;
+  const unsafe = parseTelegramUser(window.Telegram?.WebApp?.initDataUnsafe?.user);
+  if (unsafe?.first_name) return unsafe;
   const initData = getInitData();
   if (!initData) return null;
   const raw = new URLSearchParams(initData).get("user");
   if (!raw) return null;
   try {
-    const user = JSON.parse(raw) as TelegramUser;
-    return user?.id ? user : null;
+    return parseTelegramUser(JSON.parse(raw));
   } catch {
     return null;
   }
