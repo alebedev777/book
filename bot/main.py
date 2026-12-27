@@ -20,20 +20,27 @@ from bot.handlers_menu import (
     on_start,
 )
 from bot.handlers_support import on_web_app_data, relay_manager, relay_private
-from bot.keyboards import (
+from bot.keyboards import ideas_intervals, invite_markup, navigation_keyboard
+from bot.menu import remember_user, show_menu
+from bot.texts import (
     BALANCE,
     BOOKS,
+    CMD_BALANCE,
+    CMD_BALANCE_DESC,
+    CMD_LINK,
+    CMD_LINK_DESC,
+    CMD_START,
+    CMD_START_DESC,
     CREATE,
     IDEAS,
     INVITE,
     MENU,
     OLD_BALANCE,
-    ideas_intervals,
-    invite_markup,
-    navigation_keyboard,
+    balance_card,
+    book_word,
+    ideas_card,
+    invite_text,
 )
-from bot.menu import remember_user, show_menu
-from bot.texts import balance_card, book_word, ideas_card, invite_text
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -51,8 +58,8 @@ async def main() -> None:
     runtime.BOT_USERNAME = (settings.bot_username or me.username or "").lstrip("@")
     dp = Dispatcher()
     dp.message.register(on_start, CommandStart())
-    dp.message.register(on_balance, F.chat.type == "private", Command("balance"))
-    dp.message.register(on_link, Command("link"))
+    dp.message.register(on_balance, F.chat.type == "private", Command(CMD_BALANCE))
+    dp.message.register(on_link, Command(CMD_LINK))
     dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, OLD_BALANCE, INVITE, IDEAS, MENU}))
     dp.callback_query.register(on_ideas, F.data.startswith("ideas:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
@@ -69,9 +76,9 @@ async def main() -> None:
 
     await bot.set_my_commands(
         [
-            BotCommand(command="start", description="Начало"),
-            BotCommand(command="balance", description="Бесплатная книга, подписка и озвучки"),
-            BotCommand(command="link", description="Реферальная ссылка"),
+            BotCommand(command=CMD_START, description=CMD_START_DESC),
+            BotCommand(command=CMD_BALANCE, description=CMD_BALANCE_DESC),
+            BotCommand(command=CMD_LINK, description=CMD_LINK_DESC),
         ]
     )
     logger.info("Bot polling started")

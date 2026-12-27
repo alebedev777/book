@@ -19,7 +19,7 @@ class MenuUpdateTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch("bot.menu.SessionLocal", return_value=context):
             await show_menu(message, user, "Баланс")
-        message.answer.assert_awaited_once_with("Баланс", reply_markup=None)
+        message.answer.assert_awaited_once_with("Баланс", reply_markup=None, parse_mode="HTML")
         message.bot.edit_message_text.assert_not_awaited()
         message.bot.delete_message.assert_awaited_once_with(chat_id=123, message_id=10)
         self.assertEqual(user.bot_menu_message_id, 25)
@@ -39,6 +39,6 @@ class MenuUpdateTests(unittest.IsolatedAsyncioTestCase):
         with patch("bot.menu.SessionLocal", return_value=context):
             await show_menu(message, user, "Идеи")
         message.bot.edit_message_text.assert_awaited_once_with(
-            chat_id=123, message_id=10, text="Идеи", reply_markup=None,
+            chat_id=123, message_id=10, text="Идеи", reply_markup=None, parse_mode="HTML",
         )
         message.answer.assert_not_awaited()

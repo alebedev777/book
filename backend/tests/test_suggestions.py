@@ -16,7 +16,12 @@ class SuggestionsTests(unittest.TestCase):
         self.assertTrue(suggestion_due(today - timedelta(days=1), today))
 
     def test_idea_has_no_purchase_pitch(self):
-        self.assertEqual(suggestion_text("Лес", "Новая тема"), "Идея для книги\n\nЛес\n\nНовая тема")
+        text = suggestion_text("Лес", "Новая тема")
+        self.assertIn("<b>Идея для книги</b>", text)
+        self.assertIn("<b>Лес</b>", text)
+        self.assertIn("Новая тема", text)
+        self.assertNotIn("₽", text)
+        self.assertNotIn("купить", text.lower())
 
     @patch("app.suggestions.send_text_sync")
     @patch("app.suggestions.propose_topic", return_value=("Лес", "Новая тема"))

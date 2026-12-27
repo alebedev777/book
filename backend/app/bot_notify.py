@@ -6,25 +6,20 @@ from dataclasses import dataclass
 import httpx
 
 from app.config import get_settings
+from bot.texts import (
+    BTN_CREATE_BOOK,
+    BTN_CREATE_FULL,
+    BTN_PRINT,
+    BTN_VIDEO,
+    PARSE_MODE,
+    book_delivery_caption,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def webapp_keyboard(url: str) -> dict:
-    return {"inline_keyboard": [[{"text": "Создать книгу", "web_app": {"url": url}}]]}
-
-
-def book_delivery_caption(*, title: str, adult_note: str) -> str:
-    lines = [f"«{title.strip()}»", "", "Для взрослого", ""]
-    note = adult_note.strip()
-    if note:
-        lines.append(note)
-    else:
-        lines.append("—")
-    caption = "\n".join(lines)
-    if len(caption) > 1024:
-        return caption[:1021] + "…"
-    return caption
+    return {"inline_keyboard": [[{"text": BTN_CREATE_BOOK, "web_app": {"url": url}}]]}
 
 
 def _message_body(
@@ -46,7 +41,7 @@ def send_text_sync(
     telegram_user_id: int,
     text: str,
     reply_markup: dict | None = None,
-    parse_mode: str | None = None,
+    parse_mode: str | None = PARSE_MODE,
 ) -> None:
     settings = get_settings()
     if not settings.bot_token:
@@ -86,7 +81,7 @@ async def send_text(
     telegram_user_id: int,
     text: str,
     reply_markup: dict | None = None,
-    parse_mode: str | None = None,
+    parse_mode: str | None = PARSE_MODE,
 ) -> None:
     settings = get_settings()
     if not settings.bot_token:
@@ -107,10 +102,10 @@ def _book_buttons(order_id: str | None, gift: bool = False) -> dict[str, str]:
         url = settings.mini_app_url
         url += "&" if "?" in url else "?"
         if settings.book_video_enabled and settings.narration_key:
-            rows.append([{"text": "▶️ Видео с озвучкой", "web_app": {"url": f"{url}video={order_id}"}}])
-        rows.append([{"text": "Обсудить печать", "web_app": {"url": f"{url}print={order_id}"}}])
+            rows.append([{"text": BTN_VIDEO, "web_app": {"url": f"{url}video={order_id}"}}])
+        rows.append([{"text": BTN_PRINT, "web_app": {"url": f"{url}print={order_id}"}}])
     if gift:
-        rows.append([{"text": "Создать полную книгу", "web_app": {"url": settings.mini_app_url}}])
+        rows.append([{"text": BTN_CREATE_FULL, "web_app": {"url": settings.mini_app_url}}])
     return {"reply_markup": json.dumps({"inline_keyboard": rows})} if rows else {}
 
 
@@ -127,13 +122,10 @@ def send_book_to_user_sync(
     settings = get_settings()
     token = settings.bot_token
     base = f"https://api.telegram.org/bot{token}"
-    caption = book_delivery_caption(title=title, adult_note=adult_note)
-    if gift:
-        caption = ("Подарочная мини-книга готова! Хотите продолжить? "
-                   "В полной книге можно глубже раскрыть выбранную тему.\n\n" + caption)[:1024]
+    caption = book_delivery_caption(title=title, adult_note=adult_note, gift=gift)
 
     with httpx.Client(timeout=120) as client:
-        data = {"chat_id": str(telegram_user_id), "caption": caption}
+        data = {"chat_id": str(telegram_user_id), "caption": caption, "parse_mode": PARSE_MODE}
         data.update(_book_buttons(order_id, gift))
         files = {"document": (f"{title}.pdf", io.BytesIO(pdf_bytes), "application/pdf")}
         if thumbnail:

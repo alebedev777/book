@@ -18,6 +18,7 @@ from app.storage import download_bytes
 from app.store import video_enabled
 from app.video_queue import enqueue_video
 from app.worker.tasks import send_video_task
+from bot.texts import PRINT_PDF_NOTE, PRINT_PDF_TITLE
 
 router = APIRouter(prefix="/api", tags=["book extras"])
 
@@ -88,10 +89,9 @@ async def print_pdf(oid: uuid.UUID, uid: int = Depends(telegram_id_form), db: As
             send_book_to_user_sync,
             telegram_user_id=uid,
             pdf_bytes=data,
-            title=book_title(order) + " · печать",
+            title=PRINT_PDF_TITLE.format(title=book_title(order)),
             thumbnail=None,
-            adult_note="Печать на A4 с двух сторон, переворот по длинному краю. "
-            "Перед тиражом проверьте поля и сгиб на пробном экземпляре.",
+            adult_note=PRINT_PDF_NOTE,
         )
     except Exception:
         raise HTTPException(502, "Не удалось отправить PDF в чат.")

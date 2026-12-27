@@ -11,12 +11,9 @@ from app.idea_schedule import INTERVAL_LABELS
 from app.insights import propose_topic, refresh_profile
 from app.order_present import published
 from app.models import DeliveryStatus, Order, OrderStatus, User
+from bot.texts import BTN_IDEAS_OFF_PUSH, BTN_OPEN_EDITOR, suggestion_text
 
 logger = logging.getLogger(__name__)
-
-
-def suggestion_text(topic: str, why: str) -> str:
-    return f"Идея для книги\n\n{topic}\n\n{why}"
 
 
 def suggestion_due(scheduled: date | None, today: date) -> bool:
@@ -59,8 +56,8 @@ def _suggest_one(user_id: int, tz: ZoneInfo) -> bool:
         topic, why = propose_topic(profile, child_name or "")
         text = suggestion_text(topic, why)
         markup = {"inline_keyboard": [[
-            {"text": "Открыть редактор", "web_app": {"url": settings.mini_app_url}},
-            {"text": "Отключить идеи", "callback_data": "ideas:off"},
+            {"text": BTN_OPEN_EDITOR, "web_app": {"url": settings.mini_app_url}},
+            {"text": BTN_IDEAS_OFF_PUSH, "callback_data": "ideas:off"},
         ]]}
         send_text_sync(telegram_user_id=user_id, text=text, reply_markup=markup)
         profile.last_suggestion_at = datetime.now(tz)

@@ -16,7 +16,7 @@ from bot.keyboards import (
 )
 from bot.menu import remember_user, show_balance, show_books, show_menu
 from bot.payload import start_code
-from bot.texts import ideas_card, invite_text
+from bot.texts import PARSE_MODE, create_title, ideas_card, invite_text, start_greeting, start_invitation
 
 logger = logging.getLogger(__name__)
 
@@ -25,24 +25,16 @@ async def on_start(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user, start_code(message))
-    greeting = (
-        "✨ «Смотри, это же я!»\n\n"
-        "Представьте, как ребёнок открывает книгу и узнаёт себя на первой странице. "
-        "А дальше его ждёт приключение, которое вы придумаете вместе."
-        if user.gift_available else
-        "📖 Рады снова вас видеть! О чём сегодня почитаем вместе?"
+    await message.answer(
+        start_greeting(gift_available=user.gift_available),
+        reply_markup=navigation_keyboard(),
+        parse_mode=PARSE_MODE,
     )
     await message.answer(
-        greeting,
-        reply_markup=navigation_keyboard(),
+        start_invitation(gift_available=user.gift_available),
+        reply_markup=create_markup(user),
+        parse_mode=PARSE_MODE,
     )
-    invitation = (
-        "🎁 Мини-книга из 4 страниц — в подарок. Добавьте имя, возраст и фото ребёнка, "
-        "выберите тему и стиль иллюстраций. Пришлём сюда готовую книгу в PDF."
-        if user.gift_available else
-        "Можно придумать приключение перед сном или рассказать о том, что сейчас волнует ребёнка."
-    )
-    await message.answer(invitation, reply_markup=create_markup(user))
 
 
 async def on_balance(message: Message) -> None:
@@ -56,7 +48,7 @@ async def on_link(message: Message) -> None:
     if message.from_user is None:
         return
     user = await remember_user(message.from_user)
-    await show_menu(message, user, invite_text(user), invite_markup(user), parse_mode="Markdown")
+    await show_menu(message, user, invite_text(user), invite_markup(user), parse_mode=PARSE_MODE)
 
 
 async def on_navigation(message: Message) -> None:
@@ -73,8 +65,7 @@ async def on_navigation(message: Message) -> None:
     else:
         user = await remember_user(message.from_user)
         if message.text == CREATE:
-            title = "Создать подарочную мини-книгу" if user.gift_available else "Создать полную книгу"
-            await show_menu(message, user, title, create_markup(user))
+            await show_menu(message, user, create_title(gift_available=user.gift_available), create_markup(user))
         elif message.text == BOOKS:
             await show_books(message, user, 0)
         elif message.text == IDEAS:
@@ -97,5 +88,5 @@ async def on_link_click(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     user = await remember_user(callback.from_user)
-    await show_menu(callback.message, user, invite_text(user), invite_markup(user), parse_mode="Markdown")
+    await show_menu(callback.message, user, invite_text(user), invite_markup(user), parse_mode=PARSE_MODE)
     await callback.answer()

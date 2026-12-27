@@ -14,14 +14,18 @@ from app.config import get_settings
 from app.idea_schedule import INTERVAL_LABELS, SELECTABLE_INTERVALS
 from app.models import User
 from bot import runtime
-
-CREATE = "📖 Создать книгу"
-BOOKS = "📚 Мои книги"
-BALANCE = "💳 Баланс и тарифы"
-OLD_BALANCE = "💳 Баланс"
-INVITE = "🎁 Пригласить"
-IDEAS = "💡 Идеи"
-MENU = "🏠 Меню"
+from bot.texts import (
+    BALANCE,
+    BOOKS,
+    BTN_BACK,
+    BTN_COPY_LINK,
+    CREATE,
+    IDEAS,
+    INVITE,
+    MENU,
+    OLD_BALANCE,
+    create_button_label,
+)
 
 
 def navigation_keyboard() -> ReplyKeyboardMarkup:
@@ -37,7 +41,7 @@ def navigation_keyboard() -> ReplyKeyboardMarkup:
 
 def create_button(user: User) -> InlineKeyboardButton:
     return InlineKeyboardButton(
-        text="Создать мини-книгу" if user.gift_available else "Создать книгу",
+        text=create_button_label(gift_available=user.gift_available),
         web_app=WebAppInfo(url=get_settings().mini_app_url),
     )
 
@@ -49,7 +53,7 @@ def create_markup(user: User) -> InlineKeyboardMarkup:
 def ideas_intervals() -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(text=INTERVAL_LABELS[days], callback_data=f"ideas:interval:{days}")]
             for days in SELECTABLE_INTERVALS]
-    rows.append([InlineKeyboardButton(text="Назад", callback_data="ideas:card")])
+    rows.append([InlineKeyboardButton(text=BTN_BACK, callback_data="ideas:card")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -58,7 +62,7 @@ def invite_markup(user: User) -> InlineKeyboardMarkup | None:
     if not link:
         return None
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Скопировать ссылку", copy_text=CopyTextButton(text=link)),
+        InlineKeyboardButton(text=BTN_COPY_LINK, copy_text=CopyTextButton(text=link)),
     ]])
 
 

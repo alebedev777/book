@@ -11,12 +11,12 @@ from app.order_present import book_title, list_done_books
 from app.store import account
 from bot.keyboards import create_button, create_markup
 from bot.payload import tg_user
-from bot.texts import balance_card
+from bot.texts import BOOKS_EMPTY, BTN_BOOKS_NEXT, BTN_BOOKS_PREV, PARSE_MODE, balance_card, books_list_text
 
 logger = logging.getLogger(__name__)
 
 
-async def show_menu(message: Message, user: User, text: str, markup=None, *, parse_mode: str | None = None) -> None:
+async def show_menu(message: Message, user: User, text: str, markup=None, *, parse_mode: str | None = PARSE_MODE) -> None:
     """Keep the menu visible at the bottom of the chat."""
     extra = {"parse_mode": parse_mode} if parse_mode else {}
     async with SessionLocal() as session:
@@ -68,7 +68,7 @@ async def show_books(message: Message, user: User, page: int) -> None:
     async with SessionLocal() as session:
         books = await list_done_books(session, user.telegram_user_id)
     if not books:
-        await show_menu(message, user, "Здесь появятся ваши готовые книги.", create_markup(user))
+        await show_menu(message, user, BOOKS_EMPTY, create_markup(user))
         return
     size = 5
     page = max(0, min(page, (len(books) - 1) // size))
@@ -76,11 +76,12 @@ async def show_books(message: Message, user: User, page: int) -> None:
             for book in books[page * size:(page + 1) * size]]
     nav = []
     if page:
-        nav.append(InlineKeyboardButton(text="‹ Назад", callback_data=f"books:{page - 1}"))
+        nav.append(InlineKeyboardButton(text=BTN_BOOKS_PREV, callback_data=f"books:{page - 1}"))
     if (page + 1) * size < len(books):
-        nav.append(InlineKeyboardButton(text="Дальше ›", callback_data=f"books:{page + 1}"))
+        nav.append(InlineKeyboardButton(text=BTN_BOOKS_NEXT, callback_data=f"books:{page + 1}"))
     if nav:
         rows.append(nav)
     rows.append([create_button(user)])
-    await show_menu(message, user, f"Мои книги · {page + 1}/{(len(books) + size - 1) // size}\nВыберите книгу, чтобы получить PDF.",
+    pages = (len(books) + size - 1) // size
+    await show_menu(message, user, books_list_text(page + 1, pages),
                     InlineKeyboardMarkup(inline_keyboard=rows))

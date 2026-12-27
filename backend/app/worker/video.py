@@ -8,6 +8,7 @@ from redis import Redis
 
 from app.book_video import render_video, synthesize
 from app.bot_notify import api_call, delete_message, deliver_file, send_text_sync
+from bot.texts import PARSE_MODE, VIDEO_FAILED, h
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import Order, OrderStatus, VideoEntry, User
@@ -88,7 +89,7 @@ async def _send_video(oid: uuid.UUID, user_id: int, title: str, pages: list[Stor
             result = await deliver_file(
                 "sendVideo", chat_id=user_id, field="video", filename="book.mp4",
                 content=video, mime="video/mp4",
-                extra={"caption": f"«{title}»"[:1024], "supports_streaming": "true"},
+                extra={"caption": f"<b>«{h(title)}»</b>"[:1024], "parse_mode": PARSE_MODE, "supports_streaming": "true"},
             )
             if not result.ok:
                 raise RuntimeError("Telegram video delivery failed")
@@ -121,7 +122,7 @@ def deliver_video(order_id: str, user_id: int, status_id: int | None = None, *, 
             logger.exception("Book video failed order=%s", oid)
             send_text_sync(
                 telegram_user_id=user_id,
-                text="Не удалось прислать видео. Попробуйте ещё раз, нажав кнопку под PDF.",
+                text=VIDEO_FAILED,
             )
         finally:
             lock.release()

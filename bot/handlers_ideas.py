@@ -9,7 +9,14 @@ from app.idea_schedule import SELECTABLE_INTERVALS
 from app.models import User
 from bot.keyboards import ideas_intervals
 from bot.menu import remember_user, show_menu
-from bot.texts import ideas_card
+from bot.texts import (
+    IDEAS_DISABLED_TOAST,
+    IDEAS_ENABLED_TOAST,
+    IDEAS_FREQ_PROMPT,
+    IDEAS_INTERVAL_UNAVAILABLE,
+    IDEAS_NEED_MENU,
+    ideas_card,
+)
 
 
 async def on_ideas(callback: CallbackQuery) -> None:
@@ -19,7 +26,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
     data = callback.data or ""
     if data == "ideas:intervals":
         user = await remember_user(callback.from_user)
-        await show_menu(callback.message, user, "Как часто присылать идеи?\n\nЕсли выберете «Каждый день», начнём завтра.", ideas_intervals())
+        await show_menu(callback.message, user, IDEAS_FREQ_PROMPT, ideas_intervals())
         await callback.answer()
         return
     if data == "ideas:card":
@@ -34,7 +41,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
         except ValueError:
             pass
         if interval not in SELECTABLE_INTERVALS:
-            await callback.answer("Интервал недоступен", show_alert=True)
+            await callback.answer(IDEAS_INTERVAL_UNAVAILABLE, show_alert=True)
             return
     elif data != "ideas:off":
         await callback.answer()
@@ -43,7 +50,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
     async with SessionLocal() as session:
         user = await session.get(User, callback.from_user.id)
         if user is None:
-            await callback.answer("Сначала откройте меню", show_alert=True)
+            await callback.answer(IDEAS_NEED_MENU, show_alert=True)
             return
         user.ideas_enabled = selected is not None
         user.ideas_date = selected
@@ -52,4 +59,4 @@ async def on_ideas(callback: CallbackQuery) -> None:
         await session.commit()
     user = await remember_user(callback.from_user)
     await show_menu(callback.message, user, *ideas_card(enabled, selected, interval))
-    await callback.answer("Рассылка включена" if enabled else "Рассылка отключена")
+    await callback.answer(IDEAS_ENABLED_TOAST if enabled else IDEAS_DISABLED_TOAST)

@@ -3,6 +3,7 @@ import uuid
 
 from app.bot_notify import api_call, delete_message
 from app.config import get_settings
+from bot.texts import PARSE_MODE, VIDEO_PREPARING
 
 
 async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
@@ -21,7 +22,8 @@ async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:
                 "sendMessage",
                 {
                     "chat_id": user_id,
-                    "text": "🎬 Готовлю видео с озвучкой…\nЧат можно закрыть.",
+                    "text": VIDEO_PREPARING,
+                    "parse_mode": PARSE_MODE,
                     "disable_notification": True,
                 },
                 timeout=3,

@@ -37,10 +37,11 @@ from app.thread_topic import (
     topic_name,
     topic_title,
 )
+from bot.texts import SUPPORT_STUB
 
 logger = logging.getLogger(__name__)
 
-STUB_TEXT = "Напишите, чем можем помочь."
+STUB_TEXT = SUPPORT_STUB
 
 
 class ThreadError(Exception):

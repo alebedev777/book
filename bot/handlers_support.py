@@ -4,6 +4,7 @@ from app.client_threads import relay_client_message, relay_manager_message
 from app.config import get_settings
 from app.db import SessionLocal
 from bot.payload import api_message
+from bot.texts import PARSE_MODE, WEBAPP_THANKS
 
 
 async def relay_private(message: Message) -> None:
@@ -23,4 +24,4 @@ async def relay_manager(message: Message) -> None:
 
 
 async def on_web_app_data(message: Message) -> None:
-    await message.answer("Спасибо! Когда книга будет готова, я пришлю PDF в этот чат.")
+    await message.answer(WEBAPP_THANKS, parse_mode=PARSE_MODE)
