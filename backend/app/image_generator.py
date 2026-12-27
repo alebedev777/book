@@ -1,4 +1,4 @@
-from app.image_transport import _request_image
+from app.image_transport import request_image
 from app.observability import observe
 from app.prompts import compile_text
 from app.schemas import CastMember
@@ -39,7 +39,7 @@ def generate_hero_reference(
         "Do not copy the photo's crop, pose, or background. "
         "No text, no watermark, wholesome, child-safe."
     )
-    return _request_image(prompt, stage="portrait", references=[photo_reference], size=size)
+    return request_image(prompt, stage="portrait", references=[photo_reference], size=size)
 
 
 def _cast_age_line(member: CastMember, child_age: int) -> str:
@@ -75,7 +75,7 @@ def generate_cast_reference(
     )
     if photo_reference:
         prompt += " Match the person or pet in the attached photo; preserve recognizable features, not the pose or background."
-    return _request_image(prompt, stage="portrait", references=[photo_reference] if photo_reference else [], size=size)
+    return request_image(prompt, stage="portrait", references=[photo_reference] if photo_reference else [], size=size)
 
 
 def select_references(
@@ -132,7 +132,7 @@ def generate_cover_image(
         likeness=likeness or "Only the people named in the scene.",
         scene=(scene or "the hero in the world of the story").strip(),
     )
-    return _request_image(
+    return request_image(
         prompt,
         references=references,
         aspect_ratio="3:4",
@@ -179,6 +179,6 @@ def generate_page_image(
             "discoverable details related to the action. Keep all faces and important objects "
             "outside the central 15 percent (book fold) and away from the outer edges."
         )
-        return _request_image(prompt, references=references, aspect_ratio="3:2",
+        return request_image(prompt, references=references, aspect_ratio="3:2",
                               size="1536x1024", stage="panorama")
-    return _request_image(prompt, references=references, size=size)
+    return request_image(prompt, references=references, size=size)

@@ -8,16 +8,14 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import init_auth_form, telegram_id_form
 from app.bot_notify import send_book_to_user_sync
 from app.client_threads import send_to_topic
-from app.config import get_settings
 from app.db import get_db
 from app.models import Order, OrderStatus, PrintRequest, User, VideoEntry
 from app.order_present import book_title, get_order_for_user, published
-from app.routers.payments import identity
 from app.storage import download_bytes
 from app.store import video_enabled
-from app.telegram_auth import validate_init_data
 from app.video_queue import enqueue_video
 from app.worker.tasks import send_video_task
 
@@ -33,7 +31,7 @@ async def ready(db, uid, oid):
 
 @router.post("/videos")
 async def videos(
-    books: list[uuid.UUID] = Form(...), uid: int = Depends(identity), db: AsyncSession = Depends(get_db)
+    books: list[uuid.UUID] = Form(...), uid: int = Depends(telegram_id_form), db: AsyncSession = Depends(get_db)
 ):
     if not video_enabled():
         raise HTTPException(409, "Озвучка временно недоступна.")
@@ -82,7 +80,7 @@ async def videos(
 
 
 @router.post("/orders/{oid}/print-pdf")
-async def print_pdf(oid: uuid.UUID, uid: int = Depends(identity), db: AsyncSession = Depends(get_db)):
+async def print_pdf(oid: uuid.UUID, uid: int = Depends(telegram_id_form), db: AsyncSession = Depends(get_db)):
     order = await ready(db, uid, oid)
     try:
         data = await to_thread(download_bytes, order.print_key or order.pdf_key)
@@ -103,14 +101,13 @@ async def print_pdf(oid: uuid.UUID, uid: int = Depends(identity), db: AsyncSessi
 @router.post("/orders/{oid}/print")
 async def request_print(
     oid: uuid.UUID,
-    init_data: str = Form(...),
     copies: int = Form(..., ge=1),
     city: str = Form(..., max_length=120),
     binding: Literal["Твёрдый", "Мягкий", "Подобрать"] = Form(...),
     wishes: str = Form("", max_length=600),
+    auth: dict = Depends(init_auth_form),
     db: AsyncSession = Depends(get_db),
 ):
-    auth = validate_init_data(init_data, get_settings().bot_token)
     uid = auth["telegram_user_id"]
     await db.get(User, uid, with_for_update=True)
     await ready(db, uid, oid)

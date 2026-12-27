@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot_notify import DeliverResult, api_call, deliver, deliver_file, send_text, thread_missing
 from app.config import get_settings
 from app.models import ClientThread, User
+from app.text import clip_text
 
 logger = logging.getLogger(__name__)
 
@@ -127,19 +128,10 @@ def _chat_id() -> int:
     return int(get_settings().feedback_chat_id or 0)
 
 
-def _clip(value: object, limit: int) -> str | None:
-    if value is None:
-        return None
-    cleaned = str(value).strip()
-    if not cleaned:
-        return None
-    return cleaned[:limit]
-
-
 def _copy_names(row: ClientThread, user: dict) -> None:
-    username = _clip(user.get("username"), 64)
-    first_name = _clip(user.get("first_name"), 128)
-    last_name = _clip(user.get("last_name"), 128)
+    username = clip_text(user.get("username"), 64)
+    first_name = clip_text(user.get("first_name"), 128)
+    last_name = clip_text(user.get("last_name"), 128)
     if username:
         row.username = username.lstrip("@")
     if first_name:
@@ -352,9 +344,9 @@ async def get_or_create(
         row = ClientThread(
             telegram_user_id=user_id,
             thread_id=thread_id,
-            username=_clip(user.get("username"), 64),
-            first_name=_clip(user.get("first_name"), 128),
-            last_name=_clip(user.get("last_name"), 128),
+            username=clip_text(user.get("username"), 64),
+            first_name=clip_text(user.get("first_name"), 128),
+            last_name=clip_text(user.get("last_name"), 128),
             is_active=True,
         )
         if row.username:

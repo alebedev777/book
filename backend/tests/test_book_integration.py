@@ -169,7 +169,7 @@ class WorkerTests(unittest.TestCase):
 
 class ArtTests(unittest.TestCase):
     def test_portrait_uses_photo_for_likeness_only(self):
-        with patch("app.image_generator._request_image", return_value=b"image") as request:
+        with patch("app.image_generator.request_image", return_value=b"image") as request:
             generate_hero_reference(
                 style_prompt="watercolor", character_bible="child", photo_reference=b"photo",
             )
@@ -214,7 +214,7 @@ class ArtTests(unittest.TestCase):
         with (
             patch("app.prompts.configure_langfuse", return_value=False),
             patch(
-                "app.image_generator._request_image", return_value=b"image"
+                "app.image_generator.request_image", return_value=b"image"
             ) as request,
         ):
             generate_page_image(

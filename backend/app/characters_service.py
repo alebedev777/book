@@ -8,17 +8,13 @@ from app.child_context import context_to_out
 from app.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
 from app.config import get_settings
+from app.errors import AppError
 from app.models import Character, Order, OrderStatus, User
 from app.schemas import CharacterOut, LookOut, MeOut, UserOut
 from app.store import refresh_free, active, singles
 from app.portraits import clear_portraits
-from fastapi import HTTPException
 from app.storage import delete_object, public_url, upload_bytes
-
-
-def _clip(value: str | None, limit: int) -> str | None:
-    text = (value or "").strip()
-    return text[:limit] if text else None
+from app.text import clip_text
 
 
 def normalize_locale(value: object) -> str | None:
@@ -37,10 +33,10 @@ async def upsert_user(
 ) -> User:
     telegram_user_id = int(telegram_user["id"])
     user = await session.get(User, telegram_user_id, with_for_update=True)
-    first_name = _clip(telegram_user.get("first_name"), 128) or ""
-    last_name = _clip(telegram_user.get("last_name"), 128)
-    username = _clip(telegram_user.get("username"), 64)
-    photo_url = _clip(telegram_user.get("photo_url"), 512)
+    first_name = clip_text(telegram_user.get("first_name"), 128) or ""
+    last_name = clip_text(telegram_user.get("last_name"), 128)
+    username = clip_text(telegram_user.get("username"), 64)
+    photo_url = clip_text(telegram_user.get("photo_url"), 512)
     locale = normalize_locale(telegram_user.get("language_code") or telegram_user.get("languageCode"))
     if user is None:
         referred_by = await _referrer_id(session, referral_code, telegram_user_id)
@@ -104,13 +100,31 @@ async def get_character_for_user(
     return result.scalar_one_or_none()
 
 
-def _forget(key: str | None) -> None:
+def forget_object(key: str | None) -> None:
     if not key:
         return
     try:
         delete_object(key)
     except Exception:
         return
+
+
+async def owned_character(
+    session: AsyncSession, character_id: uuid.UUID, telegram_user_id: int
+) -> Character:
+    character = await session.scalar(
+        select(Character)
+        .where(
+            Character.id == character_id,
+            Character.telegram_user_id == telegram_user_id,
+        )
+        .options(selectinload(Character.looks))
+        .execution_options(populate_existing=True)
+        .with_for_update()
+    )
+    if character is None:
+        raise AppError(404, "Ребёнок не найден.")
+    return character
 
 
 async def stop_unpublished(session, character, person_id=None):
@@ -149,7 +163,7 @@ async def update_character(
     if character is None:
         return None
     if not await session.run_sync(_has_paid_book, character):
-        raise HTTPException(403, "Изменить имя, возраст и фото можно после покупки книги или подписки для этого героя.")
+        raise AppError(403, "Изменить имя, возраст и фото можно после покупки книги или подписки для этого героя.")
     character.name = name[:100]
     character.age = age
     obsolete = []
@@ -165,7 +179,7 @@ async def update_character(
         upload_bytes(photo, character.photo_key, photo_type)
     await session.commit()
     for key in obsolete:
-        _forget(key)
+        forget_object(key)
     return await get_character_for_user(session, character_id, telegram_user_id)
 
 
@@ -175,16 +189,16 @@ async def delete_character(session: AsyncSession, character_id: uuid.UUID, teleg
     if character is None:
         return False
     if await session.run_sync(_has_paid_book, character):
-        raise HTTPException(409, "У героя остались книги. Обратитесь в поддержку перед удалением.")
+        raise AppError(409, "У героя остались книги. Обратитесь в поддержку перед удалением.")
     await stop_unpublished(session, character)
     for key in clear_portraits(character):
-        _forget(key)
+        forget_object(key)
     await session.execute(update(Order).where(Order.character_id == character.id).values(character_id=None))
     for person in (character.context or {}).get("people", []):
-        _forget(person.get("photo_key"))
+        forget_object(person.get("photo_key"))
     for look in character.looks:
-        _forget(look.image_key)
-    _forget(character.photo_key)
+        forget_object(look.image_key)
+    forget_object(character.photo_key)
     await session.delete(character)
     await session.commit()
     return True

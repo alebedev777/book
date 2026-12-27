@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.db import SyncSession
-from app.models import Order, OrderStatus, User
+from app.models import GENERATING_ORDER_STATUSES, Order, OrderStatus, User
 from app.model_profile import use_models
 from app.observability import flush_langfuse, order_trace
 from app.worker.celery_app import celery_app
@@ -52,7 +52,7 @@ def generate_book_task(order_id: str) -> None:
                 session.get(User, order.telegram_user_id, with_for_update=True)
                 working = session.scalar(select(func.count()).select_from(Order).where(
                     Order.telegram_user_id == order.telegram_user_id,
-                    Order.status.in_((OrderStatus.generating_text, OrderStatus.generating_images, OrderStatus.building_pdf)),
+                    Order.status.in_(GENERATING_ORDER_STATUSES),
                 ))
                 if working >= get_settings().rate_limit_active_orders:
                     return  # The next beat will pick up this dated issue.

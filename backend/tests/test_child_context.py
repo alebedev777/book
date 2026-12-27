@@ -5,14 +5,17 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 from PIL import Image
 from pydantic import ValidationError
 
+from app.characters_service import owned_character
 from app.child_context import ChildProfile, ContextPatch, context_to_out, story_context
+from app.errors import AppError
 from app.models import Order
 from app.orders_service import _commit_order
 from app.routers import child_context as routes
+from app.uploads import photo_bytes
 
 
 def character(context=None):
@@ -80,11 +83,8 @@ class ContextTests(unittest.TestCase):
 class ContextApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_owner_query_rejects_missing_or_foreign_child(self):
         db = SimpleNamespace(scalar=AsyncMock(return_value=None))
-        with patch.object(
-            routes, "validate_init_data", return_value={"telegram_user_id": 42}
-        ):
-            with self.assertRaises(HTTPException) as caught:
-                await routes.owned_character(db, uuid.uuid4(), "signed")
+        with self.assertRaises(AppError) as caught:
+            await owned_character(db, uuid.uuid4(), 42)
         self.assertEqual(caught.exception.status_code, 404)
         statement = db.scalar.call_args.args[0]
         self.assertIn("characters.telegram_user_id", str(statement))
@@ -97,13 +97,13 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(routes, "owned_character", AsyncMock(return_value=child)):
             result = await routes.patch_context(
                 child.id,
-                "signed",
                 json.dumps(
                     {
                         "profile": {"interests": ["космос"]},
                         "profile_status": "completed",
                     }
                 ),
+                {"telegram_user_id": 42},
                 db,
             )
         self.assertEqual(result.context.profile.interests, ["космос"])
@@ -115,8 +115,9 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         db = SimpleNamespace(commit=AsyncMock())
         with patch.object(routes, "owned_character", AsyncMock(return_value=child)):
             result = await routes.patch_context(
-                child.id, "signed",
+                child.id,
                 json.dumps({"profile": {"personal_detail": "  Шепчет «ракета!»  ", "setbacks": ["Просит помочь"]}}),
+                {"telegram_user_id": 42},
                 db,
             )
         profile = result.context.profile
@@ -136,7 +137,6 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
             result = await routes.put_person(
                 child.id,
                 uuid.uuid4(),
-                "signed",
                 json.dumps(
                     {
                         "role": "Мама",
@@ -145,6 +145,7 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
                     }
                 ),
                 photo,
+                {"telegram_user_id": 42},
                 db,
             )
         photo.read.assert_not_awaited()
@@ -169,14 +170,14 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(routes, "owned_character", AsyncMock(return_value=child)),
             patch.object(routes, "stop_unpublished", AsyncMock()),
-            patch.object(routes, "_forget") as forget,
+            patch.object(routes, "forget_object") as forget,
         ):
             await routes.put_person(
                 child.id,
                 person_id,
-                "signed",
                 json.dumps({"role": "Мама", "name": "Анна"}),
                 None,
+                {"telegram_user_id": 42},
                 db,
             )
         db.commit.assert_awaited_once()
@@ -186,14 +187,14 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_upload_validates_real_image_and_resizes(self):
         buffer = io.BytesIO()
         Image.new("RGB", (1600, 800)).save(buffer, "PNG")
-        raw = await routes.photo_bytes(
+        raw = await photo_bytes(
             UploadFile(filename="photo.png", file=io.BytesIO(buffer.getvalue()))
         )
         with Image.open(io.BytesIO(raw)) as image:
             self.assertEqual(image.size, (1280, 640))
             self.assertEqual(image.format, "JPEG")
-        with self.assertRaises(HTTPException):
-            await routes.photo_bytes(
+        with self.assertRaises(AppError):
+            await photo_bytes(
                 UploadFile(filename="fake.jpg", file=io.BytesIO(b"invalid"))
             )
 
@@ -290,7 +291,7 @@ class CastContextTests(unittest.TestCase):
 
         member = CastMember(id="mother", name="Анна", kind="adult")
         with patch(
-            "app.image_generator._request_image", return_value=b"sheet"
+            "app.image_generator.request_image", return_value=b"sheet"
         ) as request:
             generate_cast_reference(member, style_prompt="ink", photo_reference=b"mom")
             self.assertEqual(request.call_args.kwargs["references"], [b"mom"])

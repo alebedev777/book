@@ -11,8 +11,8 @@ from app.billing import refund_order_book
 from app.catalog import get_class
 from app.config import get_settings
 from app.db import SyncSession
-from app.models import Character, DeliveryStatus, Order, OrderStatus, Subscription
-from app.orders_service import _new_order, freeze_context
+from app.models import GENERATING_ORDER_STATUSES, Character, DeliveryStatus, Order, OrderStatus, Subscription
+from app.orders_service import freeze_context, new_order
 from app.storage import delete_object
 from app.worker.celery_app import celery_app
 
@@ -48,7 +48,7 @@ def reserve_issue(db, period_id, cutoff):
         return
     theme = None if custom else choices[(day.toordinal() + child.id.int) % len(choices)]
     door = "own" if custom else get_class(theme)[0].id
-    order = _new_order(
+    order = new_order(
         order_id=oid,
         source="subscription",
         request_key=f"sub:{period.id}:{period.remaining}",
@@ -95,9 +95,7 @@ def release_abandoned(db, now):
         db.scalars(
             select(Order)
             .where(
-                Order.status.in_(
-                    (OrderStatus.generating_text, OrderStatus.generating_images, OrderStatus.building_pdf)
-                ),
+                Order.status.in_(GENERATING_ORDER_STATUSES),
                 Order.updated_at < now - timedelta(minutes=130),
             )
             .with_for_update(skip_locked=True)

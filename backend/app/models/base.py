@@ -16,6 +16,14 @@ class OrderStatus(str, enum.Enum):
     failed = "failed"
 
 
+GENERATING_ORDER_STATUSES = (
+    OrderStatus.generating_text,
+    OrderStatus.generating_images,
+    OrderStatus.building_pdf,
+)
+ACTIVE_ORDER_STATUSES = (OrderStatus.pending, *GENERATING_ORDER_STATUSES)
+
+
 class LookStatus(str, enum.Enum):
     pending = "pending"
     ready = "ready"

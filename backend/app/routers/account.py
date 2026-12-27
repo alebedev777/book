@@ -1,12 +1,11 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.account_service import referrals_out, save_suggestion
+from app.auth import init_auth_form, init_auth_query
 from app.client_threads import ThreadError, open_support
-from app.config import get_settings
 from app.db import get_db
 from app.schemas import ReferralsOut
-from app.telegram_auth import validate_init_data
 
 router = APIRouter(prefix="/api", tags=["account"])
 
@@ -14,21 +13,17 @@ _SUPPORT_UNAVAILABLE = "Поддержка сейчас недоступна. П
 
 
 @router.get("/referrals", response_model=ReferralsOut)
-async def get_referrals(init_data: str = Query(...), db: AsyncSession = Depends(get_db)) -> ReferralsOut:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
+async def get_referrals(auth: dict = Depends(init_auth_query), db: AsyncSession = Depends(get_db)) -> ReferralsOut:
     return await referrals_out(db, auth["telegram_user_id"])
 
 
 @router.post("/feedback")
 async def post_feedback(
-    init_data: str = Form(...),
     text: str = Form(""),
     voice: UploadFile | None = File(None),
+    auth: dict = Depends(init_auth_form),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
     voice_payload = None
     if voice and voice.filename:
         raw = await voice.read()
@@ -48,11 +43,9 @@ async def post_feedback(
 
 @router.post("/support")
 async def post_support(
-    init_data: str = Form(...),
+    auth: dict = Depends(init_auth_form),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
     try:
         await open_support(db, auth["telegram_user_id"], auth["user"])
     except ThreadError as exc:

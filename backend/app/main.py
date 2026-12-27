@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.db import engine
+from app.errors import AppError
 from app.models import Base
 from app.observability import configure_langfuse
 from app.routers import account, assets, catalog, characters, child_context, orders, payments, extras, portraits, theme_dialog
@@ -32,6 +34,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(AppError)
+    async def app_error_handler(_request: Request, exc: AppError):
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(characters.router)

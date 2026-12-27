@@ -1,11 +1,10 @@
 import json
 
-from fastapi import APIRouter, Form, HTTPException, status
+from fastapi import APIRouter, Depends, Form, HTTPException, status
 from pydantic import BaseModel
 
-from app.config import get_settings
+from app.auth import init_auth_form
 from app.model_profile import models_for, use_models
-from app.telegram_auth import validate_init_data
 from app.theme_dialog import clip_history, reply_theme
 
 router = APIRouter(prefix="/api", tags=["theme"])
@@ -35,12 +34,10 @@ def _history(raw: str) -> list[tuple[str, str]]:
 
 @router.post("/theme-dialog", response_model=ThemeDialogOut)
 async def post_theme_dialog(
-    init_data: str = Form(...),
     messages: str = Form("[]"),
     source: str = Form(""),
+    _auth: dict = Depends(init_auth_form),
 ) -> ThemeDialogOut:
-    settings = get_settings()
-    validate_init_data(init_data, settings.bot_token)
     history = _history(messages)
     try:
         with use_models(models_for(True) if source == "free" else None):

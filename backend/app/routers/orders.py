@@ -2,11 +2,11 @@ import logging
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.auth import init_auth_form, init_auth_query
 from app.db import get_db
 from app.models import Character, Order, User
 from app.store import refresh_free, singles
@@ -15,7 +15,6 @@ from app.order_present import book_to_out, get_order_for_user, list_done_books, 
 from app.orders_service import create_order
 from app.schemas import BookOut, OrderCreateResponse, OrderOut
 from app.storage import delete_object, new_order_prefix, upload_bytes
-from app.telegram_auth import validate_init_data
 from app.worker.tasks import generate_book_task
 
 router = APIRouter(prefix="/api", tags=["orders"])
@@ -23,7 +22,6 @@ router = APIRouter(prefix="/api", tags=["orders"])
 
 @router.post("/orders", response_model=OrderCreateResponse)
 async def post_order(
-    init_data: str = Form(...),
     character_id: uuid.UUID = Form(...),
     source: Literal["single", "free", "balance"] = Form(...),
     request_id: uuid.UUID = Form(...),
@@ -36,10 +34,9 @@ async def post_order(
     story_who: str | None = Form(None),
     story_scene: str | None = Form(None),
     voices: list[UploadFile] | None = File(None),
+    auth: dict = Depends(init_auth_form),
     db: AsyncSession = Depends(get_db),
 ) -> OrderCreateResponse:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
     telegram_user_id = auth["telegram_user_id"]
 
     user = await db.get(User, telegram_user_id, with_for_update=True)
@@ -119,11 +116,9 @@ async def post_order(
 @router.get("/orders/{order_id}", response_model=OrderOut)
 async def get_order(
     order_id: uuid.UUID,
-    init_data: str = Query(...),
+    auth: dict = Depends(init_auth_query),
     db: AsyncSession = Depends(get_db),
 ) -> OrderOut:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
     order = await get_order_for_user(db, order_id, auth["telegram_user_id"])
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
@@ -131,9 +126,7 @@ async def get_order(
 
 
 @router.get("/books", response_model=list[BookOut])
-async def get_books(init_data: str = Query(...), db: AsyncSession = Depends(get_db)) -> list[BookOut]:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
+async def get_books(auth: dict = Depends(init_auth_query), db: AsyncSession = Depends(get_db)) -> list[BookOut]:
     orders = await list_done_books(db, auth["telegram_user_id"])
     return [book_to_out(order) for order in orders]
 
@@ -141,11 +134,9 @@ async def get_books(init_data: str = Query(...), db: AsyncSession = Depends(get_
 @router.post("/orders/{order_id}/send")
 async def send_order(
     order_id: uuid.UUID,
-    init_data: str = Form(...),
+    auth: dict = Depends(init_auth_form),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    settings = get_settings()
-    auth = validate_init_data(init_data, settings.bot_token)
     order = await get_order_for_user(db, order_id, auth["telegram_user_id"])
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")

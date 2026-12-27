@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import telegram_id_form
 from app.config import get_settings
 from app.db import get_db
 from app.models import (
@@ -21,13 +22,8 @@ from app.models import (
 from app.moderation import moderate_text
 from app.orders_service import freeze_context
 from app.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
-from app.telegram_auth import validate_init_data
 
 router = APIRouter(prefix="/api", tags=["store"])
-
-
-def identity(init_data: str = Form(...)):
-    return validate_init_data(init_data, get_settings().bot_token)["telegram_user_id"]
 
 
 @router.post("/offers")
@@ -36,7 +32,7 @@ async def quote(
     heroes: list[uuid.UUID] = Form([]),
     zone: str = Form("Europe/Moscow"),
     clock: str = Form("19:00"),
-    uid: int = Depends(identity),
+    uid: int = Depends(telegram_id_form),
     db: AsyncSession = Depends(get_db),
 ):
     if not await db.get(User, uid):
@@ -57,7 +53,7 @@ async def quote(
 
 
 @router.post("/offers/{payment_id}/buy")
-async def buy(payment_id: uuid.UUID, uid: int = Depends(identity), db: AsyncSession = Depends(get_db)):
+async def buy(payment_id: uuid.UUID, uid: int = Depends(telegram_id_form), db: AsyncSession = Depends(get_db)):
     await db.run_sync(purchase, uid, payment_id)
     await db.commit()
     return await db.run_sync(account, await db.get(User, uid))
@@ -71,7 +67,7 @@ async def configure(
     zone: str = Form(...),
     theme: str = Form("", max_length=500),
     send: bool = Form(True),
-    uid: int = Depends(identity),
+    uid: int = Depends(telegram_id_form),
     db: AsyncSession = Depends(get_db),
 ):
     require_style(style)
@@ -122,7 +118,7 @@ async def configure(
 
 
 @router.post("/subscriptions/retry/{order_id}")
-async def retry_issue(order_id: uuid.UUID, uid: int = Depends(identity), db: AsyncSession = Depends(get_db)):
+async def retry_issue(order_id: uuid.UUID, uid: int = Depends(telegram_id_form), db: AsyncSession = Depends(get_db)):
     user = await db.get(User, uid, with_for_update=True)
     order = await db.get(Order, order_id, with_for_update=True)
     if not order or order.telegram_user_id != uid or order.source != "subscription":

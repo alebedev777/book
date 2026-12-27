@@ -37,7 +37,7 @@ def _decode_image_item(item) -> bytes:
     raise RuntimeError("image_empty")
 
 
-def _request_image(
+def request_image(
     prompt: str,
     *,
     references: list[bytes],

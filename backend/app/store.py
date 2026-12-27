@@ -8,9 +8,10 @@ from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
+from app.errors import AppError
 
 from app.catalog import load_styles
 from app.config import get_settings
@@ -105,7 +106,7 @@ def first_date(zone: str, clock: str, now: datetime | None = None) -> datetime:
         if hour.strftime("%H:%M") != clock:
             raise ValueError
     except (ValueError, ZoneInfoNotFoundError):
-        raise HTTPException(422, "Проверьте время и часовой пояс.")
+        raise AppError(422, "Проверьте время и часовой пояс.")
     cutoff = (now or datetime.now(UTC)) + timedelta(minutes=get_settings().subscription_lead_minutes)
     day = cutoff.astimezone(tz).date()
     at = datetime.combine(day, hour, tz)
@@ -189,28 +190,28 @@ def account(db, user):
 def offer(db, uid, product, heroes, zone, clock):
     price = prices().get(product)
     if price is None:
-        raise HTTPException(409, "Покупка сейчас недоступна.")
+        raise AppError(409, "Покупка сейчас недоступна.")
     if product in VIDEO_PACKS:
         return price, {"heroes": []}
     if len(heroes) not in (1, 2) or len(set(heroes)) != len(heroes):
-        raise HTTPException(422, "Выберите разных героев.")
+        raise AppError(422, "Выберите разных героев.")
     for hero in heroes:
         child = db.get(Character, uuid.UUID(hero))
         if not child or child.telegram_user_id != uid:
-            raise HTTPException(404, "Герой не найден.")
+            raise AppError(404, "Герой не найден.")
     if product == "single" or product in BOOK_PACKS:
         if len(heroes) != 1:
-            raise HTTPException(422, "Для книги выберите одного героя.")
+            raise AppError(422, "Для книги выберите одного героя.")
         return price, {"heroes": heroes}
     periods = active(db, uid)
     if len(periods) + len(heroes) > 2 or any(str(s.character_id) in heroes for s in periods):
-        raise HTTPException(409, "Проверьте действующие подписки. Продлить можно после последнего выпуска.")
+        raise AppError(409, "Проверьте действующие подписки. Продлить можно после последнего выпуска.")
     count = DAYS
     if periods:
         current = periods[0]
         zone, clock, count = current.timezone, current.local_time, current.remaining
         if not current.next_at or current.next_at < first_date(zone, clock):
-            raise HTTPException(409, "Завершите настройку первого героя или дождитесь ближайшего выпуска.")
+            raise AppError(409, "Завершите настройку первого героя или дождитесь ближайшего выпуска.")
     start = periods[0].next_at if periods else first_date(zone, clock)
     discount = get_settings().second_hero_discount_percent if periods or len(heroes) == 2 else 0
     base = 0 if periods else price
@@ -231,7 +232,7 @@ def purchase(db, uid, payment_id):
     user = db.get(User, uid, with_for_update=True, populate_existing=True)
     p = db.get(Payment, payment_id, with_for_update=True)
     if not user or not p or p.telegram_user_id != uid or p.provider != "pilot" or not p.product:
-        raise HTTPException(404, "Предложение не найдено.")
+        raise AppError(404, "Предложение не найдено.")
     if p.status == PaymentStatus.paid:
         return
     d = p.details
@@ -243,7 +244,7 @@ def purchase(db, uid, payment_id):
         or price != p.amount_minor
         or now - p.created_at > timedelta(minutes=15)
     ):
-        raise HTTPException(409, "Условия изменились. Проверьте сумму ещё раз.")
+        raise AppError(409, "Условия изменились. Проверьте сумму ещё раз.")
     p.status, p.paid_at = PaymentStatus.paid, now
     if p.product in VIDEO_PACKS:
         units = VIDEO_PACKS[p.product]
@@ -268,4 +269,4 @@ def purchase(db, uid, payment_id):
 
 def require_style(style):
     if style not in {s.id for s in load_styles()}:
-        raise HTTPException(422, "Выберите стиль из списка.")
+        raise AppError(422, "Выберите стиль из списка.")

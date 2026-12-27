@@ -10,35 +10,25 @@ from app.billing import reserve_order_book
 from app.model_profile import models_for
 from app.catalog import get_class, load_styles
 from app.config import get_settings
-from app.models import Character, Order, OrderStatus
+from app.models import ACTIVE_ORDER_STATUSES, Character, Order
 from app.child_context import allowed_people
 from app.storage import download_bytes, upload_bytes, delete_object
 from app.moderation import moderate_text
+from app.text import clip_text
 
 
 async def count_active_orders(session: AsyncSession, telegram_user_id: int) -> int:
-    active = (
-        OrderStatus.pending,
-        OrderStatus.generating_text,
-        OrderStatus.generating_images,
-        OrderStatus.building_pdf,
-    )
     result = await session.execute(
         select(func.count())
         .select_from(Order)
         .where(
             and_(
                 Order.telegram_user_id == telegram_user_id,
-                Order.status.in_(active),
+                Order.status.in_(ACTIVE_ORDER_STATUSES),
             )
         )
     )
     return int(result.scalar_one())
-
-
-def _clip(value: str | None, limit: int) -> str | None:
-    text = (value or "").strip()
-    return text[:limit] if text else None
 
 
 def _register(value: str | None) -> str:
@@ -92,7 +82,7 @@ async def create_order(
     if style_id not in style_ids:
         raise ValueError("invalid_style")
 
-    spoken = _clip(story_problem, 4000) or _clip(custom_theme, 4000)
+    spoken = clip_text(story_problem, 4000) or clip_text(custom_theme, 4000)
     if (custom_theme or "").strip():
         if (door_id or "").strip() != "own":
             raise ValueError("theme_conflict")
@@ -115,7 +105,7 @@ async def create_order(
     if not found:
         raise ValueError("invalid_class")
     door, story_class = found
-    if not story_class.detail_optional and not _clip(story_problem, 2000):
+    if not story_class.detail_optional and not clip_text(story_problem, 2000):
         raise ValueError("story_required")
     if door.id != (door_id or "").strip():
         raise ValueError("invalid_door")
@@ -137,7 +127,7 @@ async def create_order(
     if story_class.detail_optional and story_class.fact_stands:
         register = "life"
 
-    order = _new_order(
+    order = new_order(
         order_id=order_id, source=source, request_key=request_key,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
@@ -148,7 +138,7 @@ async def create_order(
         child_name=child_name,
         child_age=child_age,
         photo_key=photo_key,
-        story_problem=_clip(story_problem, 2000),
+        story_problem=clip_text(story_problem, 2000),
         story_register=register,
         story_who=who,
         story_scene=scene,
@@ -179,7 +169,7 @@ async def _save_own_order(
         raise ValueError("invalid_theme")
     if get_settings().moderate_custom_themes:
         moderate_text(spoken or label)
-    order = _new_order(
+    order = new_order(
         order_id=order_id, source=source, request_key=request_key,
         telegram_user_id=telegram_user_id,
         character_id=character_id,
@@ -200,7 +190,7 @@ async def _save_own_order(
     return await _commit_order(session, order, telegram_user_id)
 
 
-def _new_order(
+def new_order(
     *,
     order_id: uuid.UUID,
     source: str | None = None,

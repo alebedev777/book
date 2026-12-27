@@ -5,12 +5,11 @@ import uuid
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
-
 from app.catalog import get_style_illustration_brief
 from app.child_context import allowed_people
 from app.db import SyncSession
-from app.image_transport import _request_image
+from app.errors import AppError
+from app.image_transport import request_image
 from app.model_profile import use_models
 from app.models import Character
 from app.storage import delete_object, download_bytes, public_url, upload_bytes
@@ -24,7 +23,7 @@ def entitlement(db, child):
     for period in active(db, uid):
         if period.character_id == child.id:
             return str(period.id)
-    raise HTTPException(403, "Выбор образа доступен по подписке на этого героя.")
+    raise AppError(403, "Выбор образа доступен по подписке на этого героя.")
 
 
 def subject(child, target):
@@ -33,7 +32,7 @@ def subject(child, target):
     for person in allowed_people(child.context):
         if person["id"] == target and person.get("photo_key"):
             return person["photo_key"], person["role"]
-    raise HTTPException(409, "Разрешите участие близкого и добавьте фото.")
+    raise AppError(409, "Разрешите участие близкого и добавьте фото.")
 
 
 def clear_portraits(child, target=None):
@@ -78,18 +77,18 @@ def prepare(child, key, grant, action, index, note, version):
     if action == "read":
         return view(row, remaining), None
     if row.get("job") or row.get("version", "") != version:
-        raise HTTPException(409, "Образы обновились. Откройте их ещё раз.")
+        raise AppError(409, "Образы обновились. Откройте их ещё раз.")
     if action in ("choose", "edit") and not 0 <= index < len(row["images"]):
-        raise HTTPException(422, "Выберите вариант.")
+        raise AppError(422, "Выберите вариант.")
     if row.get("grant") != grant:
         row.update(grant=grant, edits=0)
     if action == "choose":
         row.update(selected=row["images"][index], version=str(uuid.uuid4()))
     else:
         if action == "generate" and row["images"]:
-            raise HTTPException(409, "Варианты уже готовы.")
+            raise AppError(409, "Варианты уже готовы.")
         if action == "edit" and (not note.strip() or not remaining):
-            raise HTTPException(409, "Укажите правку и проверьте остаток попыток.")
+            raise AppError(409, "Укажите правку и проверьте остаток попыток.")
         row.update(job=str(uuid.uuid4()), since=datetime.now(UTC).isoformat(), failed=False)
     child.portraits = data
     return view(row, remaining), row.get("job")
@@ -132,7 +131,7 @@ def render_choices(child_id, key, job, index, note, models):
                     current = check.get(Character, child_id)
                     if not current or (current.portraits or {}).get(key, {}).get("job") != job:
                         break
-                image = _request_image(prompt + variant, references=refs, stage="portrait")
+                image = request_image(prompt + variant, references=refs, stage="portrait")
                 path = f"characters/{child_id}/portraits/{uuid.uuid4()}.jpg"
                 upload_bytes(image, path, "image/jpeg")
                 uploaded.append(path)

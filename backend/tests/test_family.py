@@ -19,7 +19,7 @@ from app.portraits import prepare
 from app.store import first_date, next_free, prices
 from app.vision import _vision_models
 from app.worker.demo_book import demo_image, demo_story
-from fastapi import HTTPException
+from app.errors import AppError
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -50,7 +50,7 @@ class FamilyRules(unittest.TestCase):
                 self.assertEqual(model_for_prompt("story"), "small")
 
     def test_actual_image_transport_routes_roles(self):
-        from app.image_transport import _request_image
+        from app.image_transport import request_image
 
         with (
             patch.multiple(
@@ -66,9 +66,9 @@ class FamilyRules(unittest.TestCase):
             post.return_value.json.return_value = {"data": [{"b64_json": "YWJj"}]}
             with use_models(models_for(False)):
                 for stage in ("image", "portrait", "panorama"):
-                    self.assertEqual(_request_image("scene", references=[], stage=stage), b"abc")
+                    self.assertEqual(request_image("scene", references=[], stage=stage), b"abc")
             with use_models(models_for(True)):
-                _request_image("scene", references=[], stage="portrait")
+                request_image("scene", references=[], stage="portrait")
             self.assertEqual(
                 [call.kwargs["json"]["model"] for call in post.call_args_list],
                 ["paint", "faces", "wide", "basic"],
@@ -91,7 +91,7 @@ class FamilyRules(unittest.TestCase):
 
     def test_old_choice_cannot_be_applied_to_new_variants(self):
         child = SimpleNamespace(portraits={"hero:ink": {"images": ["a", "b"], "version": "2"}})
-        with self.assertRaises(HTTPException):
+        with self.assertRaises(AppError):
             prepare(child, "hero:ink", "grant", "choose", 1, "", "1")
 
     def test_print_and_mobile_spreads(self):
@@ -325,7 +325,7 @@ class FamilyJourney(unittest.TestCase):
         self.buy("subscription", [self.a])
         with (
             patch("app.routers.portraits.portrait_task.apply_async") as queue,
-            patch("app.portraits._request_image", side_effect=[b"one", b"two", b"three", b"fixed"]) as image,
+            patch("app.portraits.request_image", side_effect=[b"one", b"two", b"three", b"fixed"]) as image,
         ):
             row = self.post(url, action="generate", style="anime")
             for action in ("generate", "edit"):
