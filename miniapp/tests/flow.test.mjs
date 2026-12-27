@@ -359,6 +359,24 @@ test("Подписка остаётся в профиле с кнопкой На
   }
 });
 
+test("После покупки одной книги на экране подписки остаются пакеты и переход на месяц", () => {
+  const child = { id: "m", name: "Мира" };
+  const store = { prices: { subscription: 299000, single: 29900, book_3: 79900, book_5: 129900, book_10: 219900 },
+    subscriptions: [], singles: ["m"], book_counts: { m: 1 }, failed: [] };
+  const wizard = { panel: "subscription", step: "hero", showMenu: true, clientName: "Анна",
+    savedCharacters: [child], selectedCharacter: child, characterId: child.id, creating: false,
+    editor: null, childContext: { editing: false }, me: { gift_available: false, books_balance: 0, store } };
+  const html = renderToStaticMarkup(createElement(WizardStage, { wizard }));
+  assert.match(html, /Доступно · 1 книга/);
+  assert.match(html, /Выбрать тему/);
+  assert.match(html, /Без подписки.*299 ₽.*Подписка на месяц.*2\s990 ₽/);
+  assert.match(html, /Купленные книги остаются/);
+  const checkout = renderToStaticMarkup(createElement(WizardStage, { wizard: { ...wizard, plan: "single", bookProduct: "single" } }));
+  assert.match(checkout, /Одна книга · Мира/);
+  assert.match(checkout, /Выберите тему и стиль после покупки/);
+  assert.doesNotMatch(checkout, /Тарифы изменились/);
+});
+
 test("Обновление данных ребёнка сохраняет черновик до выхода из анкеты", async (t) => {
   const document = Object.assign(new EventTarget(), { nodeType: 9 });
   const container = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", ownerDocument: document });

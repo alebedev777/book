@@ -40,16 +40,21 @@ export function SubscriptionPanel({ wizard: w }: { wizard: BookWizard }) {
       const other = w.savedCharacters.find(c => c.id === s.hero);
       return other && <button key={s.id} className="ghost" onClick={() => setPicked(other.id)}>Закончить настройку · {other.name}</button>;
     })}
-    {owned ? <div className="shop-card">
+    {owned && <div className="shop-card">
       <strong>Доступно · {bookLabel(remaining)}</strong>
       {!w.editor && !w.childContext.editing && !w.creating && w.step !== "wait" &&
         (w.step === "hero" || w.step === "shop" || w.characterId === child.id)
         ? <button className="primary" onClick={() => w.openPaidBook(child)}>Выбрать тему</button>
         : <small>Герой · {child.name}. Завершите текущий шаг, чтобы выбрать тему.</small>}
-    </div> : !!single && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
+    </div>}
+    {!!single && <PlanOffers wizard={w} product={product} single={single} subscription={subscription}
       canSubscribe={Boolean(canSubscribe)} first={first} discount={store.discount}
       subscriptionTitle={first ? "Подписка на месяц" : "Второй герой"}
-      subscriptionLede={first ? "По книге каждый день, всего 30 книг. Настройте портреты и время доставки. Без автопродления." : "Ещё одна книга каждый день до конца действующей подписки."} />}
+      subscriptionLede={first
+        ? owned
+          ? "Купленные книги остаются. Дальше — книга каждый день, всего 30 книг. Без автопродления."
+          : "По книге каждый день, всего 30 книг. Настройте портреты и время доставки. Без автопродления."
+        : "Ещё одна книга каждый день до конца действующей подписки."} />}
     {!period && !owned && !single && !canSubscribe
       ? <p className="quiet">Сейчас оформить покупку нельзя.</p>
       : !period && <small>В каждой книге 10 страниц истории и 2 панорамных разворота без текста.</small>}
@@ -140,12 +145,11 @@ function Checkout({ wizard: w, child, done }: {
   const { plan, bookProduct: product } = w;
   const store = w.me!.store!;
   const { single, subscription } = store.prices;
-  const owned = store.singles.includes(child.id);
   const canSubscribe = subscription && !store.subscriptions.some(s => s.hero === child.id) && store.subscriptions.length < 2;
   if (plan === "single" && !store.prices[w.bookProduct]) {
     return <p className="quiet">Этот вариант больше недоступен. Вернитесь к выбору количества книг.</p>;
   }
-  if (plan === "single" && !owned && single) {
+  if (plan === "single" && single) {
     return <section className="family">
       <p>{product === "single" ? "Выберите тему и стиль после покупки." : "Все книги для одного героя. Для каждой можно выбрать свою тему и стиль."}</p>
       <Buy initData={w.initData} product={product} label={`Купить · ${packTitle(product)}`} heroes={[child.id]} title={`${packTitle(product)} · ${child.name}`} done={done} />
