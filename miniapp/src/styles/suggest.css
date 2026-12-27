@@ -56,7 +56,12 @@
   background: transparent;
 }
 
-.own-theme .wide-field-box .mic,
+.own-theme .wide-field-box .mic {
+  position: relative;
+  right: auto;
+  bottom: auto;
+}
+
 .own-theme .wide-field-box .own-send {
   position: static;
 }
