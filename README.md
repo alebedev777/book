@@ -22,7 +22,7 @@
 docker compose up --build
 ```
 
-Сервисы: `postgres`, `redis`, `minio`, `api`, `worker`, `beat`, `bot`. Статическая Mini App в nginx: `docker compose --profile miniapp up --build`.
+Сервисы: `postgres`, `redis`, `minio`, `migrate`, `api`, `worker`, `beat`, `bot`. Схему базы меняет только Alembic: контейнер `migrate` выполняет `python -m app.migrate` до старта API. Статическая Mini App в nginx: `docker compose --profile miniapp up --build`.
 
 Если порты заняты (например Langfuse на 5432), задайте в `.env`:
 
@@ -37,8 +37,10 @@ BOOK_MINIAPP_PORT=5173
 3. Backend локально (через [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
+cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8000
 ```
+
+Для базы, которая раньше поднималась через `create_all` без `alembic_version`, вместо прямого `alembic upgrade head` выполните `uv run python -m app.migrate`: команда штампует ревизию `011` и доводит схему до head.
 
 4. Mini App (локально с hot reload):
 
@@ -63,7 +65,7 @@ cloudflared tunnel --url http://127.0.0.1:8000
 
 4. В **корневом `.env`**:
    - `MINI_APP_URL=https://<url-туннеля-5173>/` (со слэшем на конце)
-   - перезапустите `bot` (контейнер или `uv run python bot/main.py`)
+   - перезапустите `bot` (контейнер или из корня репозитория `PYTHONPATH=backend:. uv run --project backend python -m bot.main`)
 5. В **`miniapp/.env`** (для Vite): `VITE_API_URL=https://<url-туннеля-8000>` и **перезапустите** `npm run dev` (URL вшивается при старте).
 6. В [@BotFather](https://t.me/BotFather): `/mybots` → ваш бот → **Bot Settings → Menu Button** (или Web App) → URL = тот же `MINI_APP_URL`.
 7. В Telegram: `/start` → «Создать книгу». `initData` пойдёт на API; заказ обработает worker.
@@ -164,7 +166,7 @@ uv run python scripts/evaluate_stories.py --env-file ../.env --case fear --case 
 
 ## Структура
 
-- `backend/` — API, worker, PDF, генерация
-- `bot/` — long polling, кнопка WebApp
-- `miniapp/` — мастер заказа
+- `backend/` — API, worker, PDF, генерация. Схема только через Alembic (`alembic upgrade head` или `python -m app.migrate`).
+- `bot/` — long polling и кнопка WebApp. Локальный запуск из корня: `PYTHONPATH=backend:. uv run --project backend python -m bot.main`.
+- `miniapp/` — мастер заказа: герой, магазин при семейном пилоте, тема, библиотека и профиль.
 - `shared/` — темы, стили, промпты
