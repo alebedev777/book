@@ -230,19 +230,63 @@ h1 {
 }
 
 .meter {
-  height: 4px;
-  margin: 16px 0 6px;
-  border-radius: 99px;
-  background: #eadfce;
-  overflow: hidden;
+  --steps: 1;
+  --at: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 14px;
+  margin: 12px 0 8px;
 }
 
-.meter > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
+.meter-seg {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #eadfce;
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meter-seg.done {
   background: var(--accent);
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meter-seg.current {
+  height: 8px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.meter-seg.current::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 250, 243, 0.7), transparent);
+  transform: translateX(-120%);
+  animation: meter-arrive 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.meter-now {
+  position: absolute;
+  top: 50%;
+  left: calc((100% / var(--steps)) * (var(--at) + 0.5));
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fffaf3;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  transform: translate(-50%, -50%);
+  transition: left 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+@keyframes meter-arrive {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
 }
 
 .stage {
