@@ -43,8 +43,6 @@ function glyph(id: string) {
           <circle cx="12" cy="15.2" r="1.7" />
         </>
       );
-    case "feeling":
-      return <path d="M4 14.5c2.2-4 4-4 5.2 0s3 4 5.2 0 3.2-4 5.4 0" />;
     case "hard":
       return (
         <>

@@ -25,7 +25,6 @@ export const DOOR_FACE: Record<string, { tint: string }> = {
   home: { tint: "#f4e2cc" },
   peers: { tint: "#dcece4" },
   family: { tint: "#f8e8c8" },
-  feeling: { tint: "#f8d8d0" },
   hard: { tint: "#e6e1f3" },
   own: { tint: "#efe4d4" },
 };

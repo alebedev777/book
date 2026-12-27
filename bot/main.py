@@ -390,7 +390,7 @@ async def on_ideas(callback: CallbackQuery) -> None:
         await callback.answer()
         return
     data = callback.data or ""
-    if data in ("ideas:intervals", "ideas:dates", "ideas:on") or data.startswith(("ideas:week:", "ideas:date:")):
+    if data == "ideas:intervals":
         user = await remember_user(callback.from_user)
         await show_menu(callback.message, user, "Как часто присылать идеи?\n\nЕсли выберете «Каждый день», начнём завтра.", ideas_intervals())
         await callback.answer()
@@ -540,8 +540,6 @@ async def main() -> None:
     dp.callback_query.register(on_book_video, F.data.startswith("video:"))
     dp.callback_query.register(on_balance_click, F.data == "balance")
     dp.callback_query.register(on_link_click, F.data == "link")
-    dp.callback_query.register(on_balance_click, F.data.startswith("buy:"))
-    dp.callback_query.register(on_balance_click, F.data.startswith("pay:"))
 
     @dp.message(F.web_app_data)
     async def on_web_app_data(message: Message) -> None:
