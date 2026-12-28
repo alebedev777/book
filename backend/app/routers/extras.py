@@ -16,9 +16,9 @@ from app.models import Order, OrderStatus, PrintRequest, User, VideoEntry
 from app.orders.present import book_title, get_order_for_user, published
 from app.storage import download_bytes
 from app.commerce.store import video_enabled
-from app.video_queue import enqueue_video
+from app.worker.video_queue import enqueue_video
 from app.worker.tasks import send_video_task
-from bot.texts import PRINT_PDF_NOTE, PRINT_PDF_TITLE
+from app.messaging.constants import PRINT_PDF_NOTE, PRINT_PDF_TITLE
 
 router = APIRouter(prefix="/api", tags=["book extras"])
 

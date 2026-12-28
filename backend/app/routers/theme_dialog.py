@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, status
 from pydantic import BaseModel
 
 from app.auth import init_auth_form
-from app.generation.model_profile import models_for, use_models
-from app.theme_dialog import clip_history, reply_theme
+from app.generation.llm.model_profile import models_for, use_models
+from app.dialogs.theme import clip_history, reply_theme
 
 router = APIRouter(prefix="/api", tags=["theme"])
 

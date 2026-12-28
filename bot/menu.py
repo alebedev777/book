@@ -4,7 +4,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy import select
 
-from app.characters_service import upsert_user
+from app.characters.service import upsert_user
 from app.db import SessionLocal
 from app.models import Character, User
 from app.orders.present import book_title, list_done_books

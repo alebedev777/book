@@ -3,7 +3,7 @@ from copy import deepcopy
 from sqlalchemy import select
 
 from app.catalog import get_class
-from app.child_context import allowed_people
+from app.characters.context import allowed_people
 from app.models import Character
 from app.storage import download_bytes, upload_bytes
 

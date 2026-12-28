@@ -6,14 +6,8 @@ from dataclasses import dataclass
 import httpx
 
 from app.config import get_settings
-from bot.texts import (
-    BTN_CREATE_BOOK,
-    BTN_CREATE_FULL,
-    BTN_PRINT,
-    BTN_VIDEO,
-    PARSE_MODE,
-    book_delivery_caption,
-)
+from app.messaging.constants import BTN_CREATE_BOOK, BTN_CREATE_FULL, BTN_PRINT, BTN_VIDEO, PARSE_MODE
+from app.messaging.format import book_delivery_caption
 
 logger = logging.getLogger(__name__)
 

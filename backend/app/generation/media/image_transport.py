@@ -3,8 +3,8 @@ import base64
 import httpx
 
 from app.config import get_settings
-from app.generation.model_profile import active_profile
-from app.generation.openai_client import get_openai_client
+from app.generation.llm.model_profile import active_profile
+from app.generation.llm.openai_client import get_openai_client
 
 
 def _photo_data_url(photo_bytes: bytes, mime: str = "image/jpeg") -> str:

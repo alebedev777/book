@@ -8,10 +8,11 @@ from app.telegram.notify import send_text_sync
 from app.config import get_settings
 from app.db import SyncSession
 from app.idea_schedule import INTERVAL_LABELS
-from app.generation.insights import propose_topic, refresh_profile
+from app.generation.llm.insights import propose_topic, refresh_profile
 from app.orders.present import published
 from app.models import DeliveryStatus, Order, OrderStatus, User
-from bot.texts import BTN_IDEAS_OFF_PUSH, BTN_OPEN_EDITOR, suggestion_text
+from app.messaging.constants import BTN_IDEAS_OFF_PUSH, BTN_OPEN_EDITOR
+from app.messaging.format import suggestion_text
 
 logger = logging.getLogger(__name__)
 

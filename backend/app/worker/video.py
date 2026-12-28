@@ -6,9 +6,10 @@ import httpx
 from botocore.exceptions import ClientError
 from redis import Redis
 
-from app.generation.book_video import render_video, synthesize
+from app.generation.render.book_video import render_video, synthesize
 from app.telegram.notify import api_call, delete_message, deliver_file, send_text_sync
-from bot.texts import PARSE_MODE, VIDEO_FAILED, h
+from app.messaging.constants import PARSE_MODE, VIDEO_FAILED
+from app.messaging.format import h
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import Order, OrderStatus, VideoEntry, User

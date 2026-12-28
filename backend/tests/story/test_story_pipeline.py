@@ -7,13 +7,13 @@ from unittest.mock import patch
 
 from app.catalog import format_class_brief, get_class
 from app.config import get_settings
-from app.generation.prompts import capture_prompts, compile_chat, remote_prompt_name
+from app.generation.llm.prompts import capture_prompts, compile_chat, remote_prompt_name
 from app.story import StoryQualityError, generate_story
 from app.story.brief import _purpose_block, _theme_blocks, _word_budget
 from app.story.checks import _normalize_review
 from app.story.models import _Concepts, _Selection, _Situation, _Spine
 from app.story.shape import _ensure_situation, _ensure_spine, _rank_concepts
-from story_fixtures import CONCEPTS, PROSE, SELECTION, SITUATION, SPINE, review
+from story.story_fixtures import CONCEPTS, PROSE, SELECTION, SITUATION, SPINE, review
 
 generation = importlib.import_module("app.story.generate")
 
@@ -31,7 +31,7 @@ class PipelineTests(unittest.TestCase):
         self.patchers = [
             patch.object(generation, "get_settings", return_value=self.settings),
             patch("app.story.steps.complete_json", side_effect=self.complete),
-            patch("app.generation.prompts.configure_langfuse", return_value=False),
+            patch("app.generation.llm.prompts.configure_langfuse", return_value=False),
         ]
         for patcher in self.patchers:
             patcher.start()
@@ -760,7 +760,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(remote_prompt_name("theme_chat"), "book/v2/theme_chat")
 
     def test_prompt_capture_resets_after_exception(self):
-        with patch("app.generation.prompts.configure_langfuse", return_value=False):
+        with patch("app.generation.llm.prompts.configure_langfuse", return_value=False):
             with self.assertRaises(ValueError):
                 with capture_prompts() as first:
                     compile_chat("concepts")

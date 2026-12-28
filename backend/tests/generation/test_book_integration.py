@@ -5,19 +5,19 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from app.generation.art_director import direct_book
+from app.generation.media.art_director import direct_book
 from app.config import get_settings
-from app.generation.image_generator import generate_hero_reference, generate_page_image
+from app.generation.media.image_generator import generate_hero_reference, generate_page_image
 from app.models import OrderStatus
-from app.generation.pdf_builder import build_pdf
-from app.generation.prompts import capture_prompts, compile_chat
+from app.generation.render.pdf_builder import build_pdf
+from app.generation.llm.prompts import capture_prompts, compile_chat
 from app.schemas import CastMember
 from app.story import GeneratedStory, StoryQualityError
 from app.story.models import _Prose, _Situation, _Spine
 from app.story.shape import _book_from_prose
 from app.worker import pipeline, pictures
 from app.worker.demo_book import demo_image
-from story_fixtures import DESIGN, PROSE, SITUATION, SPINE, review
+from story.story_fixtures import DESIGN, PROSE, SITUATION, SPINE, review
 
 
 def book():
@@ -169,7 +169,7 @@ class WorkerTests(unittest.TestCase):
 
 class ArtTests(unittest.TestCase):
     def test_portrait_uses_photo_for_likeness_only(self):
-        with patch("app.generation.image_generator.request_image", return_value=b"image") as request:
+        with patch("app.generation.media.image_generator.request_image", return_value=b"image") as request:
             generate_hero_reference(
                 style_prompt="watercolor", character_bible="child", photo_reference=b"photo",
             )
@@ -179,7 +179,7 @@ class ArtTests(unittest.TestCase):
     def test_art_director_receives_plan_and_preserves_canonical_page_world(self):
         item = book()
         with patch(
-            "app.generation.art_director.complete_json", return_value=deepcopy(DESIGN)
+            "app.generation.media.art_director.complete_json", return_value=deepcopy(DESIGN)
         ) as llm:
             direct_book(
                 item,
@@ -198,7 +198,7 @@ class ArtTests(unittest.TestCase):
         design = deepcopy(DESIGN)
         design["pages"][0]["in_frame"] = ["hero", "invented"]
         with (
-            patch("app.generation.art_director.complete_json", return_value=design),
+            patch("app.generation.media.art_director.complete_json", return_value=design),
             self.assertRaisesRegex(RuntimeError, "состав кадра"),
         ):
             direct_book(
@@ -212,9 +212,9 @@ class ArtTests(unittest.TestCase):
 
     def test_image_prompt_contains_canonical_location_and_only_page_props(self):
         with (
-            patch("app.generation.prompts.configure_langfuse", return_value=False),
+            patch("app.generation.llm.prompts.configure_langfuse", return_value=False),
             patch(
-                "app.generation.image_generator.request_image", return_value=b"image"
+                "app.generation.media.image_generator.request_image", return_value=b"image"
             ) as request,
         ):
             generate_page_image(
@@ -281,8 +281,8 @@ class ArtTests(unittest.TestCase):
             compile=lambda **kw: [{"role": "system", "content": "Remote template"}],
         )
         with (
-            patch("app.generation.prompts.configure_langfuse", return_value=True),
-            patch("app.generation.prompts._langfuse_prompt", return_value=remote),
+            patch("app.generation.llm.prompts.configure_langfuse", return_value=True),
+            patch("app.generation.llm.prompts._langfuse_prompt", return_value=remote),
         ):
             with capture_prompts() as usage:
                 compile_chat("review")

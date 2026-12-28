@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form, init_auth_query
-from app.characters_service import (
+from app.characters.service import (
     character_to_out,
     delete_character,
     get_character_for_user,

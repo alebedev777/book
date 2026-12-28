@@ -11,13 +11,13 @@ from urllib.parse import urlencode
 
 from app.config import get_settings
 from app.db import SyncSession
-from app.generation.llm_json import model_for_prompt
-from app.generation.model_profile import models_for, use_models
+from app.generation.llm.llm_json import model_for_prompt
+from app.generation.llm.model_profile import models_for, use_models
 from app.models import Character, Order, Subscription, User
-from app.generation.pdf_builder import build_pdf
-from app.portraits import prepare
+from app.generation.render.pdf_builder import build_pdf
+from app.characters.portraits import prepare
 from app.commerce.store import first_date, next_free, prices
-from app.generation.vision import _vision_models
+from app.generation.media.vision import _vision_models
 from app.worker.demo_book import demo_image, demo_story
 from app.errors import AppError
 from fastapi.testclient import TestClient
@@ -50,7 +50,7 @@ class FamilyRules(unittest.TestCase):
                 self.assertEqual(model_for_prompt("story"), "small")
 
     def test_actual_image_transport_routes_roles(self):
-        from app.generation.image_transport import request_image
+        from app.generation.media.image_transport import request_image
 
         with (
             patch.multiple(
@@ -61,7 +61,7 @@ class FamilyRules(unittest.TestCase):
                 full_portrait_model="faces",
                 mini_image_model="basic",
             ),
-            patch("app.generation.image_transport.httpx.post") as post,
+            patch("app.generation.media.image_transport.httpx.post") as post,
         ):
             post.return_value.json.return_value = {"data": [{"b64_json": "YWJj"}]}
             with use_models(models_for(False)):
@@ -321,7 +321,7 @@ class FamilyJourney(unittest.TestCase):
             self.assertNotIn("photo", str(send.await_args.args[3]))
 
     def test_portrait_choices_snapshot(self):
-        from app.portraits import render_choices
+        from app.characters.portraits import render_choices
 
         self.buy("single", [self.a])
         url = f"characters/{self.a}/portraits"
@@ -329,7 +329,7 @@ class FamilyJourney(unittest.TestCase):
         self.buy("subscription", [self.a])
         with (
             patch("app.routers.portraits.portrait_task.apply_async") as queue,
-            patch("app.portraits.request_image", side_effect=[b"one", b"two", b"three", b"fixed"]) as image,
+            patch("app.characters.portraits.request_image", side_effect=[b"one", b"two", b"three", b"fixed"]) as image,
         ):
             row = self.post(url, action="generate", style="anime")
             for action in ("generate", "edit"):
@@ -446,7 +446,7 @@ class FamilyJourney(unittest.TestCase):
 
     def test_family_permissions_and_frozen_portrait(self):
         from app.orders.service import ensure_consent
-        from app.portraits import clear_portraits
+        from app.characters.portraits import clear_portraits
 
         person = str(uuid.uuid4())
         self.buy("subscription", [self.a])

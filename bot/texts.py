@@ -6,16 +6,28 @@
 """
 
 from datetime import date
-from html import escape
 from zoneinfo import ZoneInfo
 
 from app.commerce.billing import format_rub, referral_link
 from app.config import get_settings
 from app.idea_schedule import INTERVAL_LABELS
+from app.messaging.constants import (
+    BTN_CREATE_BOOK,
+    BTN_CREATE_FULL,
+    BTN_IDEAS_OFF_PUSH,
+    BTN_OPEN_EDITOR,
+    BTN_PRINT,
+    BTN_VIDEO,
+    PARSE_MODE,
+    PRINT_PDF_NOTE,
+    PRINT_PDF_TITLE,
+    SUPPORT_STUB,
+    VIDEO_FAILED,
+    VIDEO_PREPARING,
+)
+from app.messaging.format import book_delivery_caption, book_fail_text, h, suggestion_text
 from app.models import User
 from bot import runtime
-
-PARSE_MODE = "HTML"
 
 # --- Команды в меню Telegram ---
 
@@ -39,13 +51,10 @@ MENU = "🏠 Меню"
 # --- Кнопки под сообщениями ---
 
 BTN_CREATE_GIFT = "Создать мини-книгу"
-BTN_CREATE_BOOK = "Создать книгу"
-BTN_CREATE_FULL = "Создать большую книгу"
 BTN_COPY_LINK = "Скопировать ссылку"
 BTN_IDEAS_FREQ = "Изменить частоту"
 BTN_IDEAS_ON = "Получать идеи"
 BTN_IDEAS_OFF = "Отключить"
-BTN_IDEAS_OFF_PUSH = "Отключить идеи"
 BTN_BACK = "Назад"
 BTN_BOOKS_PREV = "‹ Назад"
 BTN_BOOKS_NEXT = "Дальше ›"
@@ -55,9 +64,6 @@ BTN_SHOP_CREATE = "Создать большую книгу"
 BTN_VIDEO_PICK = "Выбрать книги для озвучки"
 BTN_BOOKS_OPEN = "Открыть мои книги"
 BTN_OPEN_BOOK = "Открыть книгу"
-BTN_OPEN_EDITOR = "Открыть редактор"
-BTN_VIDEO = "▶️ Видео с озвучкой"
-BTN_PRINT = "Обсудить печать"
 
 # --- /start ---
 
@@ -128,15 +134,6 @@ VIDEO_PAY_NOTE = (
     "Видео оплачивается отдельно. Если ролик уже готов, повторная отправка бесплатна.\n\n"
     "<i>Откройте книгу и подтвердите выбор.</i>"
 )
-VIDEO_PREPARING = (
-    "<b>Готовлю видео с озвучкой</b>\n\n"
-    "Чат можно закрыть. Ролик придёт сюда, когда будет готов."
-)
-VIDEO_FAILED = (
-    "<b>Не удалось прислать видео</b>\n\n"
-    "Попробуйте ещё раз: нажмите кнопку под PDF книги."
-)
-
 # --- Идеи ---
 
 IDEAS_ON = "<b>Идеи включены</b>"
@@ -161,9 +158,6 @@ IDEAS_INTERVAL_UNAVAILABLE = "Интервал недоступен"
 IDEAS_NEED_MENU = "Сначала откройте меню"
 IDEAS_ENABLED_TOAST = "Рассылка включена"
 IDEAS_DISABLED_TOAST = "Рассылка отключена"
-IDEA_PUSH_TITLE = "<b>Идея для книги</b>"
-IDEA_PUSH_HINT = "<i>Можно сразу открыть редактор и сделать по этой теме книгу.</i>"
-
 # --- Приглашение ---
 
 INVITE_TITLE = "<b>Пригласите друга</b>"
@@ -207,43 +201,10 @@ BALANCE_TEST_MODE = "<i>Тестовый режим. Деньги не спиш�
 
 # --- Поддержка и выдача книги ---
 
-SUPPORT_STUB = (
-    "<b>Поддержка</b>\n\n"
-    "Напишите, чем можем помочь. Ответ придёт в этот чат."
-)
 WEBAPP_THANKS = (
     "<b>Книга уже собирается</b>\n\n"
     "Когда PDF будет готов, он придёт в этот чат. Можно закрыть приложение."
 )
-BOOK_ADULT_HEADING = "<b>Для взрослого</b>"
-BOOK_ADULT_EMPTY = "—"
-GIFT_READY_CAPTION = (
-    "<b>Подарочная мини-книга готова</b>\n"
-    "Если захотите продолжить, можно сделать большую книгу и глубже раскрыть выбранную тему.\n\n"
-)
-BOOK_FAIL_GIFT = (
-    "<b>Не удалось создать мини-книгу</b>\n\n"
-    "Подарок снова доступен, можно попробовать ещё раз."
-)
-BOOK_FAIL_SUB = (
-    "<b>Не удалось создать выпуск</b>\n\n"
-    "Повторите его в разделе подписки."
-)
-BOOK_FAIL_PAID = (
-    "<b>Не удалось создать книгу</b>\n\n"
-    "Можно попробовать ещё раз без повторной покупки."
-)
-PRINT_PDF_TITLE = "{title} · печать"
-PRINT_PDF_NOTE = (
-    "Печать на A4 с двух сторон, переворот по длинному краю. "
-    "Перед тиражом проверьте поля и сгиб на пробном экземпляре."
-)
-
-
-def h(value: object) -> str:
-    return escape(str(value), quote=False)
-
-
 def start_greeting(*, gift_available: bool) -> str:
     return START_GIFT if gift_available else START_RETURN
 
@@ -262,30 +223,6 @@ def create_button_label(*, gift_available: bool) -> str:
 
 def books_list_text(page: int, pages: int) -> str:
     return BOOKS_LIST.format(page=page, pages=pages)
-
-
-def suggestion_text(topic: str, why: str) -> str:
-    return f"{IDEA_PUSH_TITLE}\n\n<b>{h(topic)}</b>\n\n{h(why)}\n\n{IDEA_PUSH_HINT}"
-
-
-def book_fail_text(*, gift: bool, subscription: bool) -> str:
-    if gift:
-        return BOOK_FAIL_GIFT
-    if subscription:
-        return BOOK_FAIL_SUB
-    return BOOK_FAIL_PAID
-
-
-def book_delivery_caption(*, title: str, adult_note: str, gift: bool = False) -> str:
-    lines = [f"<b>«{h(title.strip())}»</b>", "", BOOK_ADULT_HEADING, ""]
-    note = adult_note.strip()
-    lines.append(h(note) if note else BOOK_ADULT_EMPTY)
-    caption = "\n".join(lines)
-    if gift:
-        caption = GIFT_READY_CAPTION + caption
-    if len(caption) > 1024:
-        return caption[:1021] + "…"
-    return caption
 
 
 def book_word(count: int) -> str:

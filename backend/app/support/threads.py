@@ -37,7 +37,7 @@ from app.support.thread_topic import (
     topic_name,
     topic_title,
 )
-from bot.texts import SUPPORT_STUB
+from app.messaging.constants import SUPPORT_STUB
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +147,7 @@ async def notify_client_stub(telegram_user_id: int) -> bool:
 
 
 async def mark_support_pending(session: AsyncSession, telegram_user_id: int, user: dict) -> None:
-    from app.characters_service import upsert_user
+    from app.characters.service import upsert_user
 
     profile = dict(user or {})
     profile["id"] = telegram_user_id

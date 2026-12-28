@@ -10,7 +10,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 from app.observability import configure_langfuse  # noqa: E402
-from app.generation.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, remote_prompt_name, text_fallback  # noqa: E402
+from app.generation.llm.prompts import CHAT_PROMPTS, TEXT_PROMPTS, chat_fallback, remote_prompt_name, text_fallback  # noqa: E402
 
 
 def main() -> None:

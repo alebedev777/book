@@ -12,15 +12,15 @@ import httpx
 from botocore.exceptions import ClientError
 from PIL import ImageChops
 
-from app.generation.book_video import FPS, RATE, render_video, synthesize
+from app.generation.render.book_video import FPS, RATE, render_video, synthesize
 from app.telegram.notify import _book_buttons
 from app.config import get_settings
 from app.models import OrderStatus
-from app.generation.reading_light import ReadingLight, speech_progress
+from app.generation.render.reading_light import ReadingLight, speech_progress
 from app.schemas import StoryPage
 from app.worker.demo_book import demo_image
 from app.worker.video import deliver_video, video_for_book
-from app.video_queue import enqueue_video
+from app.worker.video_queue import enqueue_video
 from bot.handlers.books import on_book_video
 
 
@@ -199,7 +199,7 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         oid = uuid.uuid4()
         with (
             patch("redis.asyncio.Redis.from_url") as redis,
-            patch("app.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}) as status,
+            patch("app.worker.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}) as status,
             patch("app.worker.celery_app.celery_app.send_task") as queue,
         ):
             redis.return_value.__aenter__.return_value.set = AsyncMock(side_effect=[True, False])
@@ -216,9 +216,9 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         oid = uuid.uuid4()
         with (
             patch("redis.asyncio.Redis.from_url") as redis,
-            patch("app.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}),
+            patch("app.worker.video_queue.api_call", return_value={"ok": True, "result": {"message_id": 123}}),
             patch("app.worker.celery_app.celery_app.send_task", side_effect=ConnectionError()),
-            patch("app.video_queue.delete_message") as remove,
+            patch("app.worker.video_queue.delete_message") as remove,
         ):
             client = redis.return_value.__aenter__.return_value
             client.set = AsyncMock(return_value=True)
@@ -236,7 +236,7 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
             patch.multiple(get_settings(), book_video_enabled=True, routerai_api_key="test"),
             patch("bot.handlers.books.SessionLocal", return_value=AsyncMock()),
             patch("bot.handlers.books.get_order_for_user", side_effect=[None, order]) as lookup,
-            patch("app.video_queue.enqueue_video", return_value=True) as enqueue,
+            patch("app.worker.video_queue.enqueue_video", return_value=True) as enqueue,
         ):
             await on_book_video(callback)
             lookup.assert_not_called()

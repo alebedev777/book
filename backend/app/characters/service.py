@@ -4,7 +4,7 @@ from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.child_context import context_to_out
+from app.characters.context import context_to_out
 from app.commerce.billing import allocate_referral_code, referral_link
 from app.catalog import load_styles
 from app.config import get_settings
@@ -12,7 +12,7 @@ from app.errors import AppError
 from app.models import Character, Order, OrderStatus, User
 from app.schemas import CharacterOut, LookOut, MeOut, UserOut
 from app.commerce.store import refresh_free, active, singles
-from app.portraits import clear_portraits
+from app.characters.portraits import clear_portraits
 from app.storage import delete_object, public_url, upload_bytes
 from app.text import clip_text
 

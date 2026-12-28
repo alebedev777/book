@@ -39,10 +39,10 @@ def main() -> None:
     if not args.photo.is_file():
         sys.exit(f"Фото не найдено: {args.photo}")
 
-    from app.generation.art_director import collect_cast, direct_book
+    from app.generation.media.art_director import collect_cast, direct_book
     from app.catalog import get_class, get_style_illustration_brief, get_theme_learning_goal
     from app.config import get_settings
-    from app.generation.image_generator import (
+    from app.generation.media.image_generator import (
         describe_child_from_photo,
         generate_cast_reference,
         generate_cover_image,
@@ -51,7 +51,7 @@ def main() -> None:
         select_references,
     )
     from app.observability import flush_langfuse, observe, order_trace
-    from app.generation.pdf_builder import build_pdf
+    from app.generation.render.pdf_builder import build_pdf
     from app.story import StoryQualityError, generate_story
 
     def _write_json(path: Path, data: object) -> None:

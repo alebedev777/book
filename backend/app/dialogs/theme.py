@@ -1,5 +1,5 @@
 from app.config import get_settings
-from app.generation.llm_json import complete_json
+from app.generation.llm.llm_json import complete_json
 
 _FALLBACKS = (
     "С чего начнётся история ребёнка?",

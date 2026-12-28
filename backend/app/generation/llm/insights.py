@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.catalog import get_class
 from app.config import get_settings
 from app.models import ClientInsight, ClientProfile, Order, OrderStatus
-from app.generation.openai_client import get_openai_client
-from app.generation.llm_json import model_for_prompt
+from app.generation.llm.openai_client import get_openai_client
+from app.generation.llm.llm_json import model_for_prompt
 from app.schemas import StoryBook
 
 logger = logging.getLogger(__name__)

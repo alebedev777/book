@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.child_context import ChildContextOut
+from app.characters.context import ChildContextOut
 from app.models import LookStatus, OrderStatus
 
 

@@ -6,11 +6,11 @@ from fastapi import APIRouter, Depends, Form, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form
-from app.characters_service import owned_character
+from app.characters.service import owned_character
 from app.db import get_db
-from app.generation.model_profile import models_for, use_models
-from app.generation.moderation import moderate_text
-from app.portraits import entitlement, prepare, subject
+from app.generation.llm.model_profile import models_for, use_models
+from app.generation.llm.moderation import moderate_text
+from app.characters.portraits import entitlement, prepare, subject
 from app.commerce.store import require_style
 from app.worker.tasks import portrait_task
 

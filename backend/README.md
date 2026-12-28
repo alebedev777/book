@@ -10,8 +10,10 @@ FastAPI API, принимает заказы, ставит генерацию к
 
 - `app/main.py` — FastAPI и подключение `routers/`.
 - `app/routers/` — HTTP Mini App: каталог, персонажи, заказы, оплата, поддержка, портреты.
+- `app/messaging/` — тексты исходящих сообщений в Telegram из API/worker.
 - `app/commerce/` — биллинг, баланс, покупки, рефералы.
-- `app/generation/` — LLM, картинки, PDF, озвучка/видео, модерация.
+- `app/characters/` — герои, анкета, портреты.
+- `app/generation/` — LLM (`llm/`), картинки (`media/`), PDF и видео (`render/`).
 - `app/orders/` — заказ, снимок контекста, доставка в Telegram.
 - `app/support/` — топики поддержки.
 - `app/telegram/` — Bot API (`notify.py`).

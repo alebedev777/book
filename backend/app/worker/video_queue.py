@@ -3,7 +3,7 @@ import uuid
 
 from app.telegram.notify import api_call, delete_message
 from app.config import get_settings
-from bot.texts import PARSE_MODE, VIDEO_PREPARING
+from app.messaging.constants import PARSE_MODE, VIDEO_PREPARING
 
 
 async def enqueue_video(order_id: uuid.UUID, user_id: int) -> bool:

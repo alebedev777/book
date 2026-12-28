@@ -6,10 +6,10 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form
-from app.characters_service import character_to_out, forget_object, owned_character, stop_unpublished
-from app.child_context import ContextPatch, PersonInput
+from app.characters.service import character_to_out, forget_object, owned_character, stop_unpublished
+from app.characters.context import ContextPatch, PersonInput
 from app.db import get_db
-from app.portraits import clear_portraits
+from app.characters.portraits import clear_portraits
 from app.schemas import CharacterOut
 from app.storage import upload_bytes
 from app.uploads import photo_bytes

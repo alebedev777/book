@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import GENERATING_ORDER_STATUSES, Order, OrderStatus, User
-from app.generation.model_profile import use_models
+from app.generation.llm.model_profile import use_models
 from app.observability import flush_langfuse, order_trace
 from app.worker.celery_app import celery_app
 from app.worker.delivery import deliver_book
@@ -81,5 +81,5 @@ def family_tick():
 
 @celery_app.task(name="app.worker.tasks.portrait_task", time_limit=840)
 def portrait_task(child_id, key, job, index, note, models):
-    from app.portraits import render_choices
+    from app.characters.portraits import render_choices
     render_choices(uuid.UUID(child_id), key, job, index, note, models)

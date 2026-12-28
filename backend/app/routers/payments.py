@@ -19,7 +19,7 @@ from app.models import (
     Subscription,
     User,
 )
-from app.generation.moderation import moderate_text
+from app.generation.llm.moderation import moderate_text
 from app.orders.service import freeze_context
 from app.commerce.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
 
