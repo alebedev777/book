@@ -19,6 +19,7 @@ from bot.handlers.menu import (
     on_navigation,
     on_start,
 )
+from bot.handlers.stats import on_stats
 from bot.handlers.support import on_web_app_data, relay_manager, relay_private
 from bot.texts import (
     BALANCE,
@@ -68,9 +69,16 @@ async def main() -> None:
     dp.message.register(on_web_app_data, F.web_app_data)
     dp.message.register(relay_private, F.chat.type == "private")
     dp.edited_message.register(relay_private, F.chat.type == "private")
+    manager_chats = {cid for cid in (settings.manager_chat_id, settings.feedback_chat_id) if cid}
+    if manager_chats:
+        dp.message.register(on_stats, Command("stats"), F.chat.id.in_(manager_chats))
+    dp.message.register(on_stats, F.chat.type == "private", Command("stats"))
     if settings.feedback_chat_id:
         dp.message.register(relay_manager, F.chat.id == settings.feedback_chat_id)
         dp.edited_message.register(relay_manager, F.chat.id == settings.feedback_chat_id)
+    if settings.manager_chat_id and settings.manager_chat_id != settings.feedback_chat_id:
+        dp.message.register(relay_manager, F.chat.id == settings.manager_chat_id)
+        dp.edited_message.register(relay_manager, F.chat.id == settings.manager_chat_id)
 
     await bot.set_my_commands(
         [

@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     bot_username: str = ""
     support_username: str = ""
     feedback_chat_id: int = 0
+    manager_chat_id: int = 0
+    manager_digest_thread_id: int = 0
+    manager_ops_queue_thread_id: int = 0
+    manager_ops_print_thread_id: int = 0
+    manager_admin_ids: str = ""
+    manager_digest_hour: int = Field(default=7, ge=0, le=23)
     payments_enabled: bool = False
     payments_stub: bool = False
     free_book_interval: str = Field(default="P1M", pattern=r"^P[1-9][0-9]{0,2}[MD]$")

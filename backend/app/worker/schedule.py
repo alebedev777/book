@@ -14,6 +14,7 @@ from app.db import SyncSession
 from app.models import GENERATING_ORDER_STATUSES, Character, DeliveryStatus, Order, OrderStatus, Subscription
 from app.orders.service import freeze_context, new_order
 from app.storage import delete_object
+from app.reporting.events import record_order_event
 from app.worker.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -105,6 +106,13 @@ def release_abandoned(db, now):
         order.status = OrderStatus.failed
         order.error_code = "worker_timeout"
         order.error_message = "Время сборки истекло. Можно повторить заказ."
+        record_order_event(
+            db,
+            order,
+            kind="error",
+            status=OrderStatus.failed,
+            error_code="worker_timeout",
+        )
         refund_order_book(db, order)
     db.commit()
 

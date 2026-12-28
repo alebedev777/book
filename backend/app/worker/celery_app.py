@@ -37,5 +37,17 @@ celery_app.conf.update(
             "task": "app.worker.tasks.suggest_daily_topics",
             "schedule": crontab(hour=settings.suggestion_hour, minute=0),
         },
+        "manager-daily-digest": {
+            "task": "app.worker.tasks.send_daily_manager_digest",
+            "schedule": crontab(hour=settings.manager_digest_hour, minute=0),
+        },
+        "manager-ops-alerts": {
+            "task": "app.worker.tasks.check_ops_alerts",
+            "schedule": crontab(minute="*/15"),
+        },
+        "sync-order-costs": {
+            "task": "app.worker.tasks.sync_order_costs",
+            "schedule": crontab(hour=4, minute=0),
+        },
     },
 )

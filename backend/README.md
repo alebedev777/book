@@ -109,6 +109,7 @@ S3_PUBLIC_URL=http://localhost:9000/book-assets
 | Поддержка | `FEEDBACK_CHAT_ID` | Супергруппа Telegram с форумными темами; `0` отключает создание тредов |
 | Генерация | `MVP_PAGES`, `PHOTO_TTL_DAYS`, `RATE_LIMIT_ACTIVE_ORDERS` | Размер книги, TTL фотографий и ограничение активных заказов |
 | Наблюдаемость | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Трейсы и промпты Langfuse; ключи можно оставить пустыми |
+| Менеджерская аналитика | `MANAGER_*`, `FEEDBACK_CHAT_ID` | Ежедневная сводка и алерты в супергруппу; см. [docs/stats-reporting.md](../docs/stats-reporting.md) |
 
 `OPENAI_API_KEY` можно не задавать для проверки полного пайплайна: worker использует
 демо-текст и тестовые изображения. Для реальной генерации он обязателен.

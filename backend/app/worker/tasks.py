@@ -56,6 +56,10 @@ def generate_book_task(order_id: str) -> None:
                 ))
                 if working >= get_settings().rate_limit_active_orders:
                     return  # The next beat will pick up this dated issue.
+            from app.reporting.events import record_order_event
+
+            record_order_event(session, order, kind="note", meta={"task": "generate_book_task"})
+            session.commit()
             with use_models(order.model_profile), order_trace(
                 order_id,
                 telegram_user_id=order.telegram_user_id,
@@ -77,6 +81,30 @@ def cleanup_expired_photos() -> int:
 def family_tick():
     from app.worker.schedule import tick
     tick()
+
+
+@celery_app.task(name="app.worker.tasks.send_daily_manager_digest")
+def send_daily_manager_digest() -> bool:
+    from app.reporting.digest import send_daily_digest
+
+    with SyncSession() as session:
+        return send_daily_digest(session)
+
+
+@celery_app.task(name="app.worker.tasks.check_ops_alerts")
+def check_ops_alerts() -> int:
+    from app.reporting.alerts import check_ops_alerts as run_alerts
+
+    with SyncSession() as session:
+        return run_alerts(session)
+
+
+@celery_app.task(name="app.worker.tasks.sync_order_costs")
+def sync_order_costs() -> int:
+    from app.reporting.langfuse_cost import sync_recent_order_costs
+
+    with SyncSession() as session:
+        return sync_recent_order_costs(session)
 
 
 @celery_app.task(name="app.worker.tasks.portrait_task", time_limit=840)

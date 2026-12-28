@@ -140,6 +140,15 @@ async def stop_unpublished(session, character, person_id=None):
         order.error_message = "Состав семьи изменился. Повторите выпуск с новой анкетой."
         order.pdf_key = order.print_key = None
         order.preview_keys = None
+        from app.reporting.events import record_order_event
+
+        record_order_event(
+            session,
+            order,
+            kind="error",
+            status=OrderStatus.failed,
+            error_code="consent_changed",
+        )
 
 
 def _has_paid_book(db, character: Character) -> bool:

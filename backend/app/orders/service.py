@@ -10,7 +10,9 @@ from app.generation.llm.model_profile import models_for
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import ACTIVE_ORDER_STATUSES, Character, Order
+from app.orders.classify import apply_order_classification
 from app.orders.context import ensure_consent, freeze_context
+from app.reporting.events import record_order_event
 from app.storage import delete_object
 from app.generation.llm.moderation import moderate_text
 from app.text import clip_text
@@ -227,6 +229,8 @@ async def _commit_order(session: AsyncSession, order: Order, telegram_user_id: i
     session.add(order)
     await session.flush()
     await reserve_order_book(session, telegram_user_id, order)
+    apply_order_classification(order)
+    record_order_event(session, order, kind="status", status=order.status, meta={"created": True})
     copied = []
     try:
         if order.character_id:

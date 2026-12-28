@@ -246,6 +246,7 @@ def purchase(db, uid, payment_id):
     ):
         raise AppError(409, "Условия изменились. Проверьте сумму ещё раз.")
     p.status, p.paid_at = PaymentStatus.paid, now
+    p.is_test = get_settings().payments_stub
     if p.product in VIDEO_PACKS:
         units = VIDEO_PACKS[p.product]
         user.video_balance += units

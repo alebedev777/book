@@ -23,6 +23,8 @@ from app.worker.celery_app import celery_app
 from app.worker.demo_book import demo_story
 from app.worker.pictures import load_order_photo, render_book
 from app.worker.portraits import save_character_portrait
+from app.reporting.events import record_order_event
+from app.orders.classify import apply_order_classification
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -41,6 +43,7 @@ def _resolve_learning_goal(order: Order) -> str:
 def _set_progress(session: Session, order: Order, status: OrderStatus, percent: int) -> None:
     order.status = status
     order.progress_percent = percent
+    record_order_event(session, order, kind="status", status=status, meta={"progress": percent})
     session.commit()
 
 
@@ -196,6 +199,8 @@ def _finish_order(session: Session, order: Order, book, pdf_key: str, preview_ke
     order.progress_percent = 100
     order.error_code = None
     order.error_message = None
+    apply_order_classification(order)
+    record_order_event(session, order, kind="status", status=OrderStatus.done)
     session.commit()
 
     if order.character_id and not getattr(order, "source", None):
@@ -230,6 +235,13 @@ def _fail_order(session: Session, order_id, user_id: int, exc: Exception) -> Non
         failed.story_json = {**(failed.story_json or {}), "generation": {"review": exc.audit}}
     failed.error_message = "Не удалось создать книгу. Попробуйте позже."
     failed.progress_percent = 0
+    record_order_event(
+        session,
+        failed,
+        kind="error",
+        status=OrderStatus.failed,
+        error_code=failed.error_code,
+    )
     refund_order_book(session, failed)
     session.commit()
     try:

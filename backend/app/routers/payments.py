@@ -38,6 +38,7 @@ async def quote(
     if not await db.get(User, uid):
         raise HTTPException(404, "Откройте приложение заново.")
     amount, details = await db.run_sync(offer, uid, product, [str(h) for h in heroes], zone, clock)
+    settings = get_settings()
     payment = Payment(
         telegram_user_id=uid,
         provider="pilot",
@@ -46,6 +47,7 @@ async def quote(
         pack_size=BOOK_PACKS.get(product, VIDEO_PACKS.get(product, len(heroes))),
         details=details,
         status=PaymentStatus.pending,
+        is_test=settings.payments_stub,
     )
     db.add(payment)
     await db.commit()

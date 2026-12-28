@@ -7,7 +7,12 @@ from sqlalchemy.engine import Connection
 
 PILOT_COLUMNS = {
     "users": ["free_after TIMESTAMPTZ", "video_balance INTEGER NOT NULL DEFAULT 0"],
-    "payments": ["product VARCHAR(24)", "details JSONB", "spent_on UUID UNIQUE REFERENCES orders(id)"],
+    "payments": [
+        "product VARCHAR(24)",
+        "details JSONB",
+        "spent_on UUID UNIQUE REFERENCES orders(id)",
+        "is_test BOOLEAN NOT NULL DEFAULT false",
+    ],
     "characters": ["portraits JSONB"],
     "orders": [
         "source VARCHAR(16)",
@@ -16,6 +21,8 @@ PILOT_COLUMNS = {
         "deliver_at TIMESTAMPTZ",
         "print_key VARCHAR(512)",
         "video_state VARCHAR(16)",
+        "book_format VARCHAR(8)",
+        "book_basis VARCHAR(16)",
     ],
 }
 

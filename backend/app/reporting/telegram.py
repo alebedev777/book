@@ -1,0 +1,31 @@
+import logging
+
+import httpx
+
+from app.config import get_settings
+from app.reporting.manager_chat import manager_chat_id
+
+logger = logging.getLogger(__name__)
+
+
+def send_manager_message_sync(*, text: str, thread_id: int | None = None) -> bool:
+    chat = manager_chat_id()
+    if not chat:
+        return False
+    settings = get_settings()
+    if not settings.bot_token:
+        logger.warning("manager digest skipped: bot_token_missing")
+        return False
+    body: dict = {"chat_id": chat, "text": text}
+    if thread_id is not None:
+        body["message_thread_id"] = thread_id
+    url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
+    try:
+        with httpx.Client(timeout=30) as client:
+            response = client.post(url, json=body)
+            response.raise_for_status()
+            payload = response.json()
+    except Exception:
+        logger.exception("manager telegram send failed")
+        return False
+    return bool(payload.get("ok"))

@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Integer,
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, DeliveryStatus, OrderStatus
+from app.models.base import Base, BookBasis, BookFormat, DeliveryStatus, OrderStatus
 
 
 class Order(Base):
@@ -29,6 +29,14 @@ class Order(Base):
     video_state: Mapped[str | None] = mapped_column(String(16))
     is_gift: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     gift_refunded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    book_format: Mapped[BookFormat | None] = mapped_column(
+        Enum(BookFormat, name="book_format", native_enum=False),
+        nullable=True,
+    )
+    book_basis: Mapped[BookBasis | None] = mapped_column(
+        Enum(BookBasis, name="book_basis", native_enum=False),
+        nullable=True,
+    )
 
     theme_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     custom_theme: Mapped[str | None] = mapped_column(String(500), nullable=True)

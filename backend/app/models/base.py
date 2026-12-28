@@ -48,3 +48,16 @@ class LedgerReason(str, enum.Enum):
     referral_bonus = "referral_bonus"
     book_reserve = "book_reserve"
     book_refund = "book_refund"
+
+
+class BookFormat(str, enum.Enum):
+    mini = "mini"
+    full = "full"
+
+
+class BookBasis(str, enum.Enum):
+    free = "free"
+    single = "single"
+    subscription = "subscription"
+    balance = "balance"
+    gift = "gift"

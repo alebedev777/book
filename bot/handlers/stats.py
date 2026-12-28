@@ -1,0 +1,79 @@
+import uuid
+from asyncio import to_thread
+
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from app.config import get_settings
+from app.db import SessionLocal
+from app.reporting.digest import send_today_digest
+from app.reporting.manager_chat import digest_thread_id, manager_admin_ids, manager_chat_id
+from app.reporting.queries import order_card, user_card
+from app.reporting.telegram import send_manager_message_sync
+
+CMD = "stats"
+
+
+def _allowed(user_id: int | None, chat_id: int | None) -> bool:
+    if user_id is None:
+        return False
+    admins = manager_admin_ids()
+    if not admins or user_id not in admins:
+        return False
+    mgr = manager_chat_id()
+    if chat_id == mgr or chat_id == get_settings().feedback_chat_id:
+        return True
+    if chat_id is None:
+        return False
+    return chat_id == user_id
+
+
+async def on_stats(message: Message) -> None:
+    user_id = message.from_user.id if message.from_user else None
+    if not _allowed(user_id, message.chat.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) < 2:
+        await message.answer("Использование: /stats today | order <uuid> | user <telegram_id>")
+        return
+    sub = parts[1].lower()
+    thread = digest_thread_id()
+
+    if sub == "today":
+        async with SessionLocal() as session:
+            ok = await session.run_sync(lambda db: send_today_digest(db))
+        await message.answer("Сводка отправлена." if ok else "Не удалось отправить сводку.")
+        return
+
+    if sub == "order" and len(parts) >= 3:
+        try:
+            oid = uuid.UUID(parts[2])
+        except ValueError:
+            await message.answer("Неверный UUID заказа.")
+            return
+        async with SessionLocal() as session:
+            text = await session.run_sync(lambda db: order_card(db, oid))
+        if not text:
+            await message.answer("Заказ не найден.")
+            return
+        if message.chat.id != user_id:
+            await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
+        await message.answer(text[:4000])
+        return
+
+    if sub == "user" and len(parts) >= 3:
+        if not parts[2].isdigit():
+            await message.answer("Укажите числовой telegram id.")
+            return
+        uid = int(parts[2])
+        async with SessionLocal() as session:
+            text = await session.run_sync(lambda db: user_card(db, uid))
+        if not text:
+            await message.answer("Пользователь не найден.")
+            return
+        if message.chat.id != user_id:
+            await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
+        await message.answer(text[:4000])
+        return
+
+    await message.answer("Использование: /stats today | order <uuid> | user <telegram_id>")
