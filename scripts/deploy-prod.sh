@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Прод на VPS: git pull + пересборка backend (api, worker, bot, beat) и miniapp.
+# Прод на VPS: git pull + пересборка backend (api, worker, bot, manager-bot, beat) и miniapp.
 # Запуск из любого места:
 #   /opt/book/scripts/deploy-prod.sh
 #   ./scripts/deploy-prod.sh
@@ -26,8 +26,8 @@ echo "→ alembic upgrade head"
 "${COMPOSE[@]}" up -d --build postgres
 "${COMPOSE[@]}" run --rm --build migrate
 
-echo "→ docker compose build & up (api, worker, bot, beat, miniapp)"
-"${COMPOSE[@]}" up -d --build api worker bot beat miniapp
+echo "→ docker compose build & up (api, worker, bot, manager-bot, beat, miniapp)"
+"${COMPOSE[@]}" up -d --build api worker bot manager-bot beat miniapp
 
 echo "→ nginx (пересоздать, чтобы не ловить 502 после смены IP miniapp)"
 "${COMPOSE[@]}" up -d --force-recreate nginx
