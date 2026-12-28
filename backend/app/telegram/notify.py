@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import httpx
 
 from app.config import get_settings
+from app.telegram.bots import client_bot_token
 from app.messaging.constants import BTN_CREATE_BOOK, BTN_CREATE_FULL, BTN_PRINT, BTN_VIDEO, PARSE_MODE
 from app.messaging.format import book_delivery_caption
 
@@ -37,10 +38,10 @@ def send_text_sync(
     reply_markup: dict | None = None,
     parse_mode: str | None = PARSE_MODE,
 ) -> None:
-    settings = get_settings()
-    if not settings.bot_token:
+    token = client_bot_token()
+    if not token:
         raise RuntimeError("bot_token_missing")
-    base = f"https://api.telegram.org/bot{settings.bot_token}"
+    base = f"https://api.telegram.org/bot{token}"
     with httpx.Client(timeout=30) as client:
         response = client.post(
             f"{base}/sendMessage",
@@ -58,9 +59,10 @@ async def send_audio(
     caption: str | None = None,
 ) -> None:
     settings = get_settings()
-    if not settings.bot_token:
+    token = client_bot_token()
+    if not token:
         return
-    base = f"https://api.telegram.org/bot{settings.bot_token}"
+    base = f"https://api.telegram.org/bot{token}"
     data: dict[str, str] = {"chat_id": str(telegram_user_id)}
     if caption:
         data["caption"] = caption
@@ -78,9 +80,10 @@ async def send_text(
     parse_mode: str | None = PARSE_MODE,
 ) -> None:
     settings = get_settings()
-    if not settings.bot_token:
+    token = client_bot_token()
+    if not token:
         return
-    base = f"https://api.telegram.org/bot{settings.bot_token}"
+    base = f"https://api.telegram.org/bot{token}"
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
             f"{base}/sendMessage",
@@ -114,7 +117,9 @@ def send_book_to_user_sync(
     gift: bool = False,
 ) -> None:
     settings = get_settings()
-    token = settings.bot_token
+    token = client_bot_token()
+    if not token:
+        raise RuntimeError("bot_token_missing")
     base = f"https://api.telegram.org/bot{token}"
     caption = book_delivery_caption(title=title, adult_note=adult_note, gift=gift)
 
@@ -145,10 +150,10 @@ def thread_missing(body: dict) -> bool:
 
 
 async def api_call(method: str, payload: dict, *, timeout: float = 30) -> dict:
-    settings = get_settings()
-    if not settings.bot_token:
+    token = client_bot_token()
+    if not token:
         return {"ok": False, "description": "bot_token_missing"}
-    url = f"https://api.telegram.org/bot{settings.bot_token}/{method}"
+    url = f"https://api.telegram.org/bot{token}/{method}"
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(url, json=payload)
@@ -175,10 +180,10 @@ async def api_call_file(
     extra: dict | None = None,
     thread_id: int | None = None,
 ) -> dict:
-    settings = get_settings()
-    if not settings.bot_token:
+    token = client_bot_token()
+    if not token:
         return {"ok": False, "description": "bot_token_missing"}
-    url = f"https://api.telegram.org/bot{settings.bot_token}/{method}"
+    url = f"https://api.telegram.org/bot{token}/{method}"
     data: dict[str, str] = {"chat_id": str(chat_id)}
     if thread_id is not None:
         data["message_thread_id"] = str(thread_id)

@@ -168,6 +168,30 @@ services:
       api:
         condition: service_started
 
+  manager-bot:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: python -m manager_bot.main
+    env_file:
+      - .env
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgresql+asyncpg://book:book@postgres:5432/book
+      DATABASE_URL_SYNC: postgresql://book:book@postgres:5432/book
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      S3_ENDPOINT: http://minio:9000
+    volumes:
+      - ./manager_bot:/app/manager_bot
+      - ./bot:/app/bot
+      - ./backend:/app/backend
+      - /app/backend/.venv
+      - ./shared:/app/shared
+    depends_on:
+      api:
+        condition: service_started
+
   miniapp:
     build:
       context: .

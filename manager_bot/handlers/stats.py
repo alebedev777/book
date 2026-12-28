@@ -16,17 +16,13 @@ CMD = "stats"
 
 
 def _allowed(user_id: int | None, chat_id: int | None) -> bool:
-    if user_id is None:
+    if user_id is None or chat_id is None:
         return False
     admins = manager_admin_ids()
     if not admins or user_id not in admins:
         return False
     mgr = manager_chat_id()
-    if chat_id == mgr or chat_id == get_settings().feedback_chat_id:
-        return True
-    if chat_id is None:
-        return False
-    return chat_id == user_id
+    return chat_id == mgr or chat_id == get_settings().feedback_chat_id
 
 
 async def on_stats(message: Message) -> None:
@@ -71,8 +67,7 @@ async def on_stats(message: Message) -> None:
         if not text:
             await message.answer("Заказ не найден.")
             return
-        if message.chat.id != user_id:
-            await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
+        await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
         await message.answer(text[:4000])
         return
 
@@ -86,8 +81,7 @@ async def on_stats(message: Message) -> None:
         if not text:
             await message.answer("Пользователь не найден.")
             return
-        if message.chat.id != user_id:
-            await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
+        await to_thread(lambda: send_manager_message_sync(text=text, thread_id=thread))
         await message.answer(text[:4000])
         return
 

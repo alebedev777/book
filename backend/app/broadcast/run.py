@@ -6,6 +6,7 @@ from collections import Counter
 from typing import Any
 
 from app.broadcast.audience import list_recipient_ids
+from app.broadcast.media_transfer import transfer_content_media_to_client
 from app.broadcast.payload import outbound_payload
 from app.broadcast.rate_limit import SyncRateLimiter
 from app.broadcast.telegram_sync import edit_message_sync, send_to_chat_sync
@@ -49,7 +50,11 @@ def run_client_broadcast(job: dict[str, Any]) -> dict[str, int]:
     thread_id = job.get("manager_thread_id")
     progress_message_id = int(job["progress_message_id"])
     manager_user_id = int(job["manager_user_id"])
-    content: dict[str, Any] = job["content"]
+    content: dict[str, Any] = transfer_content_media_to_client(
+        job["content"],
+        manager_chat_id=chat_id,
+        manager_thread_id=thread_id,
+    )
 
     try:
         method_payload = outbound_payload(content)

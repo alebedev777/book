@@ -19,9 +19,9 @@ from app.broadcast.draft import (
 from app.broadcast.payload import draft_from_api_message
 from app.reporting.manager_chat import digest_thread_id
 from app.worker.tasks import run_client_broadcast
-from bot.keyboards import broadcast_preview_keyboard
+from manager_bot.keyboards import broadcast_preview_keyboard
 from bot.payload import api_message
-from bot.texts import (
+from manager_bot.texts import (
     BROADCAST_BUSY,
     BROADCAST_CANCELLED,
     BROADCAST_EDIT_MEDIA_PROMPT,

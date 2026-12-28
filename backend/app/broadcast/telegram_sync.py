@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from app.broadcast.rate_limit import is_rate_limited, sleep_retry_after
-from app.config import get_settings
+from app.telegram.bots import client_bot_token, manager_bot_token
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +21,10 @@ class SendOutcome:
     error: str | None = None
 
 
-def api_call_sync(method: str, payload: dict[str, Any], *, timeout: float = 60) -> dict:
-    settings = get_settings()
-    if not settings.bot_token:
+def api_call_sync(method: str, payload: dict[str, Any], *, token: str, timeout: float = 60) -> dict:
+    if not token:
         return {"ok": False, "description": "bot_token_missing"}
-    url = f"https://api.telegram.org/bot{settings.bot_token}/{method}"
+    url = f"https://api.telegram.org/bot{token}/{method}"
     try:
         with httpx.Client(timeout=timeout) as client:
             response = client.post(url, json=payload)
@@ -61,9 +60,10 @@ def send_to_chat_sync(
     *,
     limiter,
 ) -> SendOutcome:
+    token = client_bot_token()
     for attempt in range(MAX_SEND_RETRIES):
         limiter.acquire()
-        body = api_call_sync(method, payload)
+        body = api_call_sync(method, payload, token=token)
         if body.get("ok"):
             return SendOutcome(ok=True)
         if is_blocked_error(body):
@@ -89,5 +89,5 @@ def edit_message_sync(
     }
     if thread_id is not None:
         payload["message_thread_id"] = thread_id
-    body = api_call_sync("editMessageText", payload)
+    body = api_call_sync("editMessageText", payload, token=manager_bot_token())
     return bool(body.get("ok"))

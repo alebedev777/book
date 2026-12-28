@@ -199,26 +199,6 @@ BALANCE_OFFER_SINGLE = "Большая книга · {price} за 10 стран�
 BALANCE_OFFER_SUB = "По книге каждый день · {price} за 30 выпусков"
 BALANCE_TEST_MODE = "<i>Тестовый режим. Деньги не спишутся.</i>"
 
-# --- Маркетинговая рассылка (/ad) ---
-
-BROADCAST_PROMPT = (
-    "Отправьте текст и/или одно вложение: фото, видео, документ, аудио или голосовое.\n"
-    "Форматирование Telegram (жирный, ссылки) сохранится."
-)
-BROADCAST_PREVIEW_HEADER = "Превью рассылки\nПроверьте сообщение и нажмите «Отправить клиентам»."
-BROADCAST_EDIT_TEXT_PROMPT = "Пришлите новый текст (или подпись к медиа)."
-BROADCAST_EDIT_MEDIA_PROMPT = "Пришлите новое медиа или голосовое. Текст можно изменить отдельной кнопкой."
-BROADCAST_MEDIA_REMOVED = "Медиа убрано. Добавьте текст или новое вложение."
-BROADCAST_EMPTY = "Нужен текст или вложение."
-BROADCAST_CANCELLED = "Рассылка отменена."
-BROADCAST_BUSY = "Уже идёт другая рассылка. Дождитесь завершения."
-BROADCAST_SENDING = "Запускаем рассылку…"
-BTN_BROADCAST_EDIT_TEXT = "Изменить текст"
-BTN_BROADCAST_EDIT_MEDIA = "Изменить медиа"
-BTN_BROADCAST_REMOVE_MEDIA = "Убрать медиа"
-BTN_BROADCAST_SEND = "Отправить клиентам"
-BTN_BROADCAST_CANCEL = "Отмена"
-
 # --- Поддержка и выдача книги ---
 
 WEBAPP_THANKS = (

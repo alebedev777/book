@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     )
 
     bot_token: str = ""
+    manager_bot_token: str = ""
+    manager_bot_username: str = ""
     mini_app_url: str = "http://localhost:5173/"
     openai_api_key: str = ""
     openai_base_url: str = ""

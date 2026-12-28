@@ -15,14 +15,14 @@
 
 ## Быстрый старт
 
-1. Скопируйте `.env.example` → `.env`, задайте `BOT_TOKEN`, при необходимости `OPENAI_API_KEY` и `OPENAI_BASE_URL` (если ходите через прокси).
+1. Скопируйте `.env.example` → `.env`, задайте `BOT_TOKEN` (клиентский бот) и `MANAGER_BOT_TOKEN` (операции в супергруппе), при необходимости `OPENAI_API_KEY` и `OPENAI_BASE_URL` (если ходите через прокси).
 2. Поднимите весь стек из **корня репозитория**:
 
 ```bash
 docker compose up --build
 ```
 
-Сервисы: `postgres`, `redis`, `minio`, `migrate`, `api`, `worker`, `beat`, `bot`. Схему базы меняет только Alembic: контейнер `migrate` выполняет `python -m app.migrate` до старта API. Статическая Mini App в nginx: `docker compose --profile miniapp up --build`.
+Сервисы: `postgres`, `redis`, `minio`, `migrate`, `api`, `worker`, `beat`, `bot`, `manager-bot`. Схему базы меняет только Alembic: контейнер `migrate` выполняет `python -m app.migrate` до старта API. Статическая Mini App в nginx: `docker compose --profile miniapp up --build`.
 
 Если порты заняты (например Langfuse на 5432), задайте в `.env`:
 
@@ -167,6 +167,6 @@ uv run python scripts/evaluate_stories.py --env-file ../.env --case fear --case 
 ## Структура
 
 - `backend/` — API, worker, PDF, генерация. Схема только через Alembic (`alembic upgrade head` или `python -m app.migrate`).
-- `bot/` — long polling и кнопка WebApp. Локальный запуск из корня: `PYTHONPATH=backend:. uv run --project backend python -m bot.main`.
+- `bot/` — клиентский long polling и кнопка WebApp. `manager_bot/` — `/stats`, `/ad`, ответы в топиках. Локально: `python -m bot.main` и `python -m manager_bot.main` (см. README в папках).
 - `miniapp/` — мастер заказа: герой, магазин при семейном пилоте, тема, библиотека и профиль.
 - `shared/` — темы, стили, промпты

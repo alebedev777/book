@@ -1,6 +1,6 @@
-# Telegram-бот (long polling)
+# Клиентский Telegram-бот (long polling)
 
-Клиентский бот: меню в чате, кнопка Mini App, пересылка в поддержку.
+Только ЛС родителей: меню, Mini App, книги, идеи, пересылка в топик поддержки. Менеджерские `/stats` и `/ad` — в [`manager_bot/`](../manager_bot/README.md).
 
 ## Запуск
 

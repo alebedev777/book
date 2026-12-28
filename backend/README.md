@@ -22,7 +22,8 @@ FastAPI API, принимает заказы, ставит генерацию к
 - `app/story/` — текст истории; `app/catalog.py` — темы и стили из `shared/`.
 - `scripts/` — локальная книга, тестовый заказ, Langfuse.
 - `../shared/` — двери, темы, стили (`SHARED_DIR`).
-- `../bot/` — long polling и меню в чате (отдельный процесс).
+- `../bot/` — клиентский long polling (ЛС).
+- `../manager_bot/` — менеджерский long polling (`/stats`, `/ad`, ответы в топиках).
 
 Основные внешние зависимости: PostgreSQL, Redis, S3/MinIO, Telegram Bot API и OpenAI-совместимый API.
 
@@ -100,7 +101,7 @@ S3_PUBLIC_URL=http://localhost:9000/book-assets
 
 | Группа | Переменные | Назначение |
 | --- | --- | --- |
-| Telegram | `BOT_TOKEN`, `MINI_APP_URL`, `API_PUBLIC_URL`, `BOT_USERNAME`, `SUPPORT_USERNAME` | Проверка `initData`, ссылки и уведомления |
+| Telegram | `BOT_TOKEN`, `MANAGER_BOT_TOKEN`, `MINI_APP_URL`, `API_PUBLIC_URL`, `BOT_USERNAME`, `SUPPORT_USERNAME` | Клиентский бот (ЛС, initData); менеджерский — сводки и ops в группе |
 | Генерация | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_CHAT_MODEL`, `OPENAI_VISION_MODEL`, `OPENAI_IMAGE_MODEL` | Текст, анализ фото и изображения |
 | Данные | `DATABASE_URL`, `DATABASE_URL_SYNC` | Асинхронное API и синхронные Celery-задачи |
 | Очередь | `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Redis и Celery |

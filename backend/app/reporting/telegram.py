@@ -2,8 +2,8 @@ import logging
 
 import httpx
 
-from app.config import get_settings
 from app.reporting.manager_chat import manager_chat_id
+from app.telegram.bots import manager_bot_token
 
 logger = logging.getLogger(__name__)
 
@@ -12,14 +12,14 @@ def send_manager_message_sync(*, text: str, thread_id: int | None = None) -> boo
     chat = manager_chat_id()
     if not chat:
         return False
-    settings = get_settings()
-    if not settings.bot_token:
-        logger.warning("manager digest skipped: bot_token_missing")
+    token = manager_bot_token()
+    if not token:
+        logger.warning("manager digest skipped: manager_bot_token_missing")
         return False
     body: dict = {"chat_id": chat, "text": text}
     if thread_id is not None:
         body["message_thread_id"] = thread_id
-    url = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
     try:
         with httpx.Client(timeout=30) as client:
             response = client.post(url, json=body)
@@ -40,11 +40,11 @@ def send_manager_photo_sync(
     chat = manager_chat_id()
     if not chat:
         return False
-    settings = get_settings()
-    if not settings.bot_token:
-        logger.warning("manager photo skipped: bot_token_missing")
+    token = manager_bot_token()
+    if not token:
+        logger.warning("manager photo skipped: manager_bot_token_missing")
         return False
-    url = f"https://api.telegram.org/bot{settings.bot_token}/sendPhoto"
+    url = f"https://api.telegram.org/bot{token}/sendPhoto"
     data: dict = {"chat_id": str(chat)}
     if caption:
         data["caption"] = caption[:1024]

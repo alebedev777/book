@@ -62,6 +62,7 @@ nano .env
 DEPLOY_DOMAIN=book.ваш-домен.ru
 
 BOT_TOKEN=...
+MANAGER_BOT_TOKEN=...
 MINI_APP_URL=https://book.ваш-домен.ru/
 VITE_API_URL=https://book.ваш-домен.ru
 API_PUBLIC_URL=https://book.ваш-домен.ru
