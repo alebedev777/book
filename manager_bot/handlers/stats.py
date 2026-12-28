@@ -28,6 +28,16 @@ def _allowed(user_id: int | None, chat_id: int | None) -> bool:
 async def on_stats(message: Message) -> None:
     user_id = message.from_user.id if message.from_user else None
     if not _allowed(user_id, message.chat.id):
+        admins = manager_admin_ids()
+        if not admins:
+            await message.answer(
+                "Команда /stats не настроена: в .env нужен MANAGER_ADMIN_IDS "
+                "(ваш Telegram user id через запятую)."
+            )
+        elif user_id is not None:
+            await message.answer(
+                f"Нет доступа к /stats. Добавьте id {user_id} в MANAGER_ADMIN_IDS."
+            )
         return
     parts = (message.text or "").split()
     if len(parts) < 2:
