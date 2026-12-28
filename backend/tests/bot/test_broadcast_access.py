@@ -15,6 +15,12 @@ class BroadcastAccessTests(unittest.TestCase):
     @patch("app.broadcast.access.manager_chat_id", return_value=-1001)
     @patch("app.broadcast.access.manager_admin_ids", return_value={42})
     @patch("app.broadcast.access.digest_thread_id", return_value=GENERAL_TOPIC_ID)
+    def test_allowed_in_general_when_thread_id_missing(self, *_mocks) -> None:
+        self.assertTrue(broadcast_allowed(42, -1001, None))
+
+    @patch("app.broadcast.access.manager_chat_id", return_value=-1001)
+    @patch("app.broadcast.access.manager_admin_ids", return_value={42})
+    @patch("app.broadcast.access.digest_thread_id", return_value=GENERAL_TOPIC_ID)
     def test_denied_wrong_thread(self, *_mocks) -> None:
         self.assertFalse(broadcast_allowed(42, -1001, 99))
 

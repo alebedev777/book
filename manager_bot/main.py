@@ -37,20 +37,19 @@ async def main() -> None:
         raise RuntimeError("MANAGER_CHAT_ID or FEEDBACK_CHAT_ID is required for manager bot")
 
     digest = DigestThreadFilter()
-    dp.message.register(on_ad, Command("ad"), F.chat.id.in_(manager_chats), digest)
+    dp.message.register(on_ad, Command("ad"), F.chat.id.in_(manager_chats))
     dp.message.register(on_broadcast_message, F.chat.id.in_(manager_chats), digest, HasBroadcastDraft())
     dp.callback_query.register(
         on_broadcast_callback,
         F.data.startswith("broadcast:"),
         F.message.chat.id.in_(manager_chats),
     )
-    dp.message.register(on_stats, Command("stats"), F.chat.id.in_(manager_chats), digest)
     dp.message.register(
-        on_stats_message,
+        on_stats,
+        Command(commands=["stats", "stat"]),
         F.chat.id.in_(manager_chats),
-        digest,
-        HasStatsSession(),
     )
+    dp.message.register(on_stats_message, F.chat.id.in_(manager_chats), HasStatsSession())
     dp.callback_query.register(
         on_stats_callback,
         F.data.startswith("stats:"),

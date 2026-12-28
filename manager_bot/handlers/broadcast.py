@@ -17,7 +17,7 @@ from app.broadcast.draft import (
     save_draft,
 )
 from app.broadcast.payload import draft_from_api_message
-from app.reporting.manager_chat import digest_thread_id, manager_admin_ids
+from app.reporting.manager_chat import digest_thread_id, manager_admin_ids, thread_matches_digest
 from app.worker.tasks import run_client_broadcast
 from manager_bot.keyboards import broadcast_preview_keyboard
 from bot.payload import api_message
@@ -356,10 +356,7 @@ def manager_chat_ids() -> set[int]:
 
 
 def in_digest_thread(message: Message) -> bool:
-    digest = digest_thread_id()
-    if digest is None:
-        return message.message_thread_id is None
-    return message.message_thread_id == digest
+    return thread_matches_digest(message.message_thread_id)
 
 
 class DigestThreadFilter(BaseFilter):

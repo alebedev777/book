@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from app.reporting.manager_chat import digest_thread_id, manager_admin_ids, manager_chat_id
+from app.reporting.manager_chat import (
+    digest_thread_id,
+    manager_admin_ids,
+    manager_chat_id,
+    thread_matches_digest,
+)
 
 
 def broadcast_allowed(user_id: int | None, chat_id: int | None, thread_id: int | None) -> bool:
@@ -12,7 +17,4 @@ def broadcast_allowed(user_id: int | None, chat_id: int | None, thread_id: int |
     mgr = manager_chat_id()
     if not mgr or chat_id != mgr:
         return False
-    digest = digest_thread_id()
-    if digest is None:
-        return thread_id is None
-    return thread_id == digest
+    return thread_matches_digest(thread_id)

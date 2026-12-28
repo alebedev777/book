@@ -24,6 +24,17 @@ def digest_thread_id() -> int | None:
     return thread_id(get_settings().manager_digest_thread_id)
 
 
+def thread_matches_digest(message_thread_id: int | None, *, digest: int | None = None) -> bool:
+    """Совпадение с тредом сводки. General (1): Telegram иногда шлёт thread_id=None."""
+    if digest is None:
+        digest = digest_thread_id()
+    if digest is None:
+        return message_thread_id is None
+    if digest == GENERAL_TOPIC_ID:
+        return message_thread_id is None or int(message_thread_id) == GENERAL_TOPIC_ID
+    return message_thread_id is not None and int(message_thread_id) == digest
+
+
 def ops_queue_thread_id() -> int | None:
     return thread_id(get_settings().manager_ops_queue_thread_id)
 
