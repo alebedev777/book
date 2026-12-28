@@ -3,20 +3,23 @@ import logging
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message
 
-from bot.keyboards import (
+from bot.keyboards import create_markup, invite_markup, navigation_keyboard
+from bot.menu import remember_user, show_balance, show_books, show_menu
+from bot.payload import start_code
+from bot.texts import (
     BALANCE,
     BOOKS,
     CREATE,
     IDEAS,
     INVITE,
     OLD_BALANCE,
-    create_markup,
-    invite_markup,
-    navigation_keyboard,
+    PARSE_MODE,
+    create_title,
+    ideas_card,
+    invite_text,
+    start_greeting,
+    start_invitation,
 )
-from bot.menu import remember_user, show_balance, show_books, show_menu
-from bot.payload import start_code
-from bot.texts import PARSE_MODE, create_title, ideas_card, invite_text, start_greeting, start_invitation
 
 logger = logging.getLogger(__name__)
 

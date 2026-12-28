@@ -3,9 +3,18 @@ from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot.main import (
-    BALANCE, BOOKS, IDEAS, INVITE, book_word, ideas_card, ideas_intervals, invite_markup, invite_text,
-    OLD_BALANCE, balance_card, navigation_keyboard, on_navigation, on_start,
+from bot.handlers.menu import on_navigation, on_start
+from bot.keyboards import ideas_intervals, invite_markup, navigation_keyboard
+from bot.texts import (
+    BALANCE,
+    BOOKS,
+    IDEAS,
+    INVITE,
+    OLD_BALANCE,
+    balance_card,
+    book_word,
+    ideas_card,
+    invite_text,
 )
 
 
@@ -94,14 +103,14 @@ class StartTests(unittest.IsolatedAsyncioTestCase):
     async def test_old_balance_keyboard_opens_updated_card(self):
         for label in (OLD_BALANCE, BALANCE):
             message = SimpleNamespace(text=label, from_user=object(), delete=AsyncMock())
-            with patch("bot.handlers_menu.on_balance", new_callable=AsyncMock) as show:
+            with patch("bot.handlers.menu.on_balance", new_callable=AsyncMock) as show:
                 await on_navigation(message)
                 show.assert_awaited_once_with(message)
 
     async def test_creation_stays_available_below_greeting(self):
         for gift, label in [(True, "Создать мини-книгу"), (False, "Создать книгу")]:
             message = SimpleNamespace(text="/start", from_user=object(), answer=AsyncMock())
-            with patch("bot.handlers_menu.remember_user", return_value=SimpleNamespace(gift_available=gift)):
+            with patch("bot.handlers.menu.remember_user", return_value=SimpleNamespace(gift_available=gift)):
                 await on_start(message)
             greeting, invitation = message.answer.await_args_list
             self.assertEqual(greeting.kwargs["reply_markup"], navigation_keyboard())

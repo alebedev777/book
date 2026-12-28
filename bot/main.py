@@ -9,9 +9,9 @@ from app.client_threads import sync_topic_icons
 from app.config import get_settings
 from app.db import SessionLocal
 from bot import runtime
-from bot.handlers_books import on_book_navigation, on_book_video
-from bot.handlers_ideas import on_ideas
-from bot.handlers_menu import (
+from bot.handlers.books import on_book_navigation, on_book_video
+from bot.handlers.ideas import on_ideas
+from bot.handlers.menu import (
     on_balance,
     on_balance_click,
     on_link,
@@ -19,9 +19,7 @@ from bot.handlers_menu import (
     on_navigation,
     on_start,
 )
-from bot.handlers_support import on_web_app_data, relay_manager, relay_private
-from bot.keyboards import ideas_intervals, invite_markup, navigation_keyboard
-from bot.menu import remember_user, show_menu
+from bot.handlers.support import on_web_app_data, relay_manager, relay_private
 from bot.texts import (
     BALANCE,
     BOOKS,
@@ -36,10 +34,6 @@ from bot.texts import (
     INVITE,
     MENU,
     OLD_BALANCE,
-    balance_card,
-    book_word,
-    ideas_card,
-    invite_text,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -60,7 +54,11 @@ async def main() -> None:
     dp.message.register(on_start, CommandStart())
     dp.message.register(on_balance, F.chat.type == "private", Command(CMD_BALANCE))
     dp.message.register(on_link, Command(CMD_LINK))
-    dp.message.register(on_navigation, F.chat.type == "private", F.text.in_({CREATE, BOOKS, BALANCE, OLD_BALANCE, INVITE, IDEAS, MENU}))
+    dp.message.register(
+        on_navigation,
+        F.chat.type == "private",
+        F.text.in_({CREATE, BOOKS, BALANCE, OLD_BALANCE, INVITE, IDEAS, MENU}),
+    )
     dp.callback_query.register(on_ideas, F.data.startswith("ideas:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("books:"))
     dp.callback_query.register(on_book_navigation, F.data.startswith("book:"))

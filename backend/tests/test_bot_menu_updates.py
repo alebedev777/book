@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot.main import show_menu
+from bot.menu import show_menu
 
 
 class MenuUpdateTests(unittest.IsolatedAsyncioTestCase):

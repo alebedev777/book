@@ -21,7 +21,7 @@ from app.schemas import StoryPage
 from app.worker.demo_book import demo_image
 from app.worker.video import deliver_video, video_for_book
 from app.video_queue import enqueue_video
-from bot.main import on_book_video
+from bot.handlers.books import on_book_video
 
 
 class VideoTests(unittest.TestCase):
@@ -234,8 +234,8 @@ class VideoCallbackTests(unittest.IsolatedAsyncioTestCase):
         order = SimpleNamespace(status=OrderStatus.done, story_json={"pages": [{"page": 1}]})
         with (
             patch.multiple(get_settings(), book_video_enabled=True, routerai_api_key="test"),
-            patch("bot.handlers_books.SessionLocal", return_value=AsyncMock()),
-            patch("bot.handlers_books.get_order_for_user", side_effect=[None, order]) as lookup,
+            patch("bot.handlers.books.SessionLocal", return_value=AsyncMock()),
+            patch("bot.handlers.books.get_order_for_user", side_effect=[None, order]) as lookup,
             patch("app.video_queue.enqueue_video", return_value=True) as enqueue,
         ):
             await on_book_video(callback)
