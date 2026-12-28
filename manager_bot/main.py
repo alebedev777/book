@@ -15,7 +15,7 @@ from manager_bot.handlers.broadcast import (
     on_broadcast_callback,
     on_broadcast_message,
 )
-from manager_bot.handlers.stats import on_stats
+from manager_bot.handlers.stats import HasStatsSession, on_stats, on_stats_callback, on_stats_message
 from manager_bot.handlers.support import relay_manager
 from manager_bot.texts import CMD_AD_DESC, CMD_STATS_DESC
 
@@ -44,7 +44,18 @@ async def main() -> None:
         F.data.startswith("broadcast:"),
         F.message.chat.id.in_(manager_chats),
     )
-    dp.message.register(on_stats, Command("stats"), F.chat.id.in_(manager_chats))
+    dp.message.register(on_stats, Command("stats"), F.chat.id.in_(manager_chats), digest)
+    dp.message.register(
+        on_stats_message,
+        F.chat.id.in_(manager_chats),
+        digest,
+        HasStatsSession(),
+    )
+    dp.callback_query.register(
+        on_stats_callback,
+        F.data.startswith("stats:"),
+        F.message.chat.id.in_(manager_chats),
+    )
 
     if settings.feedback_chat_id:
         dp.message.register(relay_manager, F.chat.id == settings.feedback_chat_id)
