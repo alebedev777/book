@@ -28,6 +28,27 @@
       "source": "jamesrochabrun/skills",
       "sourceType": "github"
     },
+    "react-refactor": {
+      "commit": "cf93c57cac89d6fc3e4194686000411567f5caf3",
+      "computedHash": "2b9de5aacff3898a310a56f32a84867e4f747075155ff97e7c0a8820455435ee",
+      "skillPath": "skills/.experimental/react-refactor/SKILL.md",
+      "source": "pproenca/dot-skills",
+      "sourceType": "github"
+    },
+    "react-vite-best-practices": {
+      "commit": "a57920e5dc3d460335677758a92ec7da0f5bb862",
+      "computedHash": "6c2a25b12b20cd6e30e9b3e2ac2f7c0c7956d1130ca1c04d57318ba8436dabb4",
+      "skillPath": "skills/react-vite-best-practices/SKILL.md",
+      "source": "AsyrafHussin/agent-skills",
+      "sourceType": "github"
+    },
+    "react-vite-expert": {
+      "commit": "9d04eec1e74e30c7a08f431eb1cb601e4757f13f",
+      "computedHash": "1f42e86a9f752a75943db62da8f2ace9580a6f10479add143aba5782169f1239",
+      "skillPath": "react-vite-expert/SKILL.md",
+      "source": "questfortech-investments/claude-code-skills",
+      "sourceType": "github"
+    },
     "story-illustrator": {
       "commit": "f53383149ae3dec1a6bda2527133e3741bd843b0",
       "computedHash": "c7b0b65db8d55625a3e50d557d92bc1894f460c602bb8f532a8a33b531ae8a4a",
@@ -82,6 +103,13 @@
       "computedHash": "9cb26dfa61075e9c0be96ceadee33647db20b9a69e06e8a0fe38f07ac80fa074",
       "skillPath": "skills/tg-miniapp-ui/SKILL.md",
       "source": "serejaris/telegram-skills",
+      "sourceType": "github"
+    },
+    "typescript-refactor": {
+      "commit": "cf93c57cac89d6fc3e4194686000411567f5caf3",
+      "computedHash": "fc61cb2ecec922ecf331581d6bb0356e483e9bfa754e85d09c46648d312ee045",
+      "skillPath": "skills/.experimental/typescript-refactor/SKILL.md",
+      "source": "pproenca/dot-skills",
       "sourceType": "github"
     },
     "vercel-react-view-transitions": {
