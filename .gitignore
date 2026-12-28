@@ -6,6 +6,7 @@ node_modules/
 miniapp/dist/
 *.tsbuildinfo
 backend/celerybeat-schedule
+*.egg-info/
 .DS_Store
 .cursor/
 output/

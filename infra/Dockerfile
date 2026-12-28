@@ -22,4 +22,5 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend /app/backend
 COPY shared /app/shared
 COPY bot /app/bot
+COPY manager_bot /app/manager_bot
 RUN uv sync --frozen --no-dev

@@ -17,7 +17,7 @@ from app.broadcast.draft import (
     save_draft,
 )
 from app.broadcast.payload import draft_from_api_message
-from app.reporting.manager_chat import digest_thread_id
+from app.reporting.manager_chat import digest_thread_id, manager_admin_ids
 from app.worker.tasks import run_client_broadcast
 from manager_bot.keyboards import broadcast_preview_keyboard
 from bot.payload import api_message
@@ -145,6 +145,19 @@ async def _refresh_preview(
 async def on_ad(message: Message) -> None:
     user_id, chat_id, thread_id = _context(message)
     if not broadcast_allowed(user_id, chat_id, thread_id):
+        admins = manager_admin_ids()
+        if not admins:
+            await message.answer(
+                "Команда /ad не настроена: задайте MANAGER_ADMIN_IDS в .env."
+            )
+        elif user_id is not None and (not admins or user_id not in admins):
+            await message.answer(
+                f"Нет доступа к /ad. Добавьте id {user_id} в MANAGER_ADMIN_IDS."
+            )
+        elif not in_digest_thread(message):
+            digest = digest_thread_id()
+            hint = "General (топик 1)" if digest == 1 else f"тред {digest}"
+            await message.answer(f"Команда /ad только в треде сводки: {hint}.")
         return
     assert user_id is not None and chat_id is not None
     clear_draft(user_id)

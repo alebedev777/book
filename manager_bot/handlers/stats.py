@@ -142,6 +142,16 @@ async def _dispatch_text_command(message: Message, parts: list[str]) -> bool:
 async def on_stats(message: Message) -> None:
     user_id, chat_id = _user_chat(message)
     if not _allowed(user_id, chat_id) or user_id is None or chat_id is None:
+        admins = manager_admin_ids()
+        if not admins:
+            await message.answer(
+                "Команда /stats не настроена: в .env нужен MANAGER_ADMIN_IDS "
+                "(ваш Telegram user id через запятую)."
+            )
+        elif user_id is not None:
+            await message.answer(
+                f"Нет доступа к /stats. Добавьте id {user_id} в MANAGER_ADMIN_IDS."
+            )
         return
 
     parts = (message.text or "").split()
