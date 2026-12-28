@@ -2,7 +2,7 @@ import json
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.generation.media.art_shape import (
+from app.generation.art.shape import (
     _MAX_OTHERS,
     _as_int_list,
     _as_str_list,

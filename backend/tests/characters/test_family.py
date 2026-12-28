@@ -17,7 +17,7 @@ from app.models import Character, Order, Subscription, User
 from app.generation.render.pdf_builder import build_pdf
 from app.characters.portraits import prepare
 from app.commerce.store import first_date, next_free, prices
-from app.generation.media.vision import _vision_models
+from app.generation.images.vision import _vision_models
 from app.worker.demo_book import demo_image, demo_story
 from app.errors import AppError
 from fastapi.testclient import TestClient
@@ -50,7 +50,7 @@ class FamilyRules(unittest.TestCase):
                 self.assertEqual(model_for_prompt("story"), "small")
 
     def test_actual_image_transport_routes_roles(self):
-        from app.generation.media.image_transport import request_image
+        from app.generation.images.transport import request_image
 
         with (
             patch.multiple(
@@ -61,7 +61,7 @@ class FamilyRules(unittest.TestCase):
                 full_portrait_model="faces",
                 mini_image_model="basic",
             ),
-            patch("app.generation.media.image_transport.httpx.post") as post,
+            patch("app.generation.images.transport.httpx.post") as post,
         ):
             post.return_value.json.return_value = {"data": [{"b64_json": "YWJj"}]}
             with use_models(models_for(False)):

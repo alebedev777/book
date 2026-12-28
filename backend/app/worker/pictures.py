@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.characters.context import allowed_people
 from app.config import get_settings
-from app.generation.media.image_generator import (
+from app.generation.images.generator import (
     generate_cast_reference,
     generate_cover_image,
     generate_hero_reference,

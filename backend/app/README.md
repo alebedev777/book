@@ -22,7 +22,8 @@ Long polling — [`bot/`](../../bot/README.md).
 | Герой, анкета, портреты | `characters/` |
 | Текст истории | `story/` |
 | LLM / промпты / JSON-chat | `generation/llm/` |
-| Картинки, vision, арт-дирекция | `generation/media/` |
+| Запросы к image API, генерация кадров | `generation/images/` |
+| Арт-дирекция по тексту книги | `generation/art/` |
 | PDF, видео, озвучка | `generation/render/` |
 | Тексты исходящих сообщений в Telegram (API/worker) | `messaging/` |
 | Меню и карточки только в чате бота | [`bot/texts.py`](../../bot/texts.py) (может импортировать `messaging/`) |
@@ -58,9 +59,10 @@ app/
   messaging/    constants, format
   commerce/     billing, store, account_service
   characters/   service, context, portraits
-  generation/
+  generation/   см. generation/README.md
     llm/        openai_client, llm_json, prompts, model_profile, moderation, insights
-    media/      image_transport, image_generator, vision, art_director, art_shape
+    images/     transport, generator, vision
+    art/        director, shape
     render/     pdf_builder, book_video, reading_light
   orders/       service, context, submit, present
   dialogs/      theme

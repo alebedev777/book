@@ -2,7 +2,7 @@ from openai import BadRequestError
 
 from app.config import get_settings
 from app.generation.llm.model_profile import active_profile
-from app.generation.media.image_transport import _photo_data_url
+from app.generation.images.transport import _photo_data_url
 from app.generation.llm.llm_json import chat_message_content
 from app.observability import observe
 from app.generation.llm.openai_client import get_openai_client

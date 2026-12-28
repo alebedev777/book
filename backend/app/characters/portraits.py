@@ -9,7 +9,7 @@ from app.catalog import get_style_illustration_brief
 from app.characters.context import allowed_people
 from app.db import SyncSession
 from app.errors import AppError
-from app.generation.media.image_transport import request_image
+from app.generation.images.transport import request_image
 from app.generation.llm.model_profile import use_models
 from app.models import Character
 from app.storage import delete_object, download_bytes, public_url, upload_bytes

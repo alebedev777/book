@@ -13,7 +13,7 @@ FastAPI API, принимает заказы, ставит генерацию к
 - `app/messaging/` — тексты исходящих сообщений в Telegram из API/worker.
 - `app/commerce/` — биллинг, баланс, покупки, рефералы.
 - `app/characters/` — герои, анкета, портреты.
-- `app/generation/` — LLM (`llm/`), картинки (`media/`), PDF и видео (`render/`).
+- `app/generation/` — LLM (`llm/`), картинки (`images/`), арт (`art/`), PDF/видео (`render/`); см. [`app/generation/README.md`](app/generation/README.md).
 - `app/orders/` — заказ, снимок контекста, доставка в Telegram.
 - `app/support/` — топики поддержки.
 - `app/telegram/` — Bot API (`notify.py`).

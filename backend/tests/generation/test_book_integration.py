@@ -5,9 +5,9 @@ from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from app.generation.media.art_director import direct_book
+from app.generation.art.director import direct_book
 from app.config import get_settings
-from app.generation.media.image_generator import generate_hero_reference, generate_page_image
+from app.generation.images.generator import generate_hero_reference, generate_page_image
 from app.models import OrderStatus
 from app.generation.render.pdf_builder import build_pdf
 from app.generation.llm.prompts import capture_prompts, compile_chat
@@ -169,7 +169,7 @@ class WorkerTests(unittest.TestCase):
 
 class ArtTests(unittest.TestCase):
     def test_portrait_uses_photo_for_likeness_only(self):
-        with patch("app.generation.media.image_generator.request_image", return_value=b"image") as request:
+        with patch("app.generation.images.generator.request_image", return_value=b"image") as request:
             generate_hero_reference(
                 style_prompt="watercolor", character_bible="child", photo_reference=b"photo",
             )
@@ -179,7 +179,7 @@ class ArtTests(unittest.TestCase):
     def test_art_director_receives_plan_and_preserves_canonical_page_world(self):
         item = book()
         with patch(
-            "app.generation.media.art_director.complete_json", return_value=deepcopy(DESIGN)
+            "app.generation.art.director.complete_json", return_value=deepcopy(DESIGN)
         ) as llm:
             direct_book(
                 item,
@@ -198,7 +198,7 @@ class ArtTests(unittest.TestCase):
         design = deepcopy(DESIGN)
         design["pages"][0]["in_frame"] = ["hero", "invented"]
         with (
-            patch("app.generation.media.art_director.complete_json", return_value=design),
+            patch("app.generation.art.director.complete_json", return_value=design),
             self.assertRaisesRegex(RuntimeError, "состав кадра"),
         ):
             direct_book(
@@ -214,7 +214,7 @@ class ArtTests(unittest.TestCase):
         with (
             patch("app.generation.llm.prompts.configure_langfuse", return_value=False),
             patch(
-                "app.generation.media.image_generator.request_image", return_value=b"image"
+                "app.generation.images.generator.request_image", return_value=b"image"
             ) as request,
         ):
             generate_page_image(
