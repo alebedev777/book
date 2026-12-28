@@ -23,8 +23,14 @@ def send_manager_message_sync(*, text: str, thread_id: int | None = None) -> boo
     try:
         with httpx.Client(timeout=30) as client:
             response = client.post(url, json=body)
-            response.raise_for_status()
             payload = response.json()
+            if not response.is_success:
+                logger.error(
+                    "manager telegram send failed: %s %s",
+                    response.status_code,
+                    payload.get("description") if isinstance(payload, dict) else response.text,
+                )
+                return False
     except Exception:
         logger.exception("manager telegram send failed")
         return False

@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.models import ACTIVE_ORDER_STATUSES, ManagerDigestState, Order
-from app.reporting.manager_chat import digest_thread_id, manager_chat_id, ops_queue_thread_id
+from app.reporting.manager_chat import (
+    digest_outbound_thread_id,
+    manager_chat_id,
+    ops_queue_outbound_thread_id,
+)
 from app.reporting.queries import failed_count_last_hour
 from app.reporting.sla import FAILED_SPIKE_PER_HOUR, stuck_order_violations
 from app.reporting.telegram import send_manager_message_sync
@@ -33,7 +37,8 @@ def check_ops_alerts(session: Session) -> int:
         marker = f"{failed}@{datetime.now(UTC):%Y%m%d%H}"
         if _dedupe(session, "failed_spike", marker):
             text = f"🔴 Алерт: {failed} сбоев заказов за последний час"
-            if send_manager_message_sync(text=text, thread_id=ops_queue_thread_id() or digest_thread_id()):
+            target = ops_queue_outbound_thread_id() or digest_outbound_thread_id()
+            if send_manager_message_sync(text=text, thread_id=target):
                 sent += 1
     now = datetime.now(UTC)
     critical = []
@@ -46,6 +51,7 @@ def check_ops_alerts(session: Session) -> int:
         marker = "|".join(critical[:8])
         if _dedupe(session, "stuck_critical", marker):
             text = f"🔴 Застрявшие заказы:\n{body}"
-            if send_manager_message_sync(text=text, thread_id=ops_queue_thread_id() or digest_thread_id()):
+            target = ops_queue_outbound_thread_id() or digest_outbound_thread_id()
+            if send_manager_message_sync(text=text, thread_id=target):
                 sent += 1
     return sent

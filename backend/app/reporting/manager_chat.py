@@ -21,7 +21,28 @@ def thread_id(raw: int) -> int | None:
 
 
 def digest_thread_id() -> int | None:
+    """Логический тред сводки для сопоставления входящих сообщений."""
     return thread_id(get_settings().manager_digest_thread_id)
+
+
+def outbound_thread_id(raw: int) -> int | None:
+    """message_thread_id для Bot API. General (0 в конфиге) — не передаём: id=1 даёт thread not found."""
+    value = int(raw or 0)
+    if value <= 0:
+        return None
+    return value
+
+
+def digest_outbound_thread_id() -> int | None:
+    return outbound_thread_id(get_settings().manager_digest_thread_id)
+
+
+def ops_queue_outbound_thread_id() -> int | None:
+    return outbound_thread_id(get_settings().manager_ops_queue_thread_id)
+
+
+def ops_print_outbound_thread_id() -> int | None:
+    return outbound_thread_id(get_settings().manager_ops_print_thread_id)
 
 
 def thread_matches_digest(message_thread_id: int | None, *, digest: int | None = None) -> bool:

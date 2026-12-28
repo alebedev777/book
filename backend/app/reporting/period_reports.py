@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.reporting.charts import render_movement_chart
 from app.reporting.format_period import chart_caption, format_period_digest
-from app.reporting.manager_chat import digest_thread_id, manager_chat_id
+from app.reporting.manager_chat import digest_outbound_thread_id, manager_chat_id
 from app.reporting.periods import (
     iter_days,
     iter_week_chunks,
@@ -22,7 +22,7 @@ from app.reporting.telegram import send_manager_message_sync, send_manager_photo
 def _send_period_report(session: Session, snap, *, title: str, chart_title: str) -> bool:
     if not manager_chat_id():
         return False
-    thread = digest_thread_id()
+    thread = digest_outbound_thread_id()
     text = format_period_digest(snap, title=title)
     if not send_manager_message_sync(text=text, thread_id=thread):
         return False

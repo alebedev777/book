@@ -10,7 +10,11 @@ from aiogram.types import CallbackQuery, Message
 from app.config import get_settings
 from app.db import SessionLocal
 from app.reporting.digest import send_today_digest
-from app.reporting.manager_chat import digest_thread_id, manager_admin_ids, manager_chat_id
+from app.reporting.manager_chat import (
+    digest_outbound_thread_id,
+    manager_admin_ids,
+    manager_chat_id,
+)
 from app.reporting.period_reports import send_monthly_report, send_weekly_report
 from app.reporting.queries import order_card, user_card
 from app.reporting.telegram import send_manager_message_sync
@@ -89,7 +93,7 @@ async def _run_month() -> str:
 
 
 async def _run_order(oid: uuid.UUID) -> tuple[str, str | None]:
-    thread = digest_thread_id()
+    thread = digest_outbound_thread_id()
     async with SessionLocal() as session:
         text = await session.run_sync(lambda db: order_card(db, oid))
     if not text:
@@ -99,7 +103,7 @@ async def _run_order(oid: uuid.UUID) -> tuple[str, str | None]:
 
 
 async def _run_user(uid: int) -> tuple[str, str | None]:
-    thread = digest_thread_id()
+    thread = digest_outbound_thread_id()
     async with SessionLocal() as session:
         text = await session.run_sync(lambda db: user_card(db, uid))
     if not text:

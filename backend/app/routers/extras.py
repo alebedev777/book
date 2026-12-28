@@ -19,7 +19,7 @@ from app.commerce.store import video_enabled
 from app.worker.video_queue import enqueue_video
 from app.worker.tasks import send_video_task
 from app.messaging.constants import PRINT_PDF_NOTE, PRINT_PDF_TITLE
-from app.reporting.manager_chat import manager_chat_id, ops_print_thread_id
+from app.reporting.manager_chat import manager_chat_id, ops_print_outbound_thread_id
 from app.reporting.telegram import send_manager_message_sync
 
 router = APIRouter(prefix="/api", tags=["book extras"])
@@ -151,9 +151,9 @@ async def request_print(
         raise HTTPException(
             503, "Менеджер пока не получил заявку. Повторите отправку или напишите в поддержку."
         )
-    if manager_chat_id() and ops_print_thread_id() is not None:
+    if manager_chat_id():
         send_manager_message_sync(
             text=f"🖨 Печать №{number}\n{card}",
-            thread_id=ops_print_thread_id(),
+            thread_id=ops_print_outbound_thread_id(),
         )
     return {"number": number}
