@@ -18,6 +18,11 @@ from bot.texts import (
     BALANCE,
     BOOKS,
     BTN_BACK,
+    BTN_BROADCAST_CANCEL,
+    BTN_BROADCAST_EDIT_MEDIA,
+    BTN_BROADCAST_EDIT_TEXT,
+    BTN_BROADCAST_REMOVE_MEDIA,
+    BTN_BROADCAST_SEND,
     BTN_COPY_LINK,
     CREATE,
     IDEAS,
@@ -70,3 +75,19 @@ def app_button(label: str, section: str) -> InlineKeyboardButton:
     url = urlsplit(get_settings().mini_app_url)
     query = "&".join(filter(None, (url.query, f"{section}=1")))
     return InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url._replace(query=query).geturl()))
+
+
+def broadcast_preview_keyboard(*, has_media: bool) -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton(text=BTN_BROADCAST_EDIT_TEXT, callback_data="broadcast:edit_text"),
+            InlineKeyboardButton(text=BTN_BROADCAST_EDIT_MEDIA, callback_data="broadcast:edit_media"),
+        ],
+    ]
+    if has_media:
+        rows.append([InlineKeyboardButton(text=BTN_BROADCAST_REMOVE_MEDIA, callback_data="broadcast:remove_media")])
+    rows.append([
+        InlineKeyboardButton(text=BTN_BROADCAST_SEND, callback_data="broadcast:send"),
+        InlineKeyboardButton(text=BTN_BROADCAST_CANCEL, callback_data="broadcast:cancel"),
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)

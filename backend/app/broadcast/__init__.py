@@ -1,0 +1,1 @@
+"""Manager-initiated broadcast to all bot users."""

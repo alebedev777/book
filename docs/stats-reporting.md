@@ -10,7 +10,8 @@
 | `MANAGER_DIGEST_THREAD_ID` | Тред ежедневной сводки; `0` — General (`message_thread_id=1`) |
 | `MANAGER_OPS_QUEUE_THREAD_ID` | Алерты очереди и «застрявших» заказов |
 | `MANAGER_OPS_PRINT_THREAD_ID` | Дубль карточек новых заявок на печать |
-| `MANAGER_ADMIN_IDS` | Telegram user id менеджеров через запятую (команды `/stats`) |
+| `MANAGER_ADMIN_IDS` | Telegram user id менеджеров через запятую (команды `/stats`, `/ad`) |
+| `BROADCAST_RATE_PER_SEC` | Скорость маркетинговой рассылки `/ad` в ЛС клиентам (по умолчанию 20) |
 | `MANAGER_DIGEST_HOUR` | Час ежедневной сводки в `SUGGESTION_TIMEZONE` (по умолчанию 7) |
 | `MANAGER_WEEKLY_HOUR` / `MANAGER_WEEKLY_MINUTE` | Понедельник: недельный отчёт + график (по умолчанию 8:30) |
 | `MANAGER_MONTHLY_HOUR` / `MANAGER_MONTHLY_MINUTE` | 1-е число: месячный отчёт + график (по умолчанию 9:00) |
@@ -128,3 +129,5 @@
 - `/stats user <telegram_id>` — пользователь и последние заказы
 
 Ответ уходит в тред `MANAGER_DIGEST_THREAD_ID` (или в тот же чат для ЛС).
+
+Маркетинговая рассылка клиентам — отдельная команда **`/ad` только в треде сводки** (не в ЛС). Beat-сводки и `/ad` используют один тред, но разные сценарии.

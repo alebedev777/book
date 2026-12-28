@@ -127,3 +127,10 @@ def sync_order_costs() -> int:
 def portrait_task(child_id, key, job, index, note, models):
     from app.characters.portraits import render_choices
     render_choices(uuid.UUID(child_id), key, job, index, note, models)
+
+
+@celery_app.task(name="app.worker.tasks.run_client_broadcast", time_limit=7200)
+def run_client_broadcast(job: dict) -> dict:
+    from app.broadcast.run import run_client_broadcast as execute
+
+    return execute(job)

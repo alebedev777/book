@@ -11,11 +11,20 @@ def tg_user(user) -> dict:
     }
 
 
+def _entity_list(message: Message, field: str) -> list[dict] | None:
+    items = getattr(message, field, None)
+    if not items:
+        return None
+    return [item.model_dump(exclude_none=True, by_alias=True) for item in items]
+
+
 def api_message(message: Message) -> dict:
     data: dict = {
         "text": message.text,
         "caption": message.caption,
         "message_thread_id": message.message_thread_id,
+        "entities": _entity_list(message, "entities"),
+        "caption_entities": _entity_list(message, "caption_entities"),
     }
     user = message.from_user
     if user is not None:

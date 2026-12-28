@@ -19,6 +19,14 @@ from bot.handlers.menu import (
     on_navigation,
     on_start,
 )
+from bot.handlers.broadcast import (
+    DigestThreadFilter,
+    HasBroadcastDraft,
+    manager_chat_ids,
+    on_ad,
+    on_broadcast_callback,
+    on_broadcast_message,
+)
 from bot.handlers.stats import on_stats
 from bot.handlers.support import on_web_app_data, relay_manager, relay_private
 from bot.texts import (
@@ -69,8 +77,16 @@ async def main() -> None:
     dp.message.register(on_web_app_data, F.web_app_data)
     dp.message.register(relay_private, F.chat.type == "private")
     dp.edited_message.register(relay_private, F.chat.type == "private")
-    manager_chats = {cid for cid in (settings.manager_chat_id, settings.feedback_chat_id) if cid}
+    manager_chats = manager_chat_ids()
     if manager_chats:
+        digest = DigestThreadFilter()
+        dp.message.register(on_ad, Command("ad"), F.chat.id.in_(manager_chats), digest)
+        dp.message.register(on_broadcast_message, F.chat.id.in_(manager_chats), digest, HasBroadcastDraft())
+        dp.callback_query.register(
+            on_broadcast_callback,
+            F.data.startswith("broadcast:"),
+            F.message.chat.id.in_(manager_chats),
+        )
         dp.message.register(on_stats, Command("stats"), F.chat.id.in_(manager_chats))
     dp.message.register(on_stats, F.chat.type == "private", Command("stats"))
     if settings.feedback_chat_id:

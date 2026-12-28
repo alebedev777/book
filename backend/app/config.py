@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     story_max_attempts: int = Field(default=2, ge=1)
     mvp_pages: int = 10
     rate_limit_active_orders: int = 1
+    broadcast_rate_per_sec: float = Field(default=20.0, ge=1.0, le=30.0)
 
     shared_dir: Path = _REPO_ROOT / "shared"
     prompt_version: str = "v13"
