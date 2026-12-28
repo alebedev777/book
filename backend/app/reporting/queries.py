@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import statistics
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -25,6 +24,15 @@ from app.models import (
     User,
 )
 from app.reporting.sla import PRINT_STALE, stuck_order_violations
+
+
+@dataclass
+class TrendBucket:
+    label: str
+    orders_done: int = 0
+    orders_failed: int = 0
+    new_users: int = 0
+    revenue_test_minor: int = 0
 
 
 @dataclass
@@ -50,129 +58,32 @@ class DigestSnapshot:
     print_stale: int = 0
 
 
-def _day_bounds(day: datetime, tz: ZoneInfo) -> tuple[datetime, datetime]:
-    local = day.astimezone(tz)
-    start = datetime(local.year, local.month, local.day, tzinfo=tz)
-    end = start + timedelta(days=1)
-    return start, end
+@dataclass
+class PeriodSnapshot(DigestSnapshot):
+    period_kind: str = "range"
+    prev_orders_done: int | None = None
+    prev_orders_failed: int | None = None
+    prev_new_users: int | None = None
+    prev_payments_test_minor: int | None = None
+    prev_payments_test_count: int | None = None
+    top_themes: list[tuple[str, int]] = field(default_factory=list)
+    trend: list[TrendBucket] = field(default_factory=list)
+    orders_created: int = 0
 
 
-def collect_digest(
-    session: Session,
-    *,
-    day: datetime,
-    tz: ZoneInfo,
-) -> DigestSnapshot:
-    start, end = _day_bounds(day, tz)
-    start_u = start.astimezone(UTC)
-    end_u = end.astimezone(UTC)
-
-    label = start.strftime("%d %b %Y")
-    snap = DigestSnapshot(period_label=label)
-
-    snap.orders_done = int(
+def _count_orders(session: Session, start_u: datetime, end_u: datetime, status: OrderStatus) -> int:
+    return int(
         session.scalar(
             select(func.count())
             .select_from(Order)
-            .where(Order.status == OrderStatus.done, Order.updated_at >= start_u, Order.updated_at < end_u)
-        )
-        or 0
-    )
-    snap.orders_failed = int(
-        session.scalar(
-            select(func.count())
-            .select_from(Order)
-            .where(Order.status == OrderStatus.failed, Order.updated_at >= start_u, Order.updated_at < end_u)
-        )
-        or 0
-    )
-    in_flight = list(session.scalars(select(Order).where(Order.status.in_(ACTIVE_ORDER_STATUSES))))
-    snap.orders_in_flight = len(in_flight)
-    if in_flight:
-        oldest = min(o.updated_at for o in in_flight if o.updated_at)
-        from app.reporting.sla import _fmt_age
-
-        snap.oldest_in_flight = _fmt_age(datetime.now(UTC) - oldest.replace(tzinfo=UTC))
-
-    snap.delivery_failed = int(
-        session.scalar(
-            select(func.count())
-            .select_from(Order)
-            .where(Order.status == OrderStatus.done, Order.delivery_status == DeliveryStatus.failed)
-        )
-        or 0
-    )
-    snap.delivery_retries = int(
-        session.scalar(
-            select(func.count())
-            .select_from(Order)
-            .where(Order.status == OrderStatus.done, Order.delivery_attempts > 1)
+            .where(Order.status == status, Order.updated_at >= start_u, Order.updated_at < end_u)
         )
         or 0
     )
 
-    now = datetime.now(UTC)
-    attention: list[str] = []
-    level = "green"
-    for row in session.scalars(
-        select(Order)
-        .where(Order.status == OrderStatus.failed, Order.updated_at >= start_u - timedelta(days=1))
-        .order_by(Order.updated_at.desc())
-        .limit(5)
-    ):
-        code = row.error_code or "unknown"
-        attention.append(f"failed {code} · {str(row.id)[:8]}…")
 
-    for order in in_flight:
-        for hit in stuck_order_violations(order, now):
-            if hit.level == "critical":
-                level = "red"
-            elif hit.level == "warning" and level != "red":
-                level = "yellow"
-            if len(attention) < 5:
-                attention.append(hit.message)
-
-    snap.print_stale = int(
-        session.scalar(
-            select(func.count())
-            .select_from(PrintRequest)
-            .where(
-                PrintRequest.state == "sent",
-                PrintRequest.updated_at < now - PRINT_STALE,
-            )
-        )
-        or 0
-    )
-    if snap.print_stale and len(attention) < 5:
-        attention.append(f"print: {snap.print_stale} заявок без движения > 48ч")
-
-    snap.attention = attention[:5]
-    snap.health = {"green": "🟢", "yellow": "🟡", "red": "🔴"}.get(level, "🟢")
-
-    theme_rows = session.execute(
-        select(Order.theme_id, func.count())
-        .where(Order.created_at >= start_u, Order.created_at < end_u, Order.theme_id.is_not(None))
-        .group_by(Order.theme_id)
-        .order_by(func.count().desc())
-        .limit(1)
-    ).first()
-    if theme_rows:
-        snap.top_theme, snap.top_theme_count = theme_rows[0], int(theme_rows[1])
-
-    snap.custom_theme_count = int(
-        session.scalar(
-            select(func.count())
-            .select_from(Order)
-            .where(
-                Order.created_at >= start_u,
-                Order.created_at < end_u,
-                Order.custom_theme.is_not(None),
-            )
-        )
-        or 0
-    )
-
-    snap.new_users = int(
+def _count_users(session: Session, start_u: datetime, end_u: datetime) -> int:
+    return int(
         session.scalar(
             select(func.count())
             .select_from(User)
@@ -181,7 +92,9 @@ def collect_digest(
         or 0
     )
 
-    snap.payments_test_count = int(
+
+def _sum_test_revenue(session: Session, start_u: datetime, end_u: datetime) -> tuple[int, int]:
+    count = int(
         session.scalar(
             select(func.count())
             .select_from(Payment)
@@ -194,7 +107,7 @@ def collect_digest(
         )
         or 0
     )
-    snap.payments_test_minor = int(
+    amount = int(
         session.scalar(
             select(func.sum(Payment.amount_minor))
             .select_from(Payment)
@@ -207,6 +120,107 @@ def collect_digest(
         )
         or 0
     )
+    return count, amount
+
+
+def collect_trend_bucket(session: Session, start_u: datetime, end_u: datetime, label: str) -> TrendBucket:
+    done = _count_orders(session, start_u, end_u, OrderStatus.done)
+    failed = _count_orders(session, start_u, end_u, OrderStatus.failed)
+    users = _count_users(session, start_u, end_u)
+    _, revenue = _sum_test_revenue(session, start_u, end_u)
+    return TrendBucket(label=label, orders_done=done, orders_failed=failed, new_users=users, revenue_test_minor=revenue)
+
+
+def collect_period_digest(
+    session: Session,
+    *,
+    start_u: datetime,
+    end_u: datetime,
+    period_label: str,
+    include_ops: bool = True,
+    include_top_themes: int = 1,
+) -> DigestSnapshot:
+    snap = DigestSnapshot(period_label=period_label)
+    snap.orders_done = _count_orders(session, start_u, end_u, OrderStatus.done)
+    snap.orders_failed = _count_orders(session, start_u, end_u, OrderStatus.failed)
+
+    in_flight = list(session.scalars(select(Order).where(Order.status.in_(ACTIVE_ORDER_STATUSES))))
+    snap.orders_in_flight = len(in_flight)
+    if in_flight:
+        oldest = min(o.updated_at for o in in_flight if o.updated_at)
+        from app.reporting.sla import _fmt_age
+
+        snap.oldest_in_flight = _fmt_age(datetime.now(UTC) - oldest.replace(tzinfo=UTC))
+
+    if include_ops:
+        snap.delivery_failed = int(
+            session.scalar(
+                select(func.count())
+                .select_from(Order)
+                .where(Order.status == OrderStatus.done, Order.delivery_status == DeliveryStatus.failed)
+            )
+            or 0
+        )
+        snap.delivery_retries = int(
+            session.scalar(
+                select(func.count())
+                .select_from(Order)
+                .where(Order.status == OrderStatus.done, Order.delivery_attempts > 1)
+            )
+            or 0
+        )
+        now = datetime.now(UTC)
+        attention: list[str] = []
+        level = "green"
+        for row in session.scalars(
+            select(Order)
+            .where(Order.status == OrderStatus.failed, Order.updated_at >= start_u, Order.updated_at < end_u)
+            .order_by(Order.updated_at.desc())
+            .limit(5)
+        ):
+            code = row.error_code or "unknown"
+            attention.append(f"failed {code} · {str(row.id)[:8]}…")
+        for order in in_flight:
+            for hit in stuck_order_violations(order, now):
+                if hit.level == "critical":
+                    level = "red"
+                elif hit.level == "warning" and level != "red":
+                    level = "yellow"
+                if len(attention) < 5:
+                    attention.append(hit.message)
+        snap.print_stale = int(
+            session.scalar(
+                select(func.count())
+                .select_from(PrintRequest)
+                .where(PrintRequest.state == "sent", PrintRequest.updated_at < now - PRINT_STALE)
+            )
+            or 0
+        )
+        if snap.print_stale and len(attention) < 5:
+            attention.append(f"print: {snap.print_stale} заявок без движения > 48ч")
+        snap.attention = attention[:5]
+        snap.health = {"green": "🟢", "yellow": "🟡", "red": "🔴"}.get(level, "🟢")
+
+    theme_rows = session.execute(
+        select(Order.theme_id, func.count())
+        .where(Order.created_at >= start_u, Order.created_at < end_u, Order.theme_id.is_not(None))
+        .group_by(Order.theme_id)
+        .order_by(func.count().desc())
+        .limit(max(1, include_top_themes))
+    ).all()
+    if theme_rows:
+        snap.top_theme, snap.top_theme_count = theme_rows[0][0], int(theme_rows[0][1])
+
+    snap.custom_theme_count = int(
+        session.scalar(
+            select(func.count())
+            .select_from(Order)
+            .where(Order.created_at >= start_u, Order.created_at < end_u, Order.custom_theme.is_not(None))
+        )
+        or 0
+    )
+    snap.new_users = _count_users(session, start_u, end_u)
+    snap.payments_test_count, snap.payments_test_minor = _sum_test_revenue(session, start_u, end_u)
 
     costs = [
         float(row)
@@ -233,10 +247,77 @@ def collect_digest(
         session.scalar(select(func.count()).select_from(ClientThread).where(ClientThread.is_active.is_(True))) or 0
     )
 
-    if snap.orders_failed and level == "green":
+    if snap.orders_failed and snap.health == "🟢":
         snap.health = "🟡"
 
     return snap
+
+
+def collect_period_report(
+    session: Session,
+    *,
+    start_u: datetime,
+    end_u: datetime,
+    period_label: str,
+    period_kind: str,
+    prev_start_u: datetime | None = None,
+    prev_end_u: datetime | None = None,
+    trend_buckets: list[tuple[datetime, datetime, str]],
+) -> PeriodSnapshot:
+    base = collect_period_digest(
+        session,
+        start_u=start_u,
+        end_u=end_u,
+        period_label=period_label,
+        include_top_themes=3 if period_kind in ("week", "month") else 1,
+    )
+    snap = PeriodSnapshot(**asdict(base), period_kind=period_kind)
+    snap.orders_created = int(
+        session.scalar(
+            select(func.count())
+            .select_from(Order)
+            .where(Order.created_at >= start_u, Order.created_at < end_u)
+        )
+        or 0
+    )
+    theme_rows = session.execute(
+        select(Order.theme_id, func.count())
+        .where(Order.created_at >= start_u, Order.created_at < end_u, Order.theme_id.is_not(None))
+        .group_by(Order.theme_id)
+        .order_by(func.count().desc())
+        .limit(3)
+    ).all()
+    snap.top_themes = [(row[0], int(row[1])) for row in theme_rows]
+    snap.trend = [
+        collect_trend_bucket(session, b_start, b_end, label) for b_start, b_end, label in trend_buckets
+    ]
+    if prev_start_u is not None and prev_end_u is not None:
+        snap.prev_orders_done = _count_orders(session, prev_start_u, prev_end_u, OrderStatus.done)
+        snap.prev_orders_failed = _count_orders(session, prev_start_u, prev_end_u, OrderStatus.failed)
+        snap.prev_new_users = _count_users(session, prev_start_u, prev_end_u)
+        snap.prev_payments_test_count, snap.prev_payments_test_minor = _sum_test_revenue(
+            session, prev_start_u, prev_end_u
+        )
+    return snap
+
+
+def _day_bounds(day: datetime, tz: ZoneInfo) -> tuple[datetime, datetime]:
+    local = day.astimezone(tz)
+    start = datetime(local.year, local.month, local.day, tzinfo=tz)
+    end = start + timedelta(days=1)
+    return start, end
+
+
+def collect_digest(
+    session: Session,
+    *,
+    day: datetime,
+    tz: ZoneInfo,
+) -> DigestSnapshot:
+    start, end = _day_bounds(day, tz)
+    start_u, end_u = start.astimezone(UTC), end.astimezone(UTC)
+    label = start.strftime("%d %b %Y")
+    return collect_period_digest(session, start_u=start_u, end_u=end_u, period_label=label)
 
 
 def failed_count_last_hour(session: Session) -> int:

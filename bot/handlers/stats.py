@@ -7,6 +7,7 @@ from aiogram.types import Message
 from app.config import get_settings
 from app.db import SessionLocal
 from app.reporting.digest import send_today_digest
+from app.reporting.period_reports import send_monthly_report, send_weekly_report
 from app.reporting.manager_chat import digest_thread_id, manager_admin_ids, manager_chat_id
 from app.reporting.queries import order_card, user_card
 from app.reporting.telegram import send_manager_message_sync
@@ -34,7 +35,9 @@ async def on_stats(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) < 2:
-        await message.answer("Использование: /stats today | order <uuid> | user <telegram_id>")
+        await message.answer(
+            "Использование: /stats today | week | month | order <uuid> | user <telegram_id>"
+        )
         return
     sub = parts[1].lower()
     thread = digest_thread_id()
@@ -43,6 +46,18 @@ async def on_stats(message: Message) -> None:
         async with SessionLocal() as session:
             ok = await session.run_sync(lambda db: send_today_digest(db))
         await message.answer("Сводка отправлена." if ok else "Не удалось отправить сводку.")
+        return
+
+    if sub == "week":
+        async with SessionLocal() as session:
+            ok = await session.run_sync(lambda db: send_weekly_report(db))
+        await message.answer("Недельный отчёт отправлен." if ok else "Не удалось отправить отчёт.")
+        return
+
+    if sub == "month":
+        async with SessionLocal() as session:
+            ok = await session.run_sync(lambda db: send_monthly_report(db))
+        await message.answer("Месячный отчёт отправлен." if ok else "Не удалось отправить отчёт.")
         return
 
     if sub == "order" and len(parts) >= 3:
@@ -76,4 +91,6 @@ async def on_stats(message: Message) -> None:
         await message.answer(text[:4000])
         return
 
-    await message.answer("Использование: /stats today | order <uuid> | user <telegram_id>")
+    await message.answer(
+        "Использование: /stats today | week | month | order <uuid> | user <telegram_id>"
+    )

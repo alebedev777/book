@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 
 from app.models import BookBasis, BookFormat, Order, OrderStatus
 from app.orders.classify import apply_order_classification
+from app.reporting.charts import render_movement_chart
 from app.reporting.format_digest import format_daily_digest
-from app.reporting.queries import DigestSnapshot
+from app.reporting.queries import DigestSnapshot, TrendBucket
 
 
 class TestOrderClassification(unittest.TestCase):
@@ -33,6 +34,16 @@ class TestOrderClassification(unittest.TestCase):
         apply_order_classification(order)
         self.assertEqual(order.book_format, BookFormat.full)
         self.assertEqual(order.book_basis, BookBasis.subscription)
+
+
+class TestMovementChart(unittest.TestCase):
+    def test_chart_png(self):
+        buckets = [
+            TrendBucket("01.01", orders_done=3, orders_failed=0, new_users=1, revenue_test_minor=29900),
+            TrendBucket("02.01", orders_done=1, orders_failed=1, new_users=0, revenue_test_minor=0),
+        ]
+        png = render_movement_chart(buckets, title="Test")
+        self.assertTrue(png.startswith(b"\x89PNG"))
 
 
 class TestDigestFormat(unittest.TestCase):

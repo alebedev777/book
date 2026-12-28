@@ -41,6 +41,22 @@ celery_app.conf.update(
             "task": "app.worker.tasks.send_daily_manager_digest",
             "schedule": crontab(hour=settings.manager_digest_hour, minute=0),
         },
+        "manager-weekly-report": {
+            "task": "app.worker.tasks.send_weekly_manager_report",
+            "schedule": crontab(
+                hour=settings.manager_weekly_hour,
+                minute=settings.manager_weekly_minute,
+                day_of_week=1,
+            ),
+        },
+        "manager-monthly-report": {
+            "task": "app.worker.tasks.send_monthly_manager_report",
+            "schedule": crontab(
+                hour=settings.manager_monthly_hour,
+                minute=settings.manager_monthly_minute,
+                day_of_month=1,
+            ),
+        },
         "manager-ops-alerts": {
             "task": "app.worker.tasks.check_ops_alerts",
             "schedule": crontab(minute="*/15"),

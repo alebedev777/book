@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     manager_ops_print_thread_id: int = 0
     manager_admin_ids: str = ""
     manager_digest_hour: int = Field(default=7, ge=0, le=23)
+    manager_weekly_hour: int = Field(default=8, ge=0, le=23)
+    manager_weekly_minute: int = Field(default=30, ge=0, le=59)
+    manager_monthly_hour: int = Field(default=9, ge=0, le=23)
+    manager_monthly_minute: int = Field(default=0, ge=0, le=59)
     payments_enabled: bool = False
     payments_stub: bool = False
     free_book_interval: str = Field(default="P1M", pattern=r"^P[1-9][0-9]{0,2}[MD]$")

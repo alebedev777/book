@@ -29,3 +29,34 @@ def send_manager_message_sync(*, text: str, thread_id: int | None = None) -> boo
         logger.exception("manager telegram send failed")
         return False
     return bool(payload.get("ok"))
+
+
+def send_manager_photo_sync(
+    *,
+    image_bytes: bytes,
+    caption: str | None = None,
+    thread_id: int | None = None,
+) -> bool:
+    chat = manager_chat_id()
+    if not chat:
+        return False
+    settings = get_settings()
+    if not settings.bot_token:
+        logger.warning("manager photo skipped: bot_token_missing")
+        return False
+    url = f"https://api.telegram.org/bot{settings.bot_token}/sendPhoto"
+    data: dict = {"chat_id": str(chat)}
+    if caption:
+        data["caption"] = caption[:1024]
+    if thread_id is not None:
+        data["message_thread_id"] = str(thread_id)
+    files = {"photo": ("movement.png", image_bytes, "image/png")}
+    try:
+        with httpx.Client(timeout=60) as client:
+            response = client.post(url, data=data, files=files)
+            response.raise_for_status()
+            payload = response.json()
+    except Exception:
+        logger.exception("manager telegram photo failed")
+        return False
+    return bool(payload.get("ok"))

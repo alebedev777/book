@@ -91,6 +91,22 @@ def send_daily_manager_digest() -> bool:
         return send_daily_digest(session)
 
 
+@celery_app.task(name="app.worker.tasks.send_weekly_manager_report")
+def send_weekly_manager_report() -> bool:
+    from app.reporting.period_reports import send_weekly_report
+
+    with SyncSession() as session:
+        return send_weekly_report(session)
+
+
+@celery_app.task(name="app.worker.tasks.send_monthly_manager_report")
+def send_monthly_manager_report() -> bool:
+    from app.reporting.period_reports import send_monthly_report
+
+    with SyncSession() as session:
+        return send_monthly_report(session)
+
+
 @celery_app.task(name="app.worker.tasks.check_ops_alerts")
 def check_ops_alerts() -> int:
     from app.reporting.alerts import check_ops_alerts as run_alerts
