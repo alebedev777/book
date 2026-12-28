@@ -6,11 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError
-from app.model_profile import models_for, use_models
+from app.generation.model_profile import models_for, use_models
 from app.models import Character, Order, User
 from app.orders.service import create_order
 from app.storage import delete_object, new_order_prefix, upload_bytes
-from app.store import refresh_free, singles
+from app.commerce.store import refresh_free, singles
 from app.worker.tasks import generate_book_task
 
 ORDER_ERRORS = {

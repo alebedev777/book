@@ -2,7 +2,7 @@ import json
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.art_shape import (
+from app.generation.art_shape import (
     _MAX_OTHERS,
     _as_int_list,
     _as_str_list,
@@ -14,7 +14,7 @@ from app.art_shape import (
     _valid_pages,
 )
 from app.child_context import allowed_people
-from app.llm_json import complete_json
+from app.generation.llm_json import complete_json
 from app.observability import observe
 from app.schemas import CastMember, StoryBook
 

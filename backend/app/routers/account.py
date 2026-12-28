@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.account_service import referrals_out, save_suggestion
+from app.commerce.account_service import referrals_out, save_suggestion
 from app.auth import init_auth_form, init_auth_query
 from app.support.threads import ThreadError, open_support
 from app.db import get_db

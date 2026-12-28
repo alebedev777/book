@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import GENERATING_ORDER_STATUSES, Order, OrderStatus, User
-from app.model_profile import use_models
+from app.generation.model_profile import use_models
 from app.observability import flush_langfuse, order_trace
 from app.worker.celery_app import celery_app
 from app.worker.delivery import deliver_book

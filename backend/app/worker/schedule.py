@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select
 
-from app.billing import refund_order_book
+from app.commerce.billing import refund_order_book
 from app.catalog import get_class
 from app.config import get_settings
 from app.db import SyncSession

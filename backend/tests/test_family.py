@@ -11,13 +11,13 @@ from urllib.parse import urlencode
 
 from app.config import get_settings
 from app.db import SyncSession
-from app.llm_json import model_for_prompt
-from app.model_profile import models_for, use_models
+from app.generation.llm_json import model_for_prompt
+from app.generation.model_profile import models_for, use_models
 from app.models import Character, Order, Subscription, User
-from app.pdf_builder import build_pdf
+from app.generation.pdf_builder import build_pdf
 from app.portraits import prepare
-from app.store import first_date, next_free, prices
-from app.vision import _vision_models
+from app.commerce.store import first_date, next_free, prices
+from app.generation.vision import _vision_models
 from app.worker.demo_book import demo_image, demo_story
 from app.errors import AppError
 from fastapi.testclient import TestClient
@@ -50,7 +50,7 @@ class FamilyRules(unittest.TestCase):
                 self.assertEqual(model_for_prompt("story"), "small")
 
     def test_actual_image_transport_routes_roles(self):
-        from app.image_transport import request_image
+        from app.generation.image_transport import request_image
 
         with (
             patch.multiple(
@@ -61,7 +61,7 @@ class FamilyRules(unittest.TestCase):
                 full_portrait_model="faces",
                 mini_image_model="basic",
             ),
-            patch("app.image_transport.httpx.post") as post,
+            patch("app.generation.image_transport.httpx.post") as post,
         ):
             post.return_value.json.return_value = {"data": [{"b64_json": "YWJj"}]}
             with use_models(models_for(False)):
@@ -197,8 +197,8 @@ class FamilyJourney(unittest.TestCase):
         return offer, state
 
     def test_pack_counts_orders_and_refunds_per_hero(self):
-        from app.billing import refund_order_book
-        from app.store import account
+        from app.commerce.billing import refund_order_book
+        from app.commerce.store import account
 
         with patch.multiple(get_settings(), book_pack_3_price_rub="799", book_pack_5_price_rub="", book_pack_10_price_rub=""):
             self.assertEqual(prices()["book_5"], 150000)
@@ -521,7 +521,7 @@ class FamilyJourney(unittest.TestCase):
             self.assertEqual(period.remaining, 29)
 
     def test_balance_is_independent_and_failure_refunds_only_once(self):
-        from app.billing import refund_order_book
+        from app.commerce.billing import refund_order_book
         from app.models import OrderStatus
 
         with SyncSession() as db:

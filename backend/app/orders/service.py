@@ -5,14 +5,14 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing import reserve_order_book
-from app.model_profile import models_for
+from app.commerce.billing import reserve_order_book
+from app.generation.model_profile import models_for
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import ACTIVE_ORDER_STATUSES, Character, Order
 from app.orders.context import ensure_consent, freeze_context
 from app.storage import delete_object
-from app.moderation import moderate_text
+from app.generation.moderation import moderate_text
 from app.text import clip_text
 
 

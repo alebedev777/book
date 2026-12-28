@@ -9,7 +9,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from app.billing import referral_link
+from app.commerce.billing import referral_link
 from app.config import get_settings
 from app.idea_schedule import INTERVAL_LABELS, SELECTABLE_INTERVALS
 from app.models import User

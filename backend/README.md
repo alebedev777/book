@@ -10,12 +10,14 @@ FastAPI API, принимает заказы, ставит генерацию к
 
 - `app/main.py` — FastAPI и подключение `routers/`.
 - `app/routers/` — HTTP Mini App: каталог, персонажи, заказы, оплата, поддержка, портреты.
-- `app/orders/` — создание заказа, снимок контекста, доставка готовой книги.
-- `app/support/` — форум-топики поддержки и relay сообщений.
-- `app/telegram/` — вызовы Bot API из API и worker (`notify.py`).
-- `app/worker/` — Celery: пайплайн, PDF, расписание, видео.
+- `app/commerce/` — биллинг, баланс, покупки, рефералы.
+- `app/generation/` — LLM, картинки, PDF, озвучка/видео, модерация.
+- `app/orders/` — заказ, снимок контекста, доставка в Telegram.
+- `app/support/` — топики поддержки.
+- `app/telegram/` — Bot API (`notify.py`).
+- `app/worker/` — Celery-пайплайн и расписание.
 - `app/models/` и `alembic/` — PostgreSQL.
-- `app/story/` и генерация (`art_director`, `image_generator`, `pdf_builder`, …).
+- `app/story/` — текст истории; `app/catalog.py` — темы и стили из `shared/`.
 - `scripts/` — локальная книга, тестовый заказ, Langfuse.
 - `../shared/` — двери, темы, стили (`SHARED_DIR`).
 - `../bot/` — long polling и меню в чате (отдельный процесс).

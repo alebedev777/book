@@ -1,8 +1,8 @@
-from app.image_transport import request_image
+from app.generation.image_transport import request_image
 from app.observability import observe
-from app.prompts import compile_text
+from app.generation.prompts import compile_text
 from app.schemas import CastMember
-from app.vision import describe_child_from_photo
+from app.generation.vision import describe_child_from_photo
 
 __all__ = [
     "describe_child_from_photo",

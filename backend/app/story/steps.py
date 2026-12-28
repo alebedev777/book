@@ -1,6 +1,6 @@
 import re
 
-from app.llm_json import complete_json
+from app.generation.llm_json import complete_json
 from app.observability import observe
 from app.schemas import StoryBook
 from app.story.checks import _attach_pages, _code_notes, _normalize_review

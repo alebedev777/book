@@ -16,7 +16,7 @@ from app.characters_service import (
 from app.db import get_db
 from app.models import Character
 from app.schemas import CharacterOut, MeOut
-from app.store import account
+from app.commerce.store import account
 from app.storage import upload_bytes
 from app.uploads import photo_bytes as validated_photo
 

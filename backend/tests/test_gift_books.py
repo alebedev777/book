@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from app.billing import refund_order_book, reserve_order_book
+from app.commerce.billing import refund_order_book, reserve_order_book
 from app.models import Order, User
 
 

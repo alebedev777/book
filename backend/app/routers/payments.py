@@ -19,9 +19,9 @@ from app.models import (
     Subscription,
     User,
 )
-from app.moderation import moderate_text
+from app.generation.moderation import moderate_text
 from app.orders.service import freeze_context
-from app.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
+from app.commerce.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
 
 router = APIRouter(prefix="/api", tags=["store"])
 

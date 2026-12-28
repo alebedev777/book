@@ -4,20 +4,20 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.art_director import collect_cast, direct_book
-from app.billing import refund_order_book
+from app.generation.art_director import collect_cast, direct_book
+from app.commerce.billing import refund_order_book
 from app.telegram.notify import send_text_sync
 from bot.texts import book_fail_text
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
-from app.image_generator import describe_child_from_photo
-from app.insights import record_insight
+from app.generation.image_generator import describe_child_from_photo
+from app.generation.insights import record_insight
 from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus, User
 from app.orders.context import ensure_consent
 from app.observability import observe
-from app.pdf_builder import build_pdf
+from app.generation.pdf_builder import build_pdf
 from app.storage import upload_bytes
-from app.store import next_free
+from app.commerce.store import next_free
 from app.story import StoryQualityError, generate_story
 from app.worker.celery_app import celery_app
 from app.worker.demo_book import demo_story

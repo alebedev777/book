@@ -13,8 +13,8 @@ import httpx
 from PIL import Image, ImageOps
 
 from app.config import get_settings
-from app.pdf_builder import book_colors
-from app.reading_light import ReadingLight, speech_progress
+from app.generation.pdf_builder import book_colors
+from app.generation.reading_light import ReadingLight, speech_progress
 from app.schemas import StoryPage
 
 MODEL = "qwen/qwen-audio-3.1-tts-flash"

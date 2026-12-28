@@ -70,9 +70,9 @@ def main() -> int:
 
     from app.catalog import class_fact_stands, format_class_brief
     from app.config import get_settings
-    from app.llm_json import chat_message_content, model_for_prompt
-    from app.openai_client import get_openai_client
-    from app.prompts import GENERATION_PROMPT_REVISION
+    from app.generation.llm_json import chat_message_content, model_for_prompt
+    from app.generation.openai_client import get_openai_client
+    from app.generation.prompts import GENERATION_PROMPT_REVISION
     from app.story import StoryQualityError, generate_story
     from app.story.brief import (
         _client_block,
@@ -82,7 +82,7 @@ def main() -> int:
     )
     from app.story.models import _Prose
     from app.story.shape import _require_pages
-    import app.llm_json as llm_json
+    import app.generation.llm_json as llm_json
 
     settings = get_settings()
     if not settings.openai_api_key:

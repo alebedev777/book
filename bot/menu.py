@@ -8,7 +8,7 @@ from app.characters_service import upsert_user
 from app.db import SessionLocal
 from app.models import Character, User
 from app.orders.present import book_title, list_done_books
-from app.store import account
+from app.commerce.store import account
 from bot.keyboards import create_button, create_markup
 from bot.payload import tg_user
 from bot.texts import BOOKS_EMPTY, BTN_BOOKS_NEXT, BTN_BOOKS_PREV, PARSE_MODE, balance_card, books_list_text

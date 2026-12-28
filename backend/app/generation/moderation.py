@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 
 from app.config import get_settings
-from app.llm_json import chat_message_content, model_for_prompt
+from app.generation.llm_json import chat_message_content, model_for_prompt
 from app.observability import observe
-from app.openai_client import get_openai_client
+from app.generation.openai_client import get_openai_client
 
 _SYSTEM = """\
 Ты модератор текста для детской книги. Ответь только JSON: {"flagged": false} или {"flagged": true}.

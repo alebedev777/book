@@ -9,7 +9,7 @@ from datetime import date
 from html import escape
 from zoneinfo import ZoneInfo
 
-from app.billing import format_rub, referral_link
+from app.commerce.billing import format_rub, referral_link
 from app.config import get_settings
 from app.idea_schedule import INTERVAL_LABELS
 from app.models import User

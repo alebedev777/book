@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.llm_json import complete_json, model_for_prompt
+from app.generation.llm_json import complete_json, model_for_prompt
 
 
 class ModelRoutingTests(unittest.TestCase):
@@ -30,8 +30,8 @@ class ModelRoutingTests(unittest.TestCase):
                     model_for_prompt(name, self.settings), "deepseek/deepseek-v4-flash"
                 )
 
-    @patch("app.llm_json.compile_chat", return_value=([], None))
-    @patch("app.llm_json.get_openai_client")
+    @patch("app.generation.llm_json.compile_chat", return_value=([], None))
+    @patch("app.generation.llm_json.get_openai_client")
     def test_story_timeout_does_not_trigger_sdk_retries(self, get_client, _compile):
         client = get_client.return_value
         create = client.with_options.return_value.chat.completions.create

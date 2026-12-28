@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import CreditLedger, LedgerReason, Order, Payment, User
-from app.store import singles
+from app.commerce.store import singles
 
 
 class BillingError(ValueError):

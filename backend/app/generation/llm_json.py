@@ -5,9 +5,9 @@ import json
 from typing import Any
 
 from app.config import get_settings
-from app.model_profile import active_profile
-from app.openai_client import get_openai_client
-from app.prompts import compile_chat
+from app.generation.model_profile import active_profile
+from app.generation.openai_client import get_openai_client
+from app.generation.prompts import compile_chat
 
 
 # Concept selection and the independent final reading also use the creative model.

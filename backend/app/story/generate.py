@@ -1,10 +1,10 @@
 from app.catalog import class_fact_stands
 from app.child_context import story_context
 from app.config import get_settings
-from app.moderation import moderate_text
+from app.generation.moderation import moderate_text
 from app.observability import observe
-from app.prompts import GENERATION_PROMPT_REVISION, capture_prompts
-from app.llm_json import model_for_prompt
+from app.generation.prompts import GENERATION_PROMPT_REVISION, capture_prompts
+from app.generation.llm_json import model_for_prompt
 from app.story.brief import (
     _client_block,
     _purpose_block,

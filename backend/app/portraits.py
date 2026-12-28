@@ -9,11 +9,11 @@ from app.catalog import get_style_illustration_brief
 from app.child_context import allowed_people
 from app.db import SyncSession
 from app.errors import AppError
-from app.image_transport import request_image
-from app.model_profile import use_models
+from app.generation.image_transport import request_image
+from app.generation.model_profile import use_models
 from app.models import Character
 from app.storage import delete_object, download_bytes, public_url, upload_bytes
-from app.store import active
+from app.commerce.store import active
 
 logger = logging.getLogger(__name__)
 

@@ -250,7 +250,7 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
 
 class CastContextTests(unittest.TestCase):
     def test_cast_links_only_known_allowed_people(self):
-        from app.art_director import collect_cast
+        from app.generation.art_director import collect_cast
         from app.schemas import StoryBook, StoryPage
 
         book = StoryBook(
@@ -269,7 +269,7 @@ class CastContextTests(unittest.TestCase):
             {"id": "father", "name": "Пётр", "source_person_id": "dad", "pages": [1]},
         ]
         with patch(
-            "app.art_director.complete_json", return_value={"people": people}
+            "app.generation.art_director.complete_json", return_value={"people": people}
         ) as complete:
             cast = collect_cast(
                 book,
@@ -286,12 +286,12 @@ class CastContextTests(unittest.TestCase):
         self.assertEqual([person["id"] for person in supplied], ["mom"])
 
     def test_cast_image_uses_photo_when_supplied_and_keeps_text_fallback(self):
-        from app.image_generator import generate_cast_reference
+        from app.generation.image_generator import generate_cast_reference
         from app.schemas import CastMember
 
         member = CastMember(id="mother", name="Анна", kind="adult")
         with patch(
-            "app.image_generator.request_image", return_value=b"sheet"
+            "app.generation.image_generator.request_image", return_value=b"sheet"
         ) as request:
             generate_cast_reference(member, style_prompt="ink", photo_reference=b"mom")
             self.assertEqual(request.call_args.kwargs["references"], [b"mom"])
