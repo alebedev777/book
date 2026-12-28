@@ -9,11 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form, telegram_id_form
-from app.bot_notify import send_book_to_user_sync
-from app.client_threads import send_to_topic
+from app.telegram.notify import send_book_to_user_sync
+from app.support.threads import send_to_topic
 from app.db import get_db
 from app.models import Order, OrderStatus, PrintRequest, User, VideoEntry
-from app.order_present import book_title, get_order_for_user, published
+from app.orders.present import book_title, get_order_for_user, published
 from app.storage import download_bytes
 from app.store import video_enabled
 from app.video_queue import enqueue_video

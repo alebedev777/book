@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 from redis import Redis
 
 from app.book_video import render_video, synthesize
-from app.bot_notify import api_call, delete_message, deliver_file, send_text_sync
+from app.telegram.notify import api_call, delete_message, deliver_file, send_text_sync
 from bot.texts import PARSE_MODE, VIDEO_FAILED, h
 from app.config import get_settings
 from app.db import SyncSession

@@ -4,7 +4,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.client_threads import deliver_suggestion
+from app.support.threads import deliver_suggestion
 from app.config import get_settings
 from app.models import ClientMessage, User
 from app.schemas import InviteeOut, ReferralsOut

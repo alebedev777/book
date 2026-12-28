@@ -1,6 +1,6 @@
 from aiogram.types import Message
 
-from app.client_threads import relay_client_message, relay_manager_message
+from app.support.threads import relay_client_message, relay_manager_message
 from app.config import get_settings
 from app.db import SessionLocal
 from bot.payload import api_message

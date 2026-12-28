@@ -9,7 +9,7 @@ from PIL import Image
 
 from app.config import get_settings
 from app.models import DeliveryStatus, OrderStatus
-from app.order_present import resend_book
+from app.orders.present import resend_book
 from app.worker.delivery import deliver_book
 from app.worker.demo_book import demo_image
 
@@ -24,8 +24,8 @@ class BookDeliveryTests(unittest.TestCase):
         self.enterContext(patch.multiple(
             get_settings(), bot_token="test", book_video_enabled=True, routerai_api_key="test",
         ))
-        self.download = self.enterContext(patch("app.order_present.download_bytes"))
-        client = self.enterContext(patch("app.bot_notify.httpx.Client"))
+        self.download = self.enterContext(patch("app.orders.present.download_bytes"))
+        client = self.enterContext(patch("app.telegram.notify.httpx.Client"))
         self.post = client.return_value.__enter__.return_value.post
 
     def test_first_delivery_and_resend_each_send_one_document_with_cover_and_buttons(self):
@@ -57,7 +57,7 @@ class BookDeliveryTests(unittest.TestCase):
 
     def test_broken_cover_uses_first_available_page(self):
         self.download.side_effect = [b"%PDF", b"broken", demo_image(1)]
-        with self.assertLogs("app.order_present", level="WARNING"):
+        with self.assertLogs("app.orders.present", level="WARNING"):
             asyncio.run(resend_book(self.order))
         self.post.assert_called_once()
         self.assertIn("thumbnail", self.post.call_args.kwargs["files"])
@@ -67,7 +67,7 @@ class BookDeliveryTests(unittest.TestCase):
         self.order.cover_key = None
         self.download.side_effect = [b"%PDF", FileNotFoundError(), FileNotFoundError()]
         self.post.return_value.raise_for_status.side_effect = RuntimeError("rejected")
-        with self.assertLogs("app.order_present", level="WARNING"), self.assertRaisesRegex(RuntimeError, "rejected"):
+        with self.assertLogs("app.orders.present", level="WARNING"), self.assertRaisesRegex(RuntimeError, "rejected"):
             asyncio.run(resend_book(self.order))
         self.post.assert_called_once()
         self.assertEqual(list(self.post.call_args.kwargs["files"]), ["document"])

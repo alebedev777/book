@@ -20,7 +20,7 @@ from app.models import (
     User,
 )
 from app.moderation import moderate_text
-from app.orders_service import freeze_context
+from app.orders.service import freeze_context
 from app.store import BOOK_PACKS, VIDEO_PACKS, account, first_date, offer, purchase, require_style
 
 router = APIRouter(prefix="/api", tags=["store"])

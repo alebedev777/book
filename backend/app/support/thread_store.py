@@ -4,11 +4,11 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import api_call, thread_missing
+from app.telegram.notify import api_call, thread_missing
 from app.config import get_settings
 from app.models import ClientThread
 from app.text import clip_text
-from app.thread_topic import TOPIC_NAME_LIMIT, action_mark, fallback_mark, topic_icon, topic_title
+from app.support.thread_topic import TOPIC_NAME_LIMIT, action_mark, fallback_mark, topic_icon, topic_title
 
 logger = logging.getLogger(__name__)
 

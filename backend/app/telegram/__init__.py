@@ -1,0 +1,1 @@
+"""Вызовы Telegram Bot API из API и Celery (без long polling — это пакет `bot/`)."""

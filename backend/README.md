@@ -6,14 +6,19 @@ FastAPI API, принимает заказы, ставит генерацию к
 
 ## Что входит в backend
 
-- `app/main.py` — создание FastAPI-приложения и подключение маршрутов.
-- `app/routers/` — каталог, персонажи, заказы, книги, аккаунт, платежи и диалог по теме.
-- `app/worker/` — Celery-задачи, пайплайн генерации, сборка PDF и доставка книги в Telegram.
-- `app/models/` и `alembic/` — SQLAlchemy-модели и миграции PostgreSQL.
-- `app/storage.py` — работа с S3/MinIO.
-- `app/story/`, `app/art_director.py`, `app/image_generator.py` — текстовая и визуальная генерация.
-- `scripts/` — локальная генерация книги, тестовый заказ и публикация промптов в Langfuse.
-- `../shared/` — каталог дверей, тем, стилей и fallback-промпты; путь задаётся через `SHARED_DIR`.
+Подробная карта модулей — [`app/README.md`](app/README.md).
+
+- `app/main.py` — FastAPI и подключение `routers/`.
+- `app/routers/` — HTTP Mini App: каталог, персонажи, заказы, оплата, поддержка, портреты.
+- `app/orders/` — создание заказа, снимок контекста, доставка готовой книги.
+- `app/support/` — форум-топики поддержки и relay сообщений.
+- `app/telegram/` — вызовы Bot API из API и worker (`notify.py`).
+- `app/worker/` — Celery: пайплайн, PDF, расписание, видео.
+- `app/models/` и `alembic/` — PostgreSQL.
+- `app/story/` и генерация (`art_director`, `image_generator`, `pdf_builder`, …).
+- `scripts/` — локальная книга, тестовый заказ, Langfuse.
+- `../shared/` — двери, темы, стили (`SHARED_DIR`).
+- `../bot/` — long polling и меню в чате (отдельный процесс).
 
 Основные внешние зависимости: PostgreSQL, Redis, S3/MinIO, Telegram Bot API и OpenAI-совместимый API.
 

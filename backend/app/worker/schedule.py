@@ -12,7 +12,7 @@ from app.catalog import get_class
 from app.config import get_settings
 from app.db import SyncSession
 from app.models import GENERATING_ORDER_STATUSES, Character, DeliveryStatus, Order, OrderStatus, Subscription
-from app.orders_service import freeze_context, new_order
+from app.orders.service import freeze_context, new_order
 from app.storage import delete_object
 from app.worker.celery_app import celery_app
 

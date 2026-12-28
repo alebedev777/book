@@ -5,7 +5,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BotCommand
 
-from app.client_threads import sync_topic_icons
+from app.support.threads import sync_topic_icons
 from app.config import get_settings
 from app.db import SessionLocal
 from bot import runtime

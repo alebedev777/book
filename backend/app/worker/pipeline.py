@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.art_director import collect_cast, direct_book
 from app.billing import refund_order_book
-from app.bot_notify import send_text_sync
+from app.telegram.notify import send_text_sync
 from bot.texts import book_fail_text
 from app.catalog import get_style_illustration_brief, get_theme_learning_goal
 from app.config import get_settings
 from app.image_generator import describe_child_from_photo
 from app.insights import record_insight
 from app.models import Character, CharacterLook, DeliveryStatus, LookStatus, Order, OrderStatus, User
-from app.order_context import ensure_consent
+from app.orders.context import ensure_consent
 from app.observability import observe
 from app.pdf_builder import build_pdf
 from app.storage import upload_bytes

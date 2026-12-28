@@ -13,10 +13,10 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import DeliverResult, deliver, deliver_file, send_text, thread_missing
+from app.telegram.notify import DeliverResult, deliver, deliver_file, send_text, thread_missing
 from app.models import ClientThread, User
-from app.thread_payload import is_from_bot, payload_from_message
-from app.thread_store import (
+from app.support.thread_payload import is_from_bot, payload_from_message
+from app.support.thread_store import (
     chat_id,
     edit_forum_topic,
     get_active,
@@ -25,7 +25,7 @@ from app.thread_store import (
     recreate,
     user_from_row,
 )
-from app.thread_topic import (
+from app.support.thread_topic import (
     GENERAL_TOPIC_ID,
     IDEA_ICON,
     MARK_PROBLEM,

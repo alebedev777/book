@@ -10,7 +10,7 @@ from app.image_generator import (
     select_references,
 )
 from app.models import Character, Order
-from app.orders_service import ensure_consent
+from app.orders.service import ensure_consent
 from app.schemas import StoryBook
 from app.storage import download_bytes, upload_bytes
 from app.worker.demo_book import demo_image

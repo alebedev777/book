@@ -13,7 +13,7 @@ from botocore.exceptions import ClientError
 from PIL import ImageChops
 
 from app.book_video import FPS, RATE, render_video, synthesize
-from app.bot_notify import _book_buttons
+from app.telegram.notify import _book_buttons
 from app.config import get_settings
 from app.models import OrderStatus
 from app.reading_light import ReadingLight, speech_progress

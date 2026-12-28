@@ -4,12 +4,12 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from app.bot_notify import send_text_sync
+from app.telegram.notify import send_text_sync
 from app.config import get_settings
 from app.db import SyncSession
 from app.idea_schedule import INTERVAL_LABELS
 from app.insights import propose_topic, refresh_profile
-from app.order_present import published
+from app.orders.present import published
 from app.models import DeliveryStatus, Order, OrderStatus, User
 from bot.texts import BTN_IDEAS_OFF_PUSH, BTN_OPEN_EDITOR, suggestion_text
 

@@ -10,7 +10,7 @@ from app.model_profile import models_for
 from app.catalog import get_class, load_styles
 from app.config import get_settings
 from app.models import ACTIVE_ORDER_STATUSES, Character, Order
-from app.order_context import ensure_consent, freeze_context
+from app.orders.context import ensure_consent, freeze_context
 from app.storage import delete_object
 from app.moderation import moderate_text
 from app.text import clip_text

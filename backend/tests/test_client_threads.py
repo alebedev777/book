@@ -1,7 +1,7 @@
 import unittest
 
-from app.bot_notify import thread_missing
-from app.client_threads import (
+from app.telegram.notify import thread_missing
+from app.support.threads import (
     GENERAL_TOPIC_ID,
     IDEA_ICON,
     MARK_PROBLEM,

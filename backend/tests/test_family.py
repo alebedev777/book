@@ -146,8 +146,8 @@ class FamilyJourney(unittest.TestCase):
             )
         )
         for module in (
-            "order_context",
-            "order_submit",
+            "orders.context",
+            "orders.submit",
             "worker.pictures",
             "worker.pipeline",
             "portraits",
@@ -159,12 +159,12 @@ class FamilyJourney(unittest.TestCase):
                     side_effect=lambda data, key, mime: self.assets.update({key: data}),
                 )
             )
-        for module in ("order_context", "portraits"):
+        for module in ("orders.context", "portraits"):
             self.enterContext(patch(f"app.{module}.download_bytes", side_effect=self.assets.__getitem__))
         for name in (
             "app.main.ensure_bucket",
             "app.worker.pipeline.celery_app.send_task",
-            "app.order_submit.generate_book_task.apply_async",
+            "app.orders.submit.generate_book_task.apply_async",
             "app.worker.pipeline.record_insight",
         ):
             self.enterContext(patch(name))
@@ -445,7 +445,7 @@ class FamilyJourney(unittest.TestCase):
             self.assertEqual(self.assets[mum["photo_key"]], b"family photo")
 
     def test_family_permissions_and_frozen_portrait(self):
-        from app.orders_service import ensure_consent
+        from app.orders.service import ensure_consent
         from app.portraits import clear_portraits
 
         person = str(uuid.uuid4())

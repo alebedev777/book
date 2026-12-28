@@ -15,7 +15,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.db import SessionLocal, SyncSession
 from app.models import Order
-from app.orders_service import create_order
+from app.orders.service import create_order
 from app.storage import new_order_prefix, public_url, upload_bytes
 from app.worker.tasks import generate_book_task
 

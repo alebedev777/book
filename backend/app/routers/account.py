@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.account_service import referrals_out, save_suggestion
 from app.auth import init_auth_form, init_auth_query
-from app.client_threads import ThreadError, open_support
+from app.support.threads import ThreadError, open_support
 from app.db import get_db
 from app.schemas import ReferralsOut
 

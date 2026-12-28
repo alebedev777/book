@@ -1,7 +1,7 @@
 import asyncio
 import uuid
 
-from app.bot_notify import api_call, delete_message
+from app.telegram.notify import api_call, delete_message
 from app.config import get_settings
 from bot.texts import PARSE_MODE, VIDEO_PREPARING
 

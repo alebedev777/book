@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form, init_auth_query
 from app.db import get_db
-from app.order_present import book_to_out, get_order_for_user, list_done_books, order_to_out, resend_book
-from app.order_submit import submit_order
+from app.orders.present import book_to_out, get_order_for_user, list_done_books, order_to_out, resend_book
+from app.orders.submit import submit_order
 from app.schemas import BookOut, OrderCreateResponse, OrderOut
 
 router = APIRouter(prefix="/api", tags=["orders"])

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from app.catalog import format_class_brief, get_theme_title, load_public_doors
-from app.orders_service import create_order
+from app.orders.service import create_order
 
 
 class StoryCatalogTests(unittest.IsolatedAsyncioTestCase):
@@ -14,8 +14,8 @@ class StoryCatalogTests(unittest.IsolatedAsyncioTestCase):
             add=Mock(), flush=AsyncMock(), get=AsyncMock(return_value=self.character),
             commit=AsyncMock(), refresh=AsyncMock(), rollback=AsyncMock(),
         )
-        self.enterContext(patch("app.orders_service.count_active_orders", AsyncMock(return_value=0)))
-        self.enterContext(patch("app.orders_service.reserve_order_book", AsyncMock()))
+        self.enterContext(patch("app.orders.service.count_active_orders", AsyncMock(return_value=0)))
+        self.enterContext(patch("app.orders.service.reserve_order_book", AsyncMock()))
 
     async def order(self, door, theme, **options):
         return await create_order(

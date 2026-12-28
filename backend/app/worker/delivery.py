@@ -6,7 +6,7 @@ from sqlalchemy import update, or_
 
 from app.db import SyncSession
 from app.models import DeliveryStatus, Order, OrderStatus
-from app.order_present import send_order_book
+from app.orders.present import send_order_book
 
 logger = logging.getLogger(__name__)
 MAX_DELIVERY_ATTEMPTS = 8

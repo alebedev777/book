@@ -13,7 +13,7 @@ from app.characters_service import owned_character
 from app.child_context import ChildProfile, ContextPatch, context_to_out, story_context
 from app.errors import AppError
 from app.models import Order
-from app.orders_service import _commit_order
+from app.orders.service import _commit_order
 from app.routers import child_context as routes
 from app.uploads import photo_bytes
 
@@ -228,11 +228,11 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
             rollback=AsyncMock(),
         )
         with (
-            patch("app.orders_service.reserve_order_book", AsyncMock()),
+            patch("app.orders.service.reserve_order_book", AsyncMock()),
             patch(
-                "app.order_context.download_bytes", return_value=b"photo"
+                "app.orders.context.download_bytes", return_value=b"photo"
             ) as download,
-            patch("app.order_context.upload_bytes") as upload,
+            patch("app.orders.context.upload_bytes") as upload,
         ):
             await _commit_order(db, order, 42)
         self.assertEqual(len(order.child_context["people"]), 1)

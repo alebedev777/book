@@ -7,7 +7,7 @@ from PIL import Image
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot_notify import send_book_to_user_sync
+from app.telegram.notify import send_book_to_user_sync
 from app.models import Order, OrderStatus
 from app.schemas import BookOut, OrderOut
 from app.storage import download_bytes, public_url

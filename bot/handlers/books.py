@@ -6,7 +6,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import OrderStatus
-from app.order_present import get_order_for_user, resend_book
+from app.orders.present import get_order_for_user, resend_book
 from bot.menu import remember_user, show_books
 from bot.texts import (
     BOOK_NOT_FOUND,
