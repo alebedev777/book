@@ -17,13 +17,7 @@ FONT = "Inter, Arial, sans-serif"
 
 
 def _export_png(fig) -> bytes:
-    return fig.to_image(
-        format="png",
-        width=1100,
-        height=620,
-        scale=2,
-        engine="kaleido",
-    )
+    return fig.to_image(format="png", width=1100, height=620, scale=2)
 
 
 def render_movement_chart(

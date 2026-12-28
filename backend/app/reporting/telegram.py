@@ -60,9 +60,18 @@ def send_manager_photo_sync(
     try:
         with httpx.Client(timeout=60) as client:
             response = client.post(url, data=data, files=files)
-            response.raise_for_status()
-            payload = response.json()
+            try:
+                payload = response.json()
+            except Exception:
+                payload = {}
+            if not response.is_success:
+                logger.error(
+                    "manager telegram photo failed: %s %s",
+                    response.status_code,
+                    payload.get("description") if isinstance(payload, dict) else response.text,
+                )
+                return False
     except Exception:
         logger.exception("manager telegram photo failed")
         return False
-    return bool(payload.get("ok"))
+    return bool(isinstance(payload, dict) and payload.get("ok"))
