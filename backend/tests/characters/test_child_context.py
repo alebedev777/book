@@ -27,6 +27,7 @@ def character(context=None):
         photo_key="hero.jpg",
         looks=[],
         context=context,
+        family_setup_open=True,
     )
 
 
@@ -132,6 +133,7 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         db = SimpleNamespace(commit=AsyncMock())
         with (
             patch.object(routes, "owned_character", AsyncMock(return_value=child)),
+            patch.object(routes, "require_family_setup", AsyncMock()),
             patch.object(routes, "upload_bytes") as upload,
         ):
             result = await routes.put_person(
@@ -169,6 +171,7 @@ class ContextApiTests(unittest.IsolatedAsyncioTestCase):
         db = SimpleNamespace(commit=AsyncMock())
         with (
             patch.object(routes, "owned_character", AsyncMock(return_value=child)),
+            patch.object(routes, "require_family_setup", AsyncMock()),
             patch.object(routes, "stop_unpublished", AsyncMock()),
             patch.object(routes, "forget_object") as forget,
         ):

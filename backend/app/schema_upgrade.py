@@ -13,7 +13,7 @@ PILOT_COLUMNS = {
         "spent_on UUID UNIQUE REFERENCES orders(id)",
         "is_test BOOLEAN NOT NULL DEFAULT false",
     ],
-    "characters": ["portraits JSONB"],
+    "characters": ["portraits JSONB", "family_setup_open BOOLEAN NOT NULL DEFAULT false"],
     "orders": [
         "source VARCHAR(16)",
         "request_key VARCHAR(128) UNIQUE",

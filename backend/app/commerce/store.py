@@ -264,6 +264,11 @@ def purchase(db, uid, payment_id):
                     remaining=d["count"],
                 )
             )
+    if p.product == "subscription" or p.product == "single" or p.product in BOOK_PACKS:
+        for hero in d["heroes"]:
+            child = db.get(Character, uuid.UUID(hero))
+            if child:
+                child.family_setup_open = True
     # Book purchases are consumed by reserve_order_book.
     db.flush()
 

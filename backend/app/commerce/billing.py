@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import CreditLedger, LedgerReason, Order, Payment, User
+from app.models import Character, CreditLedger, LedgerReason, Order, Payment, User
 from app.commerce.store import singles
 
 
@@ -54,6 +54,12 @@ async def reserve_order_book(session: AsyncSession, telegram_user_id: int, order
                 telegram_user_id=telegram_user_id, payment_id=receipt.id, order_id=order.id,
                 delta_books=-1, reason=LedgerReason.book_reserve,
             ))
+        await session.flush()
+        if order.character_id:
+            character = await session.get(Character, order.character_id, with_for_update=True)
+            if character:
+                from app.characters.service import sync_family_setup
+                await session.run_sync(sync_family_setup, character)
         return
     if source == "free" and not user.gift_available:
         raise BillingError("free_unavailable")
@@ -94,10 +100,19 @@ def refund_order_book(session: Session, order: Order) -> bool:
         return False  # The failed issue stays attached to its date for manual retry.
     if getattr(order, "source", None) == "single":
         receipt = session.scalar(select(Payment).where(Payment.spent_on == order.id).with_for_update())
+        refunded = False
         if receipt:
             receipt.spent_on = None
-            return True
-        return refund_reserved_book(session, order.telegram_user_id, order.id)
+            refunded = True
+        else:
+            refunded = refund_reserved_book(session, order.telegram_user_id, order.id)
+        if refunded and order.character_id:
+            session.flush()
+            character = session.get(Character, order.character_id)
+            if character:
+                from app.characters.service import sync_family_setup
+                sync_family_setup(session, character)
+        return refunded
     if not order.is_gift:
         return refund_reserved_book(session, order.telegram_user_id, order.id)
     locked = session.get(Order, order.id, with_for_update=True)

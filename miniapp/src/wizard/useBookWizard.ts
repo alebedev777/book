@@ -150,8 +150,9 @@ export function useBookWizard(): BookWizard {
 
   function startBook(choice: BookSource, fromPhoto = false) {
     setSource(choice);
-    setJourney(bookFlow(fromPhoto, directOwn, false, false, inlineDetail));
-    setStep("door");
+    const setup = choice === "single";
+    setJourney(bookFlow(fromPhoto, directOwn, false, setup, inlineDetail));
+    setStep(setup ? "near_people" : "door");
   }
 
   async function reviewFailedOrder() {
@@ -312,7 +313,7 @@ export function useBookWizard(): BookWizard {
       books: session.books,
       booksError: session.booksError,
       referrals: session.referrals,
-      refreshMe: () => { void fetchMe(initData).then(setMe).catch(() => undefined); },
+      refreshMe: () => fetchMe(initData).then(setMe).catch(() => undefined),
       refreshBooks,
       updateStore,
     },

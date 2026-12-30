@@ -13,7 +13,7 @@ from app.config import get_settings
 from app.db import SyncSession
 from app.generation.llm.llm_json import model_for_prompt
 from app.generation.llm.model_profile import models_for, use_models
-from app.models import Character, CharacterLook, LookStatus, Order, Subscription, User
+from app.models import Character, CharacterLook, LookStatus, Order, OrderStatus, Subscription, User
 from app.generation.render.pdf_builder import build_pdf
 from app.characters.portraits import prepare
 from app.commerce.store import first_date, next_free, prices
@@ -150,8 +150,11 @@ class FamilyJourney(unittest.TestCase):
             "orders.submit",
             "worker.pictures",
             "worker.pipeline",
-            "portraits",
+            "worker.portraits",
+            "characters.portraits",
+            "characters.service",
             "routers.characters",
+            "routers.child_context",
         ):
             self.enterContext(
                 patch(
@@ -159,7 +162,7 @@ class FamilyJourney(unittest.TestCase):
                     side_effect=lambda data, key, mime: self.assets.update({key: data}),
                 )
             )
-        for module in ("orders.context", "portraits"):
+        for module in ("orders.context", "characters.portraits", "routers.extras"):
             self.enterContext(patch(f"app.{module}.download_bytes", side_effect=self.assets.__getitem__))
         for name in (
             "app.main.ensure_bucket",
@@ -196,6 +199,11 @@ class FamilyJourney(unittest.TestCase):
         self.assertEqual(state, self.post(path))
         return offer, state
 
+    def setup_open(self, hero):
+        me = self.client.get("/api/me", params={"init_data": self.auth})
+        self.assertEqual(me.status_code, 200, me.text)
+        return next(child["family_setup_open"] for child in me.json()["characters"] if child["id"] == hero)
+
     def test_pack_counts_orders_and_refunds_per_hero(self):
         from app.commerce.billing import refund_order_book
         from app.commerce.store import account
@@ -208,12 +216,14 @@ class FamilyJourney(unittest.TestCase):
             offer, state = self.buy("book_3", [self.a])
             self.assertEqual(offer["amount"], 79900)
             self.assertEqual(state["book_counts"], {self.a: 3})
+            self.assertTrue(self.setup_open(self.a))
         self.post("orders", 409, source="single", character_id=self.b, request_id=uuid.uuid4())
         data = dict(source="single", character_id=self.a, door_id="peers", theme_id="pretend-play", style_id="anime")
         for remaining in (2, 1, 0):
             data["request_id"] = uuid.uuid4()
             result = self.post("orders", **data)
             self.assertEqual(result, self.post("orders", **data))
+            self.assertEqual(self.setup_open(self.a), remaining > 0)
             with SyncSession() as db:
                 counts = account(db, db.get(User, self.uid))["book_counts"]
                 self.assertEqual(counts.get(self.a, 0), remaining)
@@ -230,6 +240,7 @@ class FamilyJourney(unittest.TestCase):
             self.assertEqual(account(db, user)["book_counts"], {self.a: 1})
             self.assertEqual(user.books_balance, 0)
             self.assertTrue(user.gift_available)
+        self.assertTrue(self.setup_open(self.a))
 
     def test_month_for_two_heroes(self):
         from app.worker.schedule import reserve_issue
@@ -237,6 +248,8 @@ class FamilyJourney(unittest.TestCase):
         offer, store = self.buy("subscription", [self.a, self.b])
         self.assertEqual(offer["amount"], 450000)
         self.assertEqual(len(store["subscriptions"]), 2)
+        self.assertTrue(self.setup_open(self.a))
+        self.assertTrue(self.setup_open(self.b))
         for period in store["subscriptions"]:
             self.assertIsNone(period["next_at"])
             self.post(
@@ -255,6 +268,8 @@ class FamilyJourney(unittest.TestCase):
             self.assertEqual(len(dates), 60)
             self.assertEqual([p.remaining for p in periods], [0, 0])
             self.assertEqual(db.get(User, self.uid).amount_paid_minor, 0)
+        self.assertFalse(self.setup_open(self.a))
+        self.assertFalse(self.setup_open(self.b))
 
     def test_partial_month_and_price_change(self):
         _, store = self.buy("subscription", [self.a])
@@ -405,7 +420,7 @@ class FamilyJourney(unittest.TestCase):
             self.assertEqual(order.model_profile["text"], get_settings().mini_text_model)
             self.assertFalse(order.child_context["people"])
 
-    def test_free_hero_identity_locked_but_context_and_family_available(self):
+    def test_free_hero_locked_until_paid_setup_window(self):
         url = f"/api/characters/{self.a}"
         changes = dict(init_data=self.auth, child_name="Лена", child_age=7, consent=True)
         self.buy("subscription", [self.b])
@@ -419,10 +434,9 @@ class FamilyJourney(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual((result.json()["name"], result.json()["age"]), ("Мира", 5))
         person = str(uuid.uuid4())
-        result = self.client.put(url + "/people/" + person, data={
+        self.assertEqual(self.client.put(url + "/people/" + person, data={
             "init_data": self.auth, "payload": '{"name":"Лиза","role":"Мама","in_stories":true}',
-        })
-        self.assertEqual(result.status_code, 200)
+        }).status_code, 403)
         self.post("orders", 400, source="free", request_id=uuid.uuid4(), character_id=self.a,
                   door_id="peers", theme_id="pretend-play", style_id="invalid")
         result = self.post("orders", source="free", request_id=uuid.uuid4(), character_id=self.a,
@@ -430,12 +444,25 @@ class FamilyJourney(unittest.TestCase):
         with SyncSession() as db:
             order = db.get(Order, uuid.UUID(result["id"]))
             self.assertEqual(order.child_context["profile"]["interests"], ["Маяки"])
-            self.assertEqual([p["name"] for p in order.child_context["people"]], ["Лиза"])
+            self.assertEqual(order.child_context["people"], [])
+            order.status = OrderStatus.done
+            db.commit()
         self.buy("single", [self.a])
+        result = self.client.put(url + "/people/" + person, data={
+            "init_data": self.auth, "payload": '{"name":"Лиза","role":"Мама","in_stories":true}',
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertTrue(result.json()["family_setup_open"])
         for child in (self.a, self.b):
             result = self.client.patch(f"/api/characters/{child}", data=changes)
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.json()["name"], "Лена")
+        self.post("orders", source="single", character_id=self.a, request_id=uuid.uuid4(),
+                  door_id="peers", theme_id="pretend-play", style_id="anime")
+        self.assertEqual(self.client.patch(url, data=changes).status_code, 403)
+        self.assertEqual(self.client.put(url + "/people/" + str(uuid.uuid4()), data={
+            "init_data": self.auth, "payload": '{"name":"Папа","role":"Папа","in_stories":true}',
+        }).status_code, 403)
 
     def test_free_uses_original_photos_even_for_subscriber(self):
         with SyncSession() as db:
@@ -519,6 +546,7 @@ class FamilyJourney(unittest.TestCase):
             period = db.get(Subscription, uuid.UUID(sid))
             issue = reserve_issue(db, period.id, period.next_at)
             self.assertFalse(issue.child_context["send_to_chat"])
+            self.assertTrue(db.get(Character, uuid.UUID(self.a)).family_setup_open)
             issue.status = OrderStatus.done
             issue.pdf_key = "prepared.pdf"
             db.commit()
@@ -554,6 +582,7 @@ class FamilyJourney(unittest.TestCase):
             db.refresh(user)
             self.assertTrue(user.gift_available)
             self.assertEqual(user.books_balance, 1)
+            self.assertFalse(self.setup_open(self.a))
             order = db.get(Order, uuid.UUID(result["id"]))
             order.status = OrderStatus.failed
             self.assertTrue(refund_order_book(db, order))

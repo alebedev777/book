@@ -19,8 +19,7 @@ export function withCharacter(profile: Me, created: Character): Me {
 }
 
 export function canEditHero(me: Me | null, id: string): boolean {
-  const store = me?.store;
-  return !store || store.singles.includes(id) || store.subscriptions.some(s => s.hero === id);
+  return !me?.store || Boolean(me.characters?.find(character => character.id === id)?.family_setup_open);
 }
 
 export type Step = "hero" | "shop" | "photo" | "child_profile" | "near_people" | "door" | "class" | "detail" | "own" | "style" | "confirm" | "wait";

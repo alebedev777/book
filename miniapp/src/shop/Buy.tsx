@@ -7,7 +7,7 @@ type Offer = { id: string; amount: number; start?: string; zone?: string; count?
 
 export function Buy({ initData, product, heroes = [], clock = "19:00", title, label, done }: {
   initData: string; product: string; heroes?: string[]; clock?: string; title: string; label: string;
-  done: (store: Store) => void;
+  done: (store: Store) => void | Promise<void>;
 }) {
   const [quote, setQuote] = useState<{ offer: Offer; clock: string }>();
   const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export function Buy({ initData, product, heroes = [], clock = "19:00", title, la
     if (!offer || busy) return;
     setBusy(true);
     setError("");
-    try { done(await post<Store>(`offers/${offer.id}/buy`, initData)); }
+    try { await done(await post<Store>(`offers/${offer.id}/buy`, initData)); }
     catch (e) { setError(explain(e)); }
     finally { setBusy(false); }
   }

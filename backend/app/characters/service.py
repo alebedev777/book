@@ -151,11 +151,24 @@ async def stop_unpublished(session, character, person_id=None):
         )
 
 
-def _has_paid_book(db, character: Character) -> bool:
+def has_paid_book(db, character: Character) -> bool:
     uid = character.telegram_user_id
     return any(p.character_id == character.id for p in active(db, uid)) or any(
         p.details["heroes"] == [str(character.id)] for p, _ in singles(db, uid)
     )
+
+
+def can_setup_family(db, character: Character) -> bool:
+    return bool(character.family_setup_open) and has_paid_book(db, character)
+
+
+def sync_family_setup(db, character: Character) -> None:
+    character.family_setup_open = has_paid_book(db, character)
+
+
+async def require_family_setup(session: AsyncSession, character: Character) -> None:
+    if not await session.run_sync(can_setup_family, character):
+        raise AppError(403, "Править героя и загружать близких можно перед купленной книгой или выпуском.")
 
 
 async def update_character(
@@ -171,8 +184,7 @@ async def update_character(
     character = await get_character_for_user(session, character_id, telegram_user_id)
     if character is None:
         return None
-    if not await session.run_sync(_has_paid_book, character):
-        raise AppError(403, "Изменить имя, возраст и фото можно после покупки книги или подписки для этого героя.")
+    await require_family_setup(session, character)
     character.name = name[:100]
     character.age = age
     obsolete = []
@@ -197,7 +209,7 @@ async def delete_character(session: AsyncSession, character_id: uuid.UUID, teleg
     character = await get_character_for_user(session, character_id, telegram_user_id)
     if character is None:
         return False
-    if await session.run_sync(_has_paid_book, character):
+    if await session.run_sync(has_paid_book, character):
         raise AppError(409, "У героя остались книги. Обратитесь в поддержку перед удалением.")
     await stop_unpublished(session, character)
     for key in clear_portraits(character):
@@ -240,6 +252,7 @@ def character_to_out(character: Character) -> CharacterOut:
         photo_url=public_url(character.photo_key),
         looks=looks,
         context=context_to_out(character.context),
+        family_setup_open=bool(character.family_setup_open),
     )
 
 

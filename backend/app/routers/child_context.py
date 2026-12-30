@@ -6,7 +6,13 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form
-from app.characters.service import character_to_out, forget_object, owned_character, stop_unpublished
+from app.characters.service import (
+    character_to_out,
+    forget_object,
+    owned_character,
+    require_family_setup,
+    stop_unpublished,
+)
 from app.characters.context import ContextPatch, PersonInput
 from app.db import get_db
 from app.characters.portraits import clear_portraits
@@ -54,6 +60,7 @@ async def put_person(
 ) -> CharacterOut:
     data = parse_payload(PersonInput, payload)
     character = await owned_character(db, character_id, auth["telegram_user_id"])
+    await require_family_setup(db, character)
     context = deepcopy(character.context or {})
     people = context.setdefault("people", [])
     old = next((person for person in people if person["id"] == str(person_id)), None)
@@ -107,6 +114,7 @@ async def delete_person(
     db: AsyncSession = Depends(get_db),
 ) -> CharacterOut:
     character = await owned_character(db, character_id, auth["telegram_user_id"])
+    await require_family_setup(db, character)
     context = deepcopy(character.context or {})
     people = context.get("people", [])
     removed = next(

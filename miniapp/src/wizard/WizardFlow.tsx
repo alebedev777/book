@@ -31,7 +31,8 @@ export function WizardFlow({ wizard }: { wizard: BookWizard }) {
       {onBookFlow && chrome.step === "near_people" && (
         <NearPeopleStep people={context.nearPeople} editor={context.childContext.personEditor}
           onEdit={context.childContext.setPersonEditor} onSave={context.childContext.savePerson}
-          onDelete={context.childContext.removePerson} loading={chrome.loading} />
+          onDelete={context.childContext.removePerson} loading={chrome.loading}
+          canEdit={canEditHero(session.me, hero.characterId ?? "")} />
       )}
       {onBookFlow && chrome.step === "door" && (
         <>

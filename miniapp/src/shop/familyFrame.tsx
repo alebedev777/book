@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Character, Period, Store } from "../api/apiTypes";
 import { PortraitEditor } from "./PortraitEditor";
 import type { ShopWizard } from "../wizard/useBookWizard";
-import { explain } from "../wizard/wizard";
+import { canEditHero, explain } from "../wizard/wizard";
 import { post } from "./shop";
 
 export function Schedule({ wizard, period, child }: { wizard: ShopWizard; period: Period; child: Character }) {
@@ -29,8 +29,10 @@ export function Schedule({ wizard, period, child }: { wizard: ShopWizard; period
   return <div className="shop-card">
     <strong>Подписка · {child.name}</strong>
     {chrome.panel !== "subscription" && <div className="print-links">
-      <button className="text-link" onClick={() => hero.onBeginEdit(child)}>Имя и фото</button>
-      <button className="text-link" onClick={() => context.onEditContext(child, "near_people")}>Близкие</button>
+      {canEditHero(session.me, child.id) && <>
+        <button className="text-link" onClick={() => hero.onBeginEdit(child)}>Имя и фото</button>
+        <button className="text-link" onClick={() => context.onEditContext(child, "near_people")}>Близкие</button>
+      </>}
       <button className="text-link" onClick={() => context.onEditContext(child, "child_profile")}>Интересы</button>
     </div>}
     <small>Осталось выпусков — {period.remaining}. {period.next_at

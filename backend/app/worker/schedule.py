@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select
 
+from app.characters.service import sync_family_setup
 from app.commerce.billing import refund_order_book
 from app.catalog import get_class
 from app.config import get_settings
@@ -70,6 +71,7 @@ def reserve_issue(db, period_id, cutoff):
     )
     order.deliver_at = due
     period.remaining -= 1
+    sync_family_setup(db, child)
     period.next_theme = None
     tomorrow = datetime.combine(day + timedelta(days=1), time.fromisoformat(period.local_time), tz)
     period.next_at = tomorrow.astimezone(UTC) if period.remaining else None

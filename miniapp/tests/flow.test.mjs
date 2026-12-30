@@ -97,12 +97,17 @@ test("Бесплатный заказ сохраняет те же поля ис
 });
 
 test("Редактирование имени и фото открыто только для оплаченного героя", () => {
-  const me = { characters: [{ id: "a" }, { id: "b" }], gift_available: true,
+  const me = { characters: [
+    { id: "a", family_setup_open: false },
+    { id: "b", family_setup_open: true },
+    { id: "c", family_setup_open: true },
+  ], gift_available: true,
     store: { subscriptions: [{ hero: "b" }], singles: ["c"], video_balance: 5 } };
   assert.equal(canEditHero(me, "a"), false);
   assert.equal(canEditHero(me, "b"), true);
   assert.equal(canEditHero(me, "c"), true);
-  assert.deepEqual(withCharacter(me, { id: "a", context: {} }).characters.map(c => c.id), ["a", "b"]);
+  assert.equal(canEditHero({ characters: [{ id: "a" }] }, "a"), true);
+  assert.deepEqual(withCharacter(me, { id: "a", context: {} }).characters.map(c => c.id), ["a", "b", "c"]);
 });
 
 test("Своя тема показывает слова родителя без полей готовой темы", () => {

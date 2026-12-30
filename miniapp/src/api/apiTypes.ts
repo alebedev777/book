@@ -95,6 +95,7 @@ export type Character = {
   photo_url: string;
   looks: CharacterLook[];
   context?: ChildContext;
+  family_setup_open?: boolean;
 };
 
 export type MeUser = {

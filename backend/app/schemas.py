@@ -66,6 +66,7 @@ class CharacterOut(BaseModel):
     photo_url: str
     context: ChildContextOut = Field(default_factory=ChildContextOut)
     looks: list[LookOut] = Field(default_factory=list)
+    family_setup_open: bool = False
 
 
 class UserOut(BaseModel):

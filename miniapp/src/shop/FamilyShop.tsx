@@ -22,10 +22,11 @@ export function SubscriptionPanel({ wizard }: { wizard: ShopWizard }) {
   const owned = child && store.singles.includes(child.id);
   const first = !store.subscriptions.length;
   const canSubscribe = subscription && !period && store.subscriptions.length < 2;
-  const done = (data: Store) => {
+  const done = async (data: Store) => {
     session.updateStore(data);
     setPicked(child?.id);
     shop.setPlan(null);
+    await session.refreshMe();
   };
   if (child && shop.plan) return <Checkout wizard={wizard} child={child} done={done} />;
   return <section className="family plans">
@@ -76,10 +77,11 @@ export function FamilyShop({ wizard }: { wizard: ShopWizard }) {
   const remaining = child ? store.book_counts?.[child.id] ?? 1 : 0;
   const first = !store.subscriptions.length;
   const discount = store.discount ? ` · второй герой −${store.discount}%` : "";
-  const done = (data: Store) => {
+  const done = async (data: Store) => {
     const startedSingle = shop.plan === "single";
     session.updateStore(data);
     shop.setPlan(null);
+    await session.refreshMe();
     if (startedSingle) shop.startBook("single");
   };
   if (shop.plan) return <Checkout wizard={wizard} child={child} done={done} />;
@@ -165,7 +167,7 @@ function PlanOffers({ wizard, prices, product, subscription, canSubscribe, first
 }
 
 function Checkout({ wizard, child, done }: {
-  wizard: ShopWizard; child: Character; done: (data: Store) => void;
+  wizard: ShopWizard; child: Character; done: (data: Store) => void | Promise<void>;
 }) {
   const { session, shop } = wizard;
   const { plan, bookProduct: product } = shop;

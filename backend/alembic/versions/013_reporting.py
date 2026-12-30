@@ -44,18 +44,9 @@ def upgrade():
         sa.PrimaryKeyConstraint("key"),
     )
 
-    op.add_column(
-        "orders",
-        sa.Column("book_format", sa.String(length=8), nullable=True),
-    )
-    op.add_column(
-        "orders",
-        sa.Column("book_basis", sa.String(length=16), nullable=True),
-    )
-    op.add_column(
-        "payments",
-        sa.Column("is_test", sa.Boolean(), server_default="false", nullable=False),
-    )
+    op.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS book_format VARCHAR(8)")
+    op.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS book_basis VARCHAR(16)")
+    op.execute("ALTER TABLE payments ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT false")
 
     op.execute(
         """
