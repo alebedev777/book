@@ -98,10 +98,8 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
       {messageBook === book.id && <p id={`book-status-${book.id}`} role="status" className={error ? "error" : "notice"}>
         {busy ? "Отправляем PDF…" : error || message}
       </p>}
-      {currentStore.video_enabled && (book.video_state === "ready" ?
-        <button className="text-link" disabled={busy} onClick={() => video([book.id])}>Прислать видео ещё раз · бесплатно</button>
-        : book.video_state === "reserved" ? <small>Готовим видео…</small>
-        : canSelect && <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}
+      {currentStore.video_enabled && (book.video_state === "reserved" ? <small>Готовим видео…</small>
+        : book.video_state !== "ready" && canSelect && <label className="check-line"><input type="checkbox" checked={selected.includes(book.id)}
           onChange={event => setPicked(event.target.checked ? [...selected, book.id] : selected.filter(id => id !== book.id))} />Выбрать для озвучки</label>)}
       <div className="print-links">
         <button className="text-link" onClick={() => {
@@ -110,8 +108,8 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
         }}>Обсудить печать</button>
         <button className="text-link" disabled={busy} onClick={() => run(async () => {
           await post(`orders/${book.id}/print-pdf`, session.initData);
-          return "PDF для печати отправлен в Telegram.";
-        }, book.id)}>PDF для печати</button>
+          return "PDF отправлен в бота.";
+        }, book.id)}>Ваша книга</button>
       </div>
     </article>)}
     {canSelect && selected.length > 0 && <div className="video-actions">
