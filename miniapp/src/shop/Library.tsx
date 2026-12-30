@@ -28,6 +28,7 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
     }
   }, [printBook?.id, chrome.stageRef]);
   const [messageBook, setMessageBook] = useState<string>();
+  const [printPdfSent, setPrintPdfSent] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -38,13 +39,16 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
   const canSelect = currentStore.video_enabled && (remaining > 0 || packs.length > 0);
   const selected = books.filter(book => picked.includes(book.id) && !book.video_state).map(book => book.id);
   const pack = packs.includes(library.voicePack) ? library.voicePack : 0;
-  async function run(task: () => Promise<string>, bookId?: string) {
+  async function run(task: () => Promise<string>, bookId?: string, onSuccess?: () => void) {
     if (busy) return;
     setMessageBook(bookId);
     setError("");
     setMessage("");
     setBusy(true);
-    try { setMessage(await task()); }
+    try {
+      setMessage(await task());
+      onSuccess?.();
+    }
     catch (reason) { setError(explain(reason)); }
     finally {
       setBusy(false);
@@ -106,10 +110,12 @@ export function Library({ wizard }: { wizard: LibraryWizard }) {
           listTop.current = chrome.stageRef.current?.scrollTop ?? 0;
           setPrinting(book.id);
         }}>Обсудить печать</button>
-        <button className="text-link" disabled={busy} onClick={() => run(async () => {
+        <button className="text-link" disabled={busy || printPdfSent.has(book.id)} onClick={() => run(async () => {
           await post(`orders/${book.id}/print-pdf`, session.initData);
           return "PDF отправлен в бота.";
-        }, book.id)}>Ваша книга</button>
+        }, book.id, () => setPrintPdfSent(prev => new Set(prev).add(book.id)))}>
+          {printPdfSent.has(book.id) ? "PDF уже отправлен" : "Ваша книга"}
+        </button>
       </div>
     </article>)}
     {canSelect && selected.length > 0 && <div className="video-actions">
@@ -151,7 +157,7 @@ function PrintForm({ book, initData, close }: { book: BookCard; initData: string
         <label>Экземпляров<input type="number" min={1} value={copies} onChange={event => setCopies(event.target.value)} /></label>
         <label>Город доставки<input maxLength={120} value={city} onChange={event => setCity(event.target.value)} /></label>
         <label>Переплёт<select value={binding} onChange={event => setBinding(event.target.value)}>
-          <option value="Подобрать">Помогите выбрать</option><option>Твёрдый</option><option>Мягкий</option>
+          <option value="Подобрать">Выберите переплёт</option><option>Твёрдый</option><option>Мягкий</option>
         </select></label>
         <label>Срок и пожелания<textarea maxLength={600} value={wishes} onChange={event => setWishes(event.target.value)} /></label>
         <button className="primary" disabled={!city.trim() || !Number.isInteger(+copies) || +copies < 1} onClick={() => setReview(true)}>Проверить заявку</button>

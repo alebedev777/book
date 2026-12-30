@@ -203,7 +203,7 @@ def _finish_order(session: Session, order: Order, book, pdf_key: str, preview_ke
     record_order_event(session, order, kind="status", status=OrderStatus.done)
     session.commit()
 
-    if order.character_id and not getattr(order, "source", None):
+    if order.character_id:
         try:
             save_character_portrait(session, order, character_bible, hero_sheet)
         except Exception:

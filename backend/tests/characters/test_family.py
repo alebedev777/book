@@ -13,7 +13,7 @@ from app.config import get_settings
 from app.db import SyncSession
 from app.generation.llm.llm_json import model_for_prompt
 from app.generation.llm.model_profile import models_for, use_models
-from app.models import Character, Order, Subscription, User
+from app.models import Character, CharacterLook, LookStatus, Order, Subscription, User
 from app.generation.render.pdf_builder import build_pdf
 from app.characters.portraits import prepare
 from app.commerce.store import first_date, next_free, prices
@@ -300,6 +300,15 @@ class FamilyJourney(unittest.TestCase):
                 run_book_pipeline(order, db)
                 self.assertEqual(order.page_count, 4 if order.is_gift else 14)
                 self.assertIn(order.print_key, self.assets)
+                look = db.scalar(
+                    select(CharacterLook).where(
+                        CharacterLook.character_id == order.character_id,
+                        CharacterLook.style_id == order.style_id,
+                    )
+                )
+                self.assertIsNotNone(look)
+                self.assertEqual(look.status, LookStatus.ready)
+                self.assertTrue(look.image_key)
                 self.assertEqual(db.get(User, self.uid).gift_available, source == "single")
         self.post("orders", 409, source="free", request_id=uuid.uuid4(), character_id=self.b)
         self.post("videos", 409, books=ids)
@@ -314,11 +323,17 @@ class FamilyJourney(unittest.TestCase):
             settle(uuid.UUID(ids[1]), self.uid, False)
         with SyncSession() as db:
             self.assertEqual(db.get(User, self.uid).video_balance, 4)
-        with patch("app.routers.extras.send_to_topic", return_value=True) as send:
+        with (
+            patch("app.routers.extras.send_to_topic", return_value=True) as send,
+            patch("app.routers.extras.send_file_to_topic", return_value=True) as send_pdf,
+        ):
             for _ in range(2):
                 self.post(f"orders/{ids[1]}/print", copies=2, city="Москва", binding="Мягкий")
             send.assert_awaited_once()
             self.assertNotIn("photo", str(send.await_args.args[3]))
+            send_pdf.assert_awaited_once()
+            self.assertEqual(send_pdf.await_args.kwargs["method"], "sendDocument")
+            self.assertEqual(send_pdf.await_args.kwargs["mime"], "application/pdf")
 
     def test_portrait_choices_snapshot(self):
         from app.characters.portraits import render_choices

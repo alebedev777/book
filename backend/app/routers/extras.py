@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import init_auth_form, telegram_id_form
 from app.telegram.notify import send_book_to_user_sync
-from app.support.threads import send_to_topic
+from app.support.threads import send_file_to_topic, send_to_topic
 from app.db import get_db
 from app.models import Order, OrderStatus, PrintRequest, User, VideoEntry
 from app.orders.present import book_title, get_order_for_user, published
@@ -112,7 +112,7 @@ async def request_print(
 ):
     uid = auth["telegram_user_id"]
     await db.get(User, uid, with_for_update=True)
-    await ready(db, uid, oid)
+    order = await ready(db, uid, oid)
     if not city.strip():
         raise HTTPException(422, "Укажите город.")
     form = dict(copies=copies, city=city.strip(), binding=binding, wishes=wishes.strip())
@@ -156,4 +156,21 @@ async def request_print(
             text=f"🖨 Печать №{number}\n{card}",
             thread_id=ops_print_outbound_thread_id(),
         )
+    try:
+        pdf_data = await to_thread(download_bytes, order.print_key or order.pdf_key)
+        pdf_sent = await send_file_to_topic(
+            db,
+            uid,
+            method="sendDocument",
+            field="document",
+            filename=f"{book_title(order)}.pdf",
+            content=pdf_data,
+            mime="application/pdf",
+            extra={"caption": f"Макет для печати №{number}"},
+            user=auth["user"],
+        )
+        if not pdf_sent:
+            logging.error("Print request PDF failed number=%s order=%s", number, oid)
+    except Exception:
+        logging.exception("Print request PDF failed number=%s order=%s", number, oid)
     return {"number": number}
